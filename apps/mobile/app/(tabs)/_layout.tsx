@@ -52,9 +52,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Grupo',
+          title: 'Perfil',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="people-outline" size={size} color={color ? String(color) : Colors.textSecondary} />
+            <Ionicons name="person-circle-outline" size={size} color={color ? String(color) : Colors.textSecondary} />
           ),
         }}
       />
