@@ -1,0 +1,261 @@
+import { useMemo } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  BIBLE_BOOK_MAP,
+  formatChapterNumbersSummary,
+  type DailyLog,
+} from '@reading-devo/shared';
+import { Colors } from '@/theme/colors';
+
+interface TodayReadingsListProps {
+  logs: DailyLog[];
+  loading: boolean;
+  deletingId: string | null;
+  onRemoveLog: (log: DailyLog) => void;
+  onUseForSoap?: (bookCode: string, chapter: number) => void;
+}
+
+interface BookGroup {
+  bookCode: string;
+  bookName: string;
+  summary: string;
+  items: DailyLog[];
+}
+
+export function TodayReadingsList({
+  logs,
+  loading,
+  deletingId,
+  onRemoveLog,
+  onUseForSoap,
+}: TodayReadingsListProps) {
+  const groups = useMemo<BookGroup[]>(() => {
+    const byBook = new Map<string, DailyLog[]>();
+    for (const log of logs) {
+      if (!byBook.has(log.book_code)) {
+        byBook.set(log.book_code, []);
+      }
+      byBook.get(log.book_code)!.push(log);
+    }
+
+    return Array.from(byBook.entries()).map(([bookCode, items]) => {
+      const sortedItems = [...items].sort((a, b) => a.chapter - b.chapter);
+      const book = BIBLE_BOOK_MAP.get(bookCode);
+      return {
+        bookCode,
+        bookName: book?.name ?? bookCode,
+        summary: formatChapterNumbersSummary(sortedItems.map((item) => item.chapter)),
+        items: sortedItems,
+      };
+    });
+  }, [logs]);
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <View style={styles.titleRow}>
+          <Ionicons name="checkmark-done-circle-outline" size={20} color={Colors.primary} />
+          <Text style={styles.title}>Capítulos leídos hoy</Text>
+        </View>
+        <View style={styles.countBadge}>
+          <Text style={styles.countBadgeText}>
+            {logs.length} {logs.length === 1 ? 'cap' : 'caps'}
+          </Text>
+        </View>
+      </View>
+
+      {loading ? (
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="small" color={Colors.primary} />
+          <Text style={styles.loadingText}>Cargando tus lecturas de hoy...</Text>
+        </View>
+      ) : logs.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Text style={styles.emptyTitle}>Aún no has registrado capítulos hoy</Text>
+          <Text style={styles.emptySubtitle}>
+            Selecciona un libro y capítulo arriba para comenzar tu lectura de hoy.
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.groupsList}>
+          {groups.map((group) => (
+            <View key={group.bookCode} style={styles.groupBlock}>
+              <View style={styles.groupHeader}>
+                <Text style={styles.groupTitle}>
+                  {group.bookName} {group.summary}
+                </Text>
+              </View>
+              <View style={styles.chipsWrap}>
+                {group.items.map((log) => {
+                  const isDeleting = deletingId === log.id;
+                  return (
+                    <View key={log.id} style={styles.logChip}>
+                      <Pressable
+                        style={styles.logChipMain}
+                        onPress={() => onUseForSoap?.(log.book_code, log.chapter)}
+                        disabled={isDeleting}
+                      >
+                        <Text style={styles.logChipText}>Cap. {log.chapter}</Text>
+                        {!log.is_free_reading ? (
+                          <View style={styles.planMiniBadge}>
+                            <Text style={styles.planMiniBadgeText}>Plan</Text>
+                          </View>
+                        ) : null}
+                      </Pressable>
+                      <Pressable
+                        style={styles.removeBtn}
+                        onPress={() => onRemoveLog(log)}
+                        disabled={isDeleting}
+                        hitSlop={6}
+                        accessibilityLabel={`Desmarcar ${group.bookName} ${log.chapter}`}
+                      >
+                        {isDeleting ? (
+                          <ActivityIndicator size="small" color={Colors.danger} />
+                        ) : (
+                          <Ionicons name="close-circle" size={18} color={Colors.textSecondary} />
+                        )}
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+          <Text style={styles.tipText}>
+            Toca un capítulo para enlazarlo al diario SOAP o pulsa × para desmarcarlo.
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.surface,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 12,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  countBadge: {
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  countBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  loadingBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+  },
+  loadingText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  emptyBox: {
+    backgroundColor: Colors.background,
+    borderRadius: 12,
+    padding: 14,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  emptyTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+  },
+  groupsList: {
+    gap: 12,
+  },
+  groupBlock: {
+    gap: 8,
+  },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  groupTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  logChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primaryLight,
+    borderWidth: 1,
+    borderColor: '#CBE0D7',
+    borderRadius: 999,
+    paddingLeft: 12,
+    paddingRight: 6,
+    paddingVertical: 6,
+    gap: 6,
+  },
+  logChipMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  logChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  planMiniBadge: {
+    backgroundColor: Colors.accent,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  planMiniBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  removeBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tipText: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+});
