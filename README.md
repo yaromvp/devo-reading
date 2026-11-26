@@ -15,7 +15,9 @@ Reading Devo/
 │   ├── migrations/      # Esquema PostgreSQL y políticas de seguridad (RLS)
 │   └── seed/            # Planes de lectura iniciales (catálogo semilla)
 └── docs/
-    └── ARCHITECTURE.md  # Especificación técnica y modelo de dominio
+    ├── ARCHITECTURE.md  # Especificación técnica y modelo de dominio
+    ├── ROADMAP.md       # Plano maestro de módulos (M00–M09) y prompts por chat
+    └── WORKFLOW.md      # Protocolo de trabajo multi-chat y ramas Git
 ```
 
 ## ✨ Pilares Funcionales
