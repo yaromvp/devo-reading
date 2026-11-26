@@ -11,7 +11,7 @@ Este documento es la **fuente única de verdad** del proyecto. Cada módulo (`M0
 | ID | Módulo | Rama Git | Dependencias | Estado |
 | :---: | :--- | :--- | :--- | :---: |
 | **M00** | Estructura Monorepo, Supabase (SQL + RLS) y Expo SDK 58 | `main` | — | ✅ Completado |
-| **M01** | Autenticación, Sesión Persistente y Perfil de Usuario | `feat/m01-auth` | M00 | ⏳ Pendiente |
+| **M01** | Autenticación, Sesión Persistente y Perfil de Usuario | `feat/m01-auth` | M00 | ✅ Completado |
 | **M02** | Vista Diaria Real: Lectura Libre + Diario Devocional SOAP | `feat/m02-daily-soap` | M01 | ⏳ Pendiente |
 | **M03** | Catálogo Dinámico de Planes e Inscripción (Modo Plan en Hoy) | `feat/m03-reading-plans` | M02 | ⏳ Pendiente |
 | **M04** | Calendario Semanal (*Grace Catch-up*) y Mensual (*Heatmap*) | `feat/m04-calendar-views` | M02, M03 | ⏳ Pendiente |
