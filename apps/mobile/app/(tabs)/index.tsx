@@ -10,15 +10,25 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   BIBLE_BOOK_MAP,
   BIBLE_BOOKS,
+  buildPlanChapterKey,
+  expandPlanPortionChapters,
   formatChapterNumbersSummary,
   getLocalDateString,
+  type ActivePlanDailyState,
   type BibleBook,
   type DailyLog,
   type DevotionalNote,
+  type PlanPortionChapterItem,
 } from '@reading-devo/shared';
+import {
+  ActivePlanCard,
+  type PlanDailyFeedback,
+  type PlanUndoAdvanceInfo,
+} from '@/components/daily/ActivePlanCard';
 import { BookPickerModal } from '@/components/daily/BookPickerModal';
 import {
   ChapterSelector,
@@ -31,6 +41,13 @@ import {
 } from '@/components/daily/SoapJournalCard';
 import { TodayReadingsList } from '@/components/daily/TodayReadingsList';
 import { useAuth } from '@/context/AuthContext';
+import {
+  completePlanChapter,
+  fetchActivePlansWithCurrentDay,
+  reconcileEnrollmentAfterPlanLogRemoval,
+  revertPlanDayAdvance,
+  uncompletePlanChapter,
+} from '@/services/planService';
 import {
   deleteDailyLog,
   deleteDevotionalNote,
@@ -86,16 +103,27 @@ function parsePositiveInt(value: string): number | null {
 
 /**
  * Vista Diaria (Hoy):
- * - Modo Lectura Libre (100% conectado a Supabase `daily_logs` con `is_free_reading = true`).
+ * - Modo Mi Plan Diario (`user_reading_plans` + `plan_days` + `plan_portions` -> `daily_logs` con `is_free_reading = false`).
+ * - Modo Lectura Libre (`daily_logs` con `is_free_reading = true`).
  * - Diario Devocional privado SOAP (`devotional_notes`) + historial rápido reciente.
- * - Marcador de Modo Plan Diario (se activará en M03).
  */
 export default function DailyScreen() {
   const { user, profile } = useAuth();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string; planId?: string }>();
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const soapSectionYRef = useRef<number>(0);
+  const hasUserSelectedModeRef = useRef(false);
+  const hasLoadedOnceRef = useRef(false);
 
   const [mode, setMode] = useState<'plan' | 'free'>('free');
+
+  // Estado de Planes Activos (M03)
+  const [activePlans, setActivePlans] = useState<ActivePlanDailyState[]>([]);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [busyPlanChapterKey, setBusyPlanChapterKey] = useState<string | null>(null);
+  const [undoingPlanAdvance, setUndoingPlanAdvance] = useState(false);
+  const [planFeedback, setPlanFeedback] = useState<PlanDailyFeedback | null>(null);
 
   // Estado de Lectura Libre
   const [selectedBook, setSelectedBook] = useState<BibleBook>(DEFAULT_BOOK);
@@ -129,26 +157,43 @@ export default function DailyScreen() {
 
   const userId = user?.id ?? null;
 
+  // Respetar parámetros de navegación al llegar desde la pestaña Planes o Detalle del Plan
+  useEffect(() => {
+    const paramMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
+    const paramPlanId = Array.isArray(params.planId) ? params.planId[0] : params.planId;
+
+    if (paramMode === 'plan' || paramMode === 'free') {
+      hasUserSelectedModeRef.current = true;
+      setMode(paramMode);
+    }
+
+    if (paramPlanId) {
+      setSelectedPlanId(paramPlanId);
+    }
+  }, [params.mode, params.planId]);
+
   const loadDailyData = useCallback(
-    async (isRefresh = false) => {
+    async (isRefresh = false, silent = false) => {
       if (!userId) {
         setTodayLogs([]);
         setRecentNotes([]);
+        setActivePlans([]);
         setLoadingData(false);
         return;
       }
 
       if (isRefresh) {
         setRefreshing(true);
-      } else {
+      } else if (!silent) {
         setLoadingData(true);
       }
 
       try {
         const todayDate = getLocalDateString();
-        const [logsRes, notesRes] = await Promise.all([
+        const [logsRes, notesRes, plansRes] = await Promise.all([
           fetchDailyLogsByDate(userId, todayDate),
           fetchRecentDevotionalNotes(userId, 15),
+          fetchActivePlansWithCurrentDay(userId),
         ]);
 
         if (logsRes.error) {
@@ -168,7 +213,27 @@ export default function DailyScreen() {
         } else {
           setRecentNotes(notesRes.data ?? []);
         }
+
+        if (plansRes.error) {
+          setPlanFeedback({
+            type: 'error',
+            text: `No se pudieron cargar tus planes activos: ${plansRes.error}`,
+          });
+        } else {
+          setActivePlans(plansRes.data);
+          setSelectedPlanId((current) => {
+            if (current && plansRes.data.some((item) => item.plan.id === current)) {
+              return current;
+            }
+            return plansRes.data[0]?.plan.id ?? null;
+          });
+
+          if (!hasUserSelectedModeRef.current && plansRes.data.length > 0) {
+            setMode('plan');
+          }
+        }
       } finally {
+        hasLoadedOnceRef.current = true;
         setLoadingData(false);
         setRefreshing(false);
       }
@@ -176,9 +241,11 @@ export default function DailyScreen() {
     [userId]
   );
 
-  useEffect(() => {
-    void loadDailyData(false);
-  }, [loadDailyData]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadDailyData(false, hasLoadedOnceRef.current);
+    }, [loadDailyData])
+  );
 
   const readChaptersForSelectedBook = useMemo(() => {
     const set = new Set<number>();
@@ -194,6 +261,199 @@ export default function DailyScreen() {
     const parsed = parsePositiveInt(startChapter) ?? 1;
     return Math.min(selectedBook.chapters, Math.max(1, parsed));
   }, [selectedBook.chapters, startChapter]);
+
+  const currentPlanSuggestion = useMemo(() => {
+    const currentPlan =
+      activePlans.find((item) => item.plan.id === selectedPlanId) ?? activePlans[0] ?? null;
+    if (!currentPlan?.currentDayData) return null;
+    const firstItem = expandPlanPortionChapters(currentPlan.currentDayData.plan_portions)[0];
+    if (!firstItem) return null;
+    const book = BIBLE_BOOK_MAP.get(firstItem.bookCode);
+    if (!book) return null;
+    return { book, chapter: firstItem.chapter };
+  }, [activePlans, selectedPlanId]);
+
+  const soapSuggestedBook =
+    mode === 'plan' && currentPlanSuggestion ? currentPlanSuggestion.book : selectedBook;
+  const soapSuggestedChapter =
+    mode === 'plan' && currentPlanSuggestion
+      ? currentPlanSuggestion.chapter
+      : currentReadingChapterNumber;
+
+  async function refreshActivePlansOnly(preferredPlanId?: string | null) {
+    if (!userId) return;
+    const plansRes = await fetchActivePlansWithCurrentDay(userId);
+    if (!plansRes.error) {
+      setActivePlans(plansRes.data);
+      setSelectedPlanId((current) => {
+        const target = preferredPlanId ?? current;
+        if (target && plansRes.data.some((item) => item.plan.id === target)) {
+          return target;
+        }
+        return plansRes.data[0]?.plan.id ?? null;
+      });
+    }
+  }
+
+  async function handleTogglePlanChapter(
+    planState: ActivePlanDailyState,
+    item: PlanPortionChapterItem,
+    existingLog?: DailyLog
+  ) {
+    if (!userId) return;
+    const busyKey = `${planState.plan.id}:${item.key}`;
+    setBusyPlanChapterKey(busyKey);
+    setPlanFeedback(null);
+
+    if (existingLog) {
+      const { error } = await uncompletePlanChapter(userId, existingLog.id);
+      setBusyPlanChapterKey(null);
+
+      if (error) {
+        setPlanFeedback({
+          type: 'error',
+          text: `No se pudo desmarcar ${item.label}: ${error}`,
+        });
+        return;
+      }
+
+      setTodayLogs((prev) => prev.filter((row) => row.id !== existingLog.id));
+      setActivePlans((prev) =>
+        prev.map((entry) => {
+          if (entry.plan.id !== planState.plan.id) return entry;
+          const nextMap = { ...entry.completedLogsByKey };
+          delete nextMap[item.key];
+          return { ...entry, completedLogsByKey: nextMap };
+        })
+      );
+      return;
+    }
+
+    const result = await completePlanChapter({
+      userId,
+      enrollment: planState.enrollment,
+      plan: planState.plan,
+      currentDayPortions: planState.currentDayData?.plan_portions ?? [],
+      portionId: item.portionId,
+      bookCode: item.bookCode,
+      chapter: item.chapter,
+      completedKeysBefore: Object.keys(planState.completedLogsByKey),
+      logDate: getLocalDateString(),
+    });
+
+    setBusyPlanChapterKey(null);
+
+    if (result.error && !result.log) {
+      setPlanFeedback({
+        type: 'error',
+        text: `No se pudo registrar ${item.label}: ${result.error}`,
+      });
+      return;
+    }
+
+    if (result.log) {
+      const savedLog = result.log;
+      setTodayLogs((prev) =>
+        prev.some((row) => row.id === savedLog.id) ? prev : [savedLog, ...prev]
+      );
+
+      if (!editingNote && !linkedBook) {
+        const book = BIBLE_BOOK_MAP.get(item.bookCode);
+        if (book) {
+          setLinkedBook(book);
+          setLinkedChapter(String(item.chapter));
+        }
+      }
+    }
+
+    if (result.error) {
+      setPlanFeedback({
+        type: 'error',
+        text: result.error,
+      });
+      await refreshActivePlansOnly(planState.plan.id);
+      return;
+    }
+
+    if (result.completedPlan && result.log && result.advancedFromDay !== null) {
+      setPlanFeedback({
+        type: 'success',
+        text: `¡Felicidades! Completaste el Día ${result.advancedFromDay} y terminaste el plan "${planState.plan.title}".`,
+        undoInfo: {
+          enrollmentId: planState.enrollment.id,
+          planId: planState.plan.id,
+          previousDay: result.advancedFromDay,
+          logIdToDelete: result.log.id,
+        },
+      });
+      await refreshActivePlansOnly(null);
+      return;
+    }
+
+    if (result.advancedToDay !== null && result.log && result.advancedFromDay !== null) {
+      setPlanFeedback({
+        type: 'success',
+        text: `¡Día ${result.advancedFromDay} completado! Avanzaste automáticamente al Día ${result.advancedToDay} de "${planState.plan.title}".`,
+        undoInfo: {
+          enrollmentId: planState.enrollment.id,
+          planId: planState.plan.id,
+          previousDay: result.advancedFromDay,
+          logIdToDelete: result.log.id,
+        },
+      });
+      await refreshActivePlansOnly(planState.plan.id);
+      return;
+    }
+
+    if (result.log) {
+      const savedLog = result.log;
+      setActivePlans((prev) =>
+        prev.map((entry) => {
+          if (entry.plan.id !== planState.plan.id) return entry;
+          return {
+            ...entry,
+            completedLogsByKey: {
+              ...entry.completedLogsByKey,
+              [item.key]: savedLog,
+            },
+          };
+        })
+      );
+      setPlanFeedback({
+        type: 'success',
+        text: `${item.label} marcado como leído.`,
+      });
+    }
+  }
+
+  async function handleUndoPlanAdvance(undoInfo: PlanUndoAdvanceInfo) {
+    if (!userId) return;
+    setUndoingPlanAdvance(true);
+
+    const { error } = await revertPlanDayAdvance({
+      userId,
+      enrollmentId: undoInfo.enrollmentId,
+      previousDay: undoInfo.previousDay,
+      logIdToDelete: undoInfo.logIdToDelete,
+    });
+
+    setUndoingPlanAdvance(false);
+
+    if (error) {
+      setPlanFeedback({
+        type: 'error',
+        text: `No se pudo deshacer el avance: ${error}`,
+      });
+      return;
+    }
+
+    setTodayLogs((prev) => prev.filter((row) => row.id !== undoInfo.logIdToDelete));
+    await refreshActivePlansOnly(undoInfo.planId);
+    setPlanFeedback({
+      type: 'info',
+      text: `Se deshizo el registro. Volviste al Día ${undoInfo.previousDay}.`,
+    });
+  }
 
   function handleSelectBook(book: BibleBook) {
     if (bookPickerTarget === 'reading') {
@@ -329,9 +589,9 @@ export default function DailyScreen() {
     setReadingFeedback(null);
 
     const { error } = await deleteDailyLog(userId, log.id);
-    setDeletingLogId(null);
 
     if (error) {
+      setDeletingLogId(null);
       setReadingFeedback({
         type: 'error',
         text: `No se pudo desmarcar el capítulo: ${error.message}`,
@@ -340,6 +600,49 @@ export default function DailyScreen() {
     }
 
     setTodayLogs((prev) => prev.filter((item) => item.id !== log.id));
+
+    if (!log.is_free_reading && log.plan_id && log.plan_portion_id) {
+      const reconcileRes = await reconcileEnrollmentAfterPlanLogRemoval(userId, log);
+      setDeletingLogId(null);
+
+      if (reconcileRes.error) {
+        setPlanFeedback({
+          type: 'error',
+          text: `Se eliminó el capítulo, pero no se pudo actualizar el día del plan: ${reconcileRes.error}`,
+        });
+        await refreshActivePlansOnly(log.plan_id);
+        return;
+      }
+
+      if (reconcileRes.revertedToDay !== null) {
+        const bookName = BIBLE_BOOK_MAP.get(log.book_code)?.name ?? log.book_code;
+        setPlanFeedback({
+          type: 'info',
+          text: reconcileRes.planTitle
+            ? `Se desmarcó ${bookName} ${log.chapter}. "${reconcileRes.planTitle}" volvió al Día ${reconcileRes.revertedToDay}.`
+            : `Se desmarcó ${bookName} ${log.chapter}. El plan volvió al Día ${reconcileRes.revertedToDay}.`,
+        });
+        await refreshActivePlansOnly(reconcileRes.planId);
+        return;
+      }
+
+      const key = buildPlanChapterKey(log.plan_portion_id, log.chapter);
+      setActivePlans((prev) =>
+        prev.map((entry) => {
+          if (entry.plan.id !== log.plan_id || !entry.completedLogsByKey[key]) return entry;
+          const nextMap = { ...entry.completedLogsByKey };
+          delete nextMap[key];
+          return { ...entry, completedLogsByKey: nextMap };
+        })
+      );
+
+      if (planFeedback?.undoInfo?.logIdToDelete === log.id) {
+        setPlanFeedback(null);
+      }
+      return;
+    }
+
+    setDeletingLogId(null);
   }
 
   function handleUseLogForSoap(bookCode: string, chapter: number) {
@@ -589,7 +892,10 @@ export default function DailyScreen() {
         <View style={styles.segment}>
           <Pressable
             style={[styles.segmentBtn, mode === 'plan' && styles.segmentBtnActive]}
-            onPress={() => setMode('plan')}
+            onPress={() => {
+              hasUserSelectedModeRef.current = true;
+              setMode('plan');
+            }}
           >
             <Text style={[styles.segmentText, mode === 'plan' && styles.segmentTextActive]}>
               Mi Plan Diario
@@ -597,7 +903,10 @@ export default function DailyScreen() {
           </Pressable>
           <Pressable
             style={[styles.segmentBtn, mode === 'free' && styles.segmentBtnActive]}
-            onPress={() => setMode('free')}
+            onPress={() => {
+              hasUserSelectedModeRef.current = true;
+              setMode('free');
+            }}
           >
             <Text style={[styles.segmentText, mode === 'free' && styles.segmentTextActive]}>
               Lectura Libre
@@ -606,53 +915,62 @@ export default function DailyScreen() {
         </View>
 
         {mode === 'plan' ? (
-          <View style={styles.card}>
-            <View style={styles.planHeaderRow}>
-              <Text style={styles.cardTitle}>Porción del Plan Activo</Text>
-              <View style={styles.comingSoonBadge}>
-                <Text style={styles.comingSoonText}>M03</Text>
-              </View>
-            </View>
-            <Text style={styles.cardBody}>
-              La inscripción a planes y el seguimiento de porciones diarias se habilitarán en el siguiente módulo. Mientras tanto, puedes registrar cualquier lectura en{' '}
-              <Text style={styles.inlineStrong}>Lectura Libre</Text>.
-            </Text>
-            <Pressable style={styles.switchModeBtn} onPress={() => setMode('free')}>
-              <Text style={styles.switchModeBtnText}>Ir a Lectura Libre</Text>
-            </Pressable>
-          </View>
+          <ActivePlanCard
+            activePlans={activePlans}
+            selectedPlanId={selectedPlanId}
+            loading={loadingData}
+            busyChapterKey={busyPlanChapterKey}
+            undoingAdvance={undoingPlanAdvance}
+            feedback={planFeedback}
+            onSelectPlan={(planId) => {
+              setSelectedPlanId(planId);
+              setPlanFeedback(null);
+            }}
+            onToggleChapter={(planState, item, existingLog) =>
+              void handleTogglePlanChapter(planState, item, existingLog)
+            }
+            onUndoAdvance={(undoInfo) => void handleUndoPlanAdvance(undoInfo)}
+            onDismissFeedback={() => setPlanFeedback(null)}
+            onOpenPlanDetail={(planId) =>
+              router.push({ pathname: '/plan/[id]', params: { id: planId } })
+            }
+            onExplorePlans={() => router.push('/(tabs)/plans')}
+            onSwitchToFree={() => {
+              hasUserSelectedModeRef.current = true;
+              setMode('free');
+            }}
+            onUseForSoap={handleUseLogForSoap}
+          />
         ) : (
-          <>
-            <ChapterSelector
-              book={selectedBook}
-              isRangeMode={isRangeMode}
-              startChapter={startChapter}
-              endChapter={endChapter}
-              readChaptersToday={readChaptersForSelectedBook}
-              saving={savingReading}
-              feedback={readingFeedback}
-              onOpenBookPicker={() => setBookPickerTarget('reading')}
-              onToggleRangeMode={handleToggleRangeMode}
-              onChangeStartChapter={(value) => {
-                setStartChapter(value);
-                if (readingFeedback) setReadingFeedback(null);
-              }}
-              onChangeEndChapter={(value) => {
-                setEndChapter(value);
-                if (readingFeedback) setReadingFeedback(null);
-              }}
-              onSubmit={() => void handleLogReading()}
-            />
-
-            <TodayReadingsList
-              logs={todayLogs}
-              loading={loadingData}
-              deletingId={deletingLogId}
-              onRemoveLog={(log) => void handleRemoveLog(log)}
-              onUseForSoap={handleUseLogForSoap}
-            />
-          </>
+          <ChapterSelector
+            book={selectedBook}
+            isRangeMode={isRangeMode}
+            startChapter={startChapter}
+            endChapter={endChapter}
+            readChaptersToday={readChaptersForSelectedBook}
+            saving={savingReading}
+            feedback={readingFeedback}
+            onOpenBookPicker={() => setBookPickerTarget('reading')}
+            onToggleRangeMode={handleToggleRangeMode}
+            onChangeStartChapter={(value) => {
+              setStartChapter(value);
+              if (readingFeedback) setReadingFeedback(null);
+            }}
+            onChangeEndChapter={(value) => {
+              setEndChapter(value);
+              if (readingFeedback) setReadingFeedback(null);
+            }}
+            onSubmit={() => void handleLogReading()}
+          />
         )}
+
+        <TodayReadingsList
+          logs={todayLogs}
+          loading={loadingData}
+          deletingId={deletingLogId}
+          onRemoveLog={(log) => void handleRemoveLog(log)}
+          onUseForSoap={handleUseLogForSoap}
+        />
 
         {/* Reflexión Devocional SOAP */}
         <View
@@ -664,8 +982,8 @@ export default function DailyScreen() {
             editingNote={editingNote}
             linkedBook={linkedBook}
             linkedChapter={linkedChapter}
-            currentReadingBook={selectedBook}
-            currentReadingChapter={currentReadingChapterNumber}
+            currentReadingBook={soapSuggestedBook}
+            currentReadingChapter={soapSuggestedChapter}
             scripture={scripture}
             observation={observation}
             application={application}
@@ -680,8 +998,8 @@ export default function DailyScreen() {
               if (soapFeedback) setSoapFeedback(null);
             }}
             onLinkCurrentReading={() => {
-              setLinkedBook(selectedBook);
-              setLinkedChapter(String(currentReadingChapterNumber));
+              setLinkedBook(soapSuggestedBook);
+              setLinkedChapter(String(soapSuggestedChapter));
               if (soapFeedback) setSoapFeedback(null);
             }}
             onClearLinkedPassage={() => {
@@ -810,56 +1128,5 @@ const styles = StyleSheet.create({
   },
   segmentTextActive: {
     color: '#FFFFFF',
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 12,
-  },
-  planHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  cardBody: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-  },
-  inlineStrong: {
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  comingSoonBadge: {
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  comingSoonText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  switchModeBtn: {
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-  switchModeBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
   },
 });

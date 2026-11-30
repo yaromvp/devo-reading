@@ -1,0 +1,935 @@
+import {
+  buildPlanChapterKey,
+  expandPlanPortionChapters,
+  getLocalDateString,
+  type ActivePlanDailyState,
+  type DailyLog,
+  type PlanCategory,
+  type PlanDayWithPortions,
+  type PlanPortion,
+  type ReadingPlan,
+  type ReadingPlanDetail,
+  type UserReadingPlan,
+  type UserReadingPlanWithPlan,
+} from '@reading-devo/shared';
+import { supabase } from '../lib/supabase';
+
+export interface CompletePlanChapterParams {
+  userId: string;
+  enrollment: UserReadingPlan;
+  plan: ReadingPlan;
+  currentDayPortions: PlanPortion[];
+  portionId: string;
+  bookCode: string;
+  chapter: number;
+  completedKeysBefore: string[];
+  logDate?: string;
+}
+
+export interface CompletePlanChapterResult {
+  log: DailyLog | null;
+  updatedEnrollment: UserReadingPlan | null;
+  advancedFromDay: number | null;
+  advancedToDay: number | null;
+  completedPlan: boolean;
+  error: string | null;
+}
+
+export interface ReconcilePlanLogRemovalResult {
+  planId: string | null;
+  planTitle: string | null;
+  revertedToDay: number | null;
+  error: string | null;
+}
+
+export async function fetchPublishedPlans(category?: PlanCategory | 'all') {
+  let query = supabase
+    .from('reading_plans')
+    .select('*')
+    .eq('is_published', true)
+    .order('is_official', { ascending: false })
+    .order('created_at', { ascending: true });
+
+  if (category && category !== 'all') {
+    query = query.eq('category', category);
+  }
+
+  return query.returns<ReadingPlan[]>();
+}
+
+export async function fetchPlanDetail(planId: string): Promise<{
+  data: ReadingPlanDetail | null;
+  error: string | null;
+}> {
+  const { data, error } = await supabase
+    .from('reading_plans')
+    .select('*, plan_days(*, plan_portions(*))')
+    .eq('id', planId)
+    .single<ReadingPlanDetail>();
+
+  if (error || !data) {
+    return {
+      data: null,
+      error: error?.message ?? 'No se encontró el plan solicitado.',
+    };
+  }
+
+  const sortedDays: PlanDayWithPortions[] = [...(data.plan_days ?? [])]
+    .sort((a, b) => a.day_number - b.day_number)
+    .map((day) => ({
+      ...day,
+      plan_portions: [...(day.plan_portions ?? [])].sort((a, b) => {
+        if (a.book_code !== b.book_code) return a.book_code.localeCompare(b.book_code);
+        return a.start_chapter - b.start_chapter;
+      }),
+    }));
+
+  return {
+    data: {
+      ...data,
+      plan_days: sortedDays,
+    },
+    error: null,
+  };
+}
+
+export async function fetchUserEnrollments(userId: string): Promise<{
+  data: UserReadingPlanWithPlan[];
+  error: string | null;
+}> {
+  const { data, error } = await supabase
+    .from('user_reading_plans')
+    .select('*, reading_plans(*)')
+    .eq('user_id', userId)
+    .order('is_active', { ascending: false })
+    .order('started_at', { ascending: false })
+    .returns<UserReadingPlanWithPlan[]>();
+
+  if (error) {
+    return { data: [], error: error.message };
+  }
+
+  const valid = (data ?? []).filter((item) => Boolean(item.reading_plans));
+  return { data: valid, error: null };
+}
+
+export async function fetchUserEnrollmentForPlan(
+  userId: string,
+  planId: string
+): Promise<{ data: UserReadingPlan | null; error: string | null }> {
+  const { data, error } = await supabase
+    .from('user_reading_plans')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('plan_id', planId)
+    .maybeSingle<UserReadingPlan>();
+
+  if (error) {
+    return { data: null, error: error.message };
+  }
+
+  return { data: data ?? null, error: null };
+}
+
+function sortPlanPortions(portions: PlanPortion[] | null | undefined): PlanPortion[] {
+  return [...(portions ?? [])].sort((a, b) => {
+    if (a.book_code !== b.book_code) return a.book_code.localeCompare(b.book_code);
+    return a.start_chapter - b.start_chapter;
+  });
+}
+
+/**
+ * Calcula los días completados y el primer día pendiente de un plan a partir de `daily_logs`.
+ * Si `minLogDate` se omite, considera todo el historial previo del usuario en ese plan.
+ */
+async function computePlanProgressFromLogs(
+  userId: string,
+  planId: string,
+  minLogDate?: string
+): Promise<{
+  completedDayNumbers: number[];
+  firstIncompleteDay: PlanDayWithPortions | null;
+  earliestLogDate: string | null;
+  error: string | null;
+}> {
+  let logsQuery = supabase
+    .from('daily_logs')
+    .select('plan_portion_id, chapter, log_date')
+    .eq('user_id', userId)
+    .eq('plan_id', planId)
+    .eq('is_free_reading', false);
+
+  if (minLogDate) {
+    logsQuery = logsQuery.gte('log_date', minLogDate);
+  }
+
+  const [daysRes, logsRes] = await Promise.all([
+    supabase
+      .from('plan_days')
+      .select('*, plan_portions(*)')
+      .eq('plan_id', planId)
+      .order('day_number', { ascending: true })
+      .returns<PlanDayWithPortions[]>(),
+    logsQuery.returns<Array<{ plan_portion_id: string | null; chapter: number; log_date: string }>>(),
+  ]);
+
+  if (daysRes.error) {
+    return {
+      completedDayNumbers: [],
+      firstIncompleteDay: null,
+      earliestLogDate: null,
+      error: daysRes.error.message,
+    };
+  }
+
+  if (logsRes.error) {
+    return {
+      completedDayNumbers: [],
+      firstIncompleteDay: null,
+      earliestLogDate: null,
+      error: logsRes.error.message,
+    };
+  }
+
+  const loggedKeys = new Set<string>();
+  let earliestLogDate: string | null = null;
+
+  for (const row of logsRes.data ?? []) {
+    if (row.plan_portion_id) {
+      loggedKeys.add(buildPlanChapterKey(row.plan_portion_id, row.chapter));
+      if (!earliestLogDate || row.log_date < earliestLogDate) {
+        earliestLogDate = row.log_date;
+      }
+    }
+  }
+
+  const completedDayNumbers: number[] = [];
+  let firstIncompleteDay: PlanDayWithPortions | null = null;
+
+  for (const rawDay of daysRes.data ?? []) {
+    const day: PlanDayWithPortions = {
+      ...rawDay,
+      plan_portions: sortPlanPortions(rawDay.plan_portions),
+    };
+    const items = expandPlanPortionChapters(day.plan_portions);
+    const isComplete = items.length > 0 && items.every((item) => loggedKeys.has(item.key));
+
+    if (isComplete) {
+      completedDayNumbers.push(day.day_number);
+    } else if (!firstIncompleteDay) {
+      firstIncompleteDay = day;
+    }
+  }
+
+  return {
+    completedDayNumbers,
+    firstIncompleteDay,
+    earliestLogDate,
+    error: null,
+  };
+}
+
+/**
+ * Inscribe al usuario en un plan.
+ * - Si ya estaba inscrito y pausado, lo reactiva.
+ * - Si ya estaba inscrito y completado, lo reinicia desde el Día 1.
+ * - Si es una nueva inscripción (o re-inscripción tras abandonar) y ya existen capítulos
+ *   parciales de este plan en `daily_logs`, retoma automáticamente desde el primer día pendiente.
+ */
+export async function enrollInPlan(
+  userId: string,
+  planId: string
+): Promise<{ data: UserReadingPlanWithPlan | null; error: string | null }> {
+  const existingRes = await fetchUserEnrollmentForPlan(userId, planId);
+  if (existingRes.error) {
+    return { data: null, error: existingRes.error };
+  }
+
+  const existing = existingRes.data;
+  if (existing) {
+    if (existing.completed_at) {
+      const { data, error } = await supabase
+        .from('user_reading_plans')
+        .update({
+          current_day: 1,
+          is_active: true,
+          completed_at: null,
+          started_at: getLocalDateString(),
+        })
+        .eq('id', existing.id)
+        .eq('user_id', userId)
+        .select('*, reading_plans(*)')
+        .single<UserReadingPlanWithPlan>();
+
+      return { data: data ?? null, error: error?.message ?? null };
+    }
+
+    if (!existing.is_active) {
+      const { data, error } = await supabase
+        .from('user_reading_plans')
+        .update({ is_active: true })
+        .eq('id', existing.id)
+        .eq('user_id', userId)
+        .select('*, reading_plans(*)')
+        .single<UserReadingPlanWithPlan>();
+
+      return { data: data ?? null, error: error?.message ?? null };
+    }
+
+    const { data, error } = await supabase
+      .from('user_reading_plans')
+      .select('*, reading_plans(*)')
+      .eq('id', existing.id)
+      .eq('user_id', userId)
+      .single<UserReadingPlanWithPlan>();
+
+    return { data: data ?? null, error: error?.message ?? null };
+  }
+
+  // Verificar si el usuario ya tiene avance parcial previo de este plan en `daily_logs`
+  let initialDay = 1;
+  let initialStartedAt = getLocalDateString();
+
+  const priorProgress = await computePlanProgressFromLogs(userId, planId);
+  if (
+    !priorProgress.error &&
+    priorProgress.completedDayNumbers.length > 0 &&
+    priorProgress.firstIncompleteDay !== null
+  ) {
+    initialDay = priorProgress.firstIncompleteDay.day_number;
+    if (priorProgress.earliestLogDate) {
+      initialStartedAt = priorProgress.earliestLogDate;
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('user_reading_plans')
+    .insert({
+      user_id: userId,
+      plan_id: planId,
+      started_at: initialStartedAt,
+      current_day: initialDay,
+      is_active: true,
+      completed_at: null,
+    })
+    .select('*, reading_plans(*)')
+    .single<UserReadingPlanWithPlan>();
+
+  return { data: data ?? null, error: error?.message ?? null };
+}
+
+export async function setPlanActiveState(
+  userId: string,
+  enrollmentId: string,
+  isActive: boolean
+): Promise<{ data: UserReadingPlan | null; error: string | null }> {
+  const { data, error } = await supabase
+    .from('user_reading_plans')
+    .update({ is_active: isActive })
+    .eq('id', enrollmentId)
+    .eq('user_id', userId)
+    .select('*')
+    .single<UserReadingPlan>();
+
+  return { data: data ?? null, error: error?.message ?? null };
+}
+
+export async function restartUserPlan(
+  userId: string,
+  enrollmentId: string
+): Promise<{ data: UserReadingPlan | null; error: string | null }> {
+  const { data, error } = await supabase
+    .from('user_reading_plans')
+    .update({
+      current_day: 1,
+      is_active: true,
+      completed_at: null,
+      started_at: getLocalDateString(),
+    })
+    .eq('id', enrollmentId)
+    .eq('user_id', userId)
+    .select('*')
+    .single<UserReadingPlan>();
+
+  return { data: data ?? null, error: error?.message ?? null };
+}
+
+export async function leaveUserPlan(
+  userId: string,
+  enrollmentId: string
+): Promise<{ error: string | null }> {
+  const { error } = await supabase
+    .from('user_reading_plans')
+    .delete()
+    .eq('id', enrollmentId)
+    .eq('user_id', userId);
+
+  return { error: error?.message ?? null };
+}
+
+/**
+ * Carga todos los planes activos del usuario junto con las porciones de su `current_day`
+ * y los capítulos ya registrados en `daily_logs` para ese día desde `started_at`.
+ */
+export async function fetchActivePlansWithCurrentDay(userId: string): Promise<{
+  data: ActivePlanDailyState[];
+  error: string | null;
+}> {
+  const { data: enrollments, error: enrollError } = await supabase
+    .from('user_reading_plans')
+    .select('*, reading_plans(*)')
+    .eq('user_id', userId)
+    .eq('is_active', true)
+    .is('completed_at', null)
+    .order('started_at', { ascending: false })
+    .returns<UserReadingPlanWithPlan[]>();
+
+  if (enrollError) {
+    return { data: [], error: enrollError.message };
+  }
+
+  const validEnrollments = (enrollments ?? []).filter((row) => Boolean(row.reading_plans));
+  if (validEnrollments.length === 0) {
+    return { data: [], error: null };
+  }
+
+  const dayResults = await Promise.all(
+    validEnrollments.map(async (row) => {
+      const { data: dayData, error: dayError } = await supabase
+        .from('plan_days')
+        .select('*, plan_portions(*)')
+        .eq('plan_id', row.plan_id)
+        .eq('day_number', row.current_day)
+        .maybeSingle<PlanDayWithPortions>();
+
+      return { row, dayData: dayData ?? null, dayError };
+    })
+  );
+
+  const firstDayError = dayResults.find((item) => item.dayError)?.dayError;
+  if (firstDayError) {
+    return { data: [], error: firstDayError.message };
+  }
+
+  const allPortionIds = Array.from(
+    new Set(
+      dayResults.flatMap((item) =>
+        (item.dayData?.plan_portions ?? []).map((portion) => portion.id)
+      )
+    )
+  );
+
+  let portionLogs: DailyLog[] = [];
+  if (allPortionIds.length > 0) {
+    const { data: logsData, error: logsError } = await supabase
+      .from('daily_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('is_free_reading', false)
+      .in('plan_portion_id', allPortionIds)
+      .order('created_at', { ascending: false })
+      .returns<DailyLog[]>();
+
+    if (logsError) {
+      return { data: [], error: logsError.message };
+    }
+
+    portionLogs = logsData ?? [];
+  }
+
+  const initialStates: ActivePlanDailyState[] = dayResults.map(({ row, dayData }) => {
+    const { reading_plans: plan, ...enrollment } = row;
+    const sortedDay: PlanDayWithPortions | null = dayData
+      ? {
+          ...dayData,
+          plan_portions: sortPlanPortions(dayData.plan_portions),
+        }
+      : null;
+
+    const currentPortionIds = new Set(
+      (sortedDay?.plan_portions ?? []).map((portion) => portion.id)
+    );
+    const completedLogsByKey: Record<string, DailyLog> = {};
+
+    for (const log of portionLogs) {
+      if (
+        log.plan_id === enrollment.plan_id &&
+        log.plan_portion_id &&
+        currentPortionIds.has(log.plan_portion_id) &&
+        log.log_date >= enrollment.started_at
+      ) {
+        const key = buildPlanChapterKey(log.plan_portion_id, log.chapter);
+        if (!completedLogsByKey[key]) {
+          completedLogsByKey[key] = log;
+        }
+      }
+    }
+
+    return {
+      enrollment,
+      plan,
+      currentDayData: sortedDay,
+      completedLogsByKey,
+    };
+  });
+
+  // Si algún plan activo quedó con su `current_day` ya 100% completado en `daily_logs`,
+  // sincroniza automáticamente hacia el primer día pendiente real.
+  const syncedStates = await Promise.all(
+    initialStates.map(async (state) => {
+      const items = state.currentDayData
+        ? expandPlanPortionChapters(state.currentDayData.plan_portions)
+        : [];
+      const currentDayAlreadyDone =
+        items.length > 0 && items.every((item) => Boolean(state.completedLogsByKey[item.key]));
+
+      if (!currentDayAlreadyDone) {
+        return state;
+      }
+
+      const progress = await computePlanProgressFromLogs(
+        userId,
+        state.plan.id,
+        state.enrollment.started_at
+      );
+
+      if (
+        progress.error ||
+        !progress.firstIncompleteDay ||
+        progress.firstIncompleteDay.day_number === state.enrollment.current_day
+      ) {
+        return state;
+      }
+
+      const nextDay = progress.firstIncompleteDay;
+      const { data: updatedEnrollment, error: updateError } = await supabase
+        .from('user_reading_plans')
+        .update({ current_day: nextDay.day_number })
+        .eq('id', state.enrollment.id)
+        .eq('user_id', userId)
+        .select('*')
+        .single<UserReadingPlan>();
+
+      if (updateError || !updatedEnrollment) {
+        return state;
+      }
+
+      const nextPortionIds = nextDay.plan_portions.map((portion) => portion.id);
+      const nextCompletedByKey: Record<string, DailyLog> = {};
+
+      if (nextPortionIds.length > 0) {
+        const { data: nextLogs } = await supabase
+          .from('daily_logs')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('plan_id', state.plan.id)
+          .eq('is_free_reading', false)
+          .in('plan_portion_id', nextPortionIds)
+          .gte('log_date', updatedEnrollment.started_at)
+          .order('created_at', { ascending: false })
+          .returns<DailyLog[]>();
+
+        for (const log of nextLogs ?? []) {
+          if (log.plan_portion_id) {
+            const key = buildPlanChapterKey(log.plan_portion_id, log.chapter);
+            if (!nextCompletedByKey[key]) {
+              nextCompletedByKey[key] = log;
+            }
+          }
+        }
+      }
+
+      return {
+        ...state,
+        enrollment: updatedEnrollment,
+        currentDayData: nextDay,
+        completedLogsByKey: nextCompletedByKey,
+      };
+    })
+  );
+
+  return { data: syncedStates, error: null };
+}
+
+/**
+ * Registra un capítulo de plan en `daily_logs` (`is_free_reading = false`)
+ * y avanza automáticamente `current_day` (o marca el plan como completado) cuando
+ * todos los capítulos del día actual han sido completados.
+ */
+export async function completePlanChapter(
+  params: CompletePlanChapterParams
+): Promise<CompletePlanChapterResult> {
+  const logDate = params.logDate ?? getLocalDateString();
+
+  // Verifica si este capítulo ya estaba registrado en la corrida actual del plan
+  const { data: existingLogs, error: existingError } = await supabase
+    .from('daily_logs')
+    .select('*')
+    .eq('user_id', params.userId)
+    .eq('plan_id', params.plan.id)
+    .eq('plan_portion_id', params.portionId)
+    .eq('chapter', params.chapter)
+    .eq('is_free_reading', false)
+    .gte('log_date', params.enrollment.started_at)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .returns<DailyLog[]>();
+
+  if (existingError) {
+    return {
+      log: null,
+      updatedEnrollment: null,
+      advancedFromDay: null,
+      advancedToDay: null,
+      completedPlan: false,
+      error: existingError.message,
+    };
+  }
+
+  let savedLog: DailyLog | null = existingLogs?.[0] ?? null;
+
+  if (!savedLog) {
+    const { data: inserted, error: insertError } = await supabase
+      .from('daily_logs')
+      .insert({
+        user_id: params.userId,
+        plan_id: params.plan.id,
+        plan_portion_id: params.portionId,
+        book_code: params.bookCode,
+        chapter: params.chapter,
+        log_date: logDate,
+        is_free_reading: false,
+      })
+      .select('*')
+      .single<DailyLog>();
+
+    if (insertError || !inserted) {
+      return {
+        log: null,
+        updatedEnrollment: null,
+        advancedFromDay: null,
+        advancedToDay: null,
+        completedPlan: false,
+        error: insertError?.message ?? 'No se pudo registrar el capítulo del plan.',
+      };
+    }
+
+    savedLog = inserted;
+  }
+
+  const allDayItems = expandPlanPortionChapters(params.currentDayPortions);
+  const completedSet = new Set<string>(params.completedKeysBefore);
+  completedSet.add(buildPlanChapterKey(params.portionId, params.chapter));
+
+  const isDayComplete =
+    allDayItems.length > 0 && allDayItems.every((item) => completedSet.has(item.key));
+
+  if (!isDayComplete) {
+    return {
+      log: savedLog,
+      updatedEnrollment: params.enrollment,
+      advancedFromDay: null,
+      advancedToDay: null,
+      completedPlan: false,
+      error: null,
+    };
+  }
+
+  if (params.enrollment.current_day < params.plan.total_days) {
+    // Encuentra el siguiente día pendiente (en caso de haber desmarcado y vuelto a marcar un día anterior)
+    const [remainingDaysRes, planLogsRes] = await Promise.all([
+      supabase
+        .from('plan_days')
+        .select('day_number, plan_portions(*)')
+        .eq('plan_id', params.plan.id)
+        .gt('day_number', params.enrollment.current_day)
+        .order('day_number', { ascending: true })
+        .returns<Array<{ day_number: number; plan_portions: PlanPortion[] }>>(),
+      supabase
+        .from('daily_logs')
+        .select('plan_portion_id, chapter')
+        .eq('user_id', params.userId)
+        .eq('plan_id', params.plan.id)
+        .eq('is_free_reading', false)
+        .gte('log_date', params.enrollment.started_at)
+        .returns<Array<{ plan_portion_id: string | null; chapter: number }>>(),
+    ]);
+
+    let nextDay: number | null = params.enrollment.current_day + 1;
+
+    if (!remainingDaysRes.error && !planLogsRes.error && remainingDaysRes.data) {
+      const loggedKeys = new Set<string>();
+      for (const row of planLogsRes.data ?? []) {
+        if (row.plan_portion_id) {
+          loggedKeys.add(buildPlanChapterKey(row.plan_portion_id, row.chapter));
+        }
+      }
+
+      const firstIncompleteDay = remainingDaysRes.data.find((day) => {
+        const items = expandPlanPortionChapters(day.plan_portions ?? []);
+        return items.length === 0 || items.some((item) => !loggedKeys.has(item.key));
+      });
+
+      nextDay = firstIncompleteDay ? firstIncompleteDay.day_number : null;
+    }
+
+    if (nextDay !== null && nextDay <= params.plan.total_days) {
+      const { data: updatedEnrollment, error: updateError } = await supabase
+        .from('user_reading_plans')
+        .update({ current_day: nextDay })
+        .eq('id', params.enrollment.id)
+        .eq('user_id', params.userId)
+        .select('*')
+        .single<UserReadingPlan>();
+
+      if (updateError || !updatedEnrollment) {
+        return {
+          log: savedLog,
+          updatedEnrollment: params.enrollment,
+          advancedFromDay: null,
+          advancedToDay: null,
+          completedPlan: false,
+          error:
+            updateError?.message ??
+            'El capítulo se guardó, pero no se pudo avanzar automáticamente al siguiente día.',
+        };
+      }
+
+      return {
+        log: savedLog,
+        updatedEnrollment,
+        advancedFromDay: params.enrollment.current_day,
+        advancedToDay: nextDay,
+        completedPlan: false,
+        error: null,
+      };
+    }
+  }
+
+  // Todos los días del plan completados
+  const { data: completedEnrollment, error: completeError } = await supabase
+    .from('user_reading_plans')
+    .update({
+      completed_at: new Date().toISOString(),
+      is_active: false,
+    })
+    .eq('id', params.enrollment.id)
+    .eq('user_id', params.userId)
+    .select('*')
+    .single<UserReadingPlan>();
+
+  if (completeError || !completedEnrollment) {
+    return {
+      log: savedLog,
+      updatedEnrollment: params.enrollment,
+      advancedFromDay: null,
+      advancedToDay: null,
+      completedPlan: false,
+      error:
+        completeError?.message ??
+        'El capítulo se guardó, pero no se pudo marcar el plan como completado.',
+    };
+  }
+
+  return {
+    log: savedLog,
+    updatedEnrollment: completedEnrollment,
+    advancedFromDay: params.enrollment.current_day,
+    advancedToDay: null,
+    completedPlan: true,
+    error: null,
+  };
+}
+
+export async function uncompletePlanChapter(
+  userId: string,
+  logId: string
+): Promise<{ error: string | null }> {
+  const { error } = await supabase
+    .from('daily_logs')
+    .delete()
+    .eq('id', logId)
+    .eq('user_id', userId);
+
+  return { error: error?.message ?? null };
+}
+
+/**
+ * Obtiene los números de día realmente completados en `daily_logs` para la corrida actual
+ * de un plan, garantizando que el detalle del plan refleje exactamente los capítulos registrados.
+ */
+export async function fetchCompletedPlanDayNumbers(
+  userId: string,
+  plan: ReadingPlanDetail,
+  enrollment: UserReadingPlan
+): Promise<{ data: number[]; error: string | null }> {
+  const { data: logs, error } = await supabase
+    .from('daily_logs')
+    .select('plan_portion_id, chapter')
+    .eq('user_id', userId)
+    .eq('plan_id', plan.id)
+    .eq('is_free_reading', false)
+    .gte('log_date', enrollment.started_at)
+    .returns<Array<{ plan_portion_id: string | null; chapter: number }>>();
+
+  if (error) {
+    return { data: [], error: error.message };
+  }
+
+  const loggedKeys = new Set<string>();
+  for (const row of logs ?? []) {
+    if (row.plan_portion_id) {
+      loggedKeys.add(buildPlanChapterKey(row.plan_portion_id, row.chapter));
+    }
+  }
+
+  const completedDays: number[] = [];
+  for (const day of plan.plan_days) {
+    const items = expandPlanPortionChapters(day.plan_portions ?? []);
+    if (items.length > 0 && items.every((item) => loggedKeys.has(item.key))) {
+      completedDays.push(day.day_number);
+    }
+  }
+
+  return { data: completedDays, error: null };
+}
+
+/**
+ * Reconcilia `user_reading_plans` cuando se elimina un registro de `daily_logs` de un plan
+ * (por ejemplo, al pulsar × en "Capítulos leídos hoy"). Si el capítulo pertenecía a un día
+ * anterior a `current_day` o el plan estaba marcado como completado, retrocede `current_day`
+ * a ese día para mantener sincronizados Hoy y Detalle del Plan.
+ */
+export async function reconcileEnrollmentAfterPlanLogRemoval(
+  userId: string,
+  removedLog: DailyLog
+): Promise<ReconcilePlanLogRemovalResult> {
+  if (removedLog.is_free_reading || !removedLog.plan_id || !removedLog.plan_portion_id) {
+    return { planId: null, planTitle: null, revertedToDay: null, error: null };
+  }
+
+  const [portionRes, enrollmentRes] = await Promise.all([
+    supabase
+      .from('plan_portions')
+      .select('id, plan_days(day_number)')
+      .eq('id', removedLog.plan_portion_id)
+      .maybeSingle<{
+        id: string;
+        plan_days: { day_number: number } | Array<{ day_number: number }> | null;
+      }>(),
+    supabase
+      .from('user_reading_plans')
+      .select('*, reading_plans(title)')
+      .eq('user_id', userId)
+      .eq('plan_id', removedLog.plan_id)
+      .maybeSingle<UserReadingPlan & { reading_plans: { title: string } | null }>(),
+  ]);
+
+  if (portionRes.error) {
+    return {
+      planId: removedLog.plan_id,
+      planTitle: null,
+      revertedToDay: null,
+      error: portionRes.error.message,
+    };
+  }
+
+  if (enrollmentRes.error) {
+    return {
+      planId: removedLog.plan_id,
+      planTitle: null,
+      revertedToDay: null,
+      error: enrollmentRes.error.message,
+    };
+  }
+
+  const enrollment = enrollmentRes.data;
+  if (!enrollment) {
+    return { planId: removedLog.plan_id, planTitle: null, revertedToDay: null, error: null };
+  }
+
+  const planTitle = enrollment.reading_plans?.title ?? null;
+
+  if (removedLog.log_date < enrollment.started_at) {
+    return { planId: removedLog.plan_id, planTitle, revertedToDay: null, error: null };
+  }
+
+  const planDayRel = portionRes.data?.plan_days;
+  const affectedDayNumber = Array.isArray(planDayRel)
+    ? (planDayRel[0]?.day_number ?? null)
+    : (planDayRel?.day_number ?? null);
+
+  if (!affectedDayNumber) {
+    return { planId: removedLog.plan_id, planTitle, revertedToDay: null, error: null };
+  }
+
+  const wasCompleted = Boolean(enrollment.completed_at);
+  const shouldRevert = wasCompleted || affectedDayNumber < enrollment.current_day;
+
+  if (!shouldRevert) {
+    return { planId: removedLog.plan_id, planTitle, revertedToDay: null, error: null };
+  }
+
+  const targetDay = wasCompleted
+    ? affectedDayNumber
+    : Math.min(enrollment.current_day, affectedDayNumber);
+
+  const { error: updateError } = await supabase
+    .from('user_reading_plans')
+    .update({
+      current_day: targetDay,
+      is_active: true,
+      completed_at: null,
+    })
+    .eq('id', enrollment.id)
+    .eq('user_id', userId);
+
+  if (updateError) {
+    return {
+      planId: removedLog.plan_id,
+      planTitle,
+      revertedToDay: null,
+      error: updateError.message,
+    };
+  }
+
+  return {
+    planId: removedLog.plan_id,
+    planTitle,
+    revertedToDay: targetDay,
+    error: null,
+  };
+}
+
+/**
+ * Deshace un avance reciente de día eliminando el log recién creado
+ * y restaurando `current_day` (y `is_active` si había sido el último día).
+ */
+export async function revertPlanDayAdvance(params: {
+  userId: string;
+  enrollmentId: string;
+  previousDay: number;
+  logIdToDelete: string;
+}): Promise<{ error: string | null }> {
+  const { error: deleteError } = await supabase
+    .from('daily_logs')
+    .delete()
+    .eq('id', params.logIdToDelete)
+    .eq('user_id', params.userId);
+
+  if (deleteError) {
+    return { error: deleteError.message };
+  }
+
+  const { error: updateError } = await supabase
+    .from('user_reading_plans')
+    .update({
+      current_day: params.previousDay,
+      is_active: true,
+      completed_at: null,
+    })
+    .eq('id', params.enrollmentId)
+    .eq('user_id', params.userId);
+
+  return { error: updateError?.message ?? null };
+}
