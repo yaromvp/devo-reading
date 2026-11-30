@@ -9,6 +9,8 @@ export const Colors = {
   textSecondary: '#5F6B65',
   border: '#E5E0D8',
   success: '#2E7D5B',
+  grace: '#2F6F7E',        // Verde azulado sereno para Grace Catch-up
+  graceLight: '#E2F1F4',
   warning: '#D99B26',
   danger: '#C04848',
 } as const;
