@@ -6,7 +6,7 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { Colors } from '@/theme/colors';
 
 export const unstable_settings = {
-  initialRouteName: '(tabs)',
+  anchor: '(tabs)',
 };
 
 function RootNavigator() {

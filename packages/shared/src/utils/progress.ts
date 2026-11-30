@@ -1,4 +1,4 @@
-import { BIBLE_BOOKS, TOTAL_BIBLE_CHAPTERS } from '../data/bibleCanon';
+import { BIBLE_BOOKS, BIBLE_BOOK_MAP, TOTAL_BIBLE_CHAPTERS } from '../data/bibleCanon';
 import type { DailyLog } from '../types/database';
 import type { ActiveStreakStatus, BookProgress } from '../types/views';
 
@@ -33,6 +33,12 @@ export function calculateCanonProgress(logs: DailyLog[]): {
   const readByBook = new Map<string, Set<number>>();
 
   for (const log of logs) {
+    const book = BIBLE_BOOK_MAP.get(log.book_code);
+    if (!book) continue;
+    if (!Number.isInteger(log.chapter) || log.chapter < 1 || log.chapter > book.chapters) {
+      continue;
+    }
+
     if (!readByBook.has(log.book_code)) {
       readByBook.set(log.book_code, new Set<number>());
     }
@@ -49,6 +55,7 @@ export function calculateCanonProgress(logs: DailyLog[]): {
     return {
       code: book.code,
       name: book.name,
+      shortName: book.shortName,
       testament: book.testament,
       section: book.section,
       totalChapters: book.chapters,
