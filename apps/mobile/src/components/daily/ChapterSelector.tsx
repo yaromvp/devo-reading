@@ -6,12 +6,17 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { type BibleBook } from '@reading-devo/shared';
+import {
+  buildDailyLogSignature,
+  formatVerseRangeSuffix,
+  getChapterVerseCount,
+  normalizeVerseRange,
+  type BibleBook,
+} from '@reading-devo/shared';
 import { Colors } from '@/theme/colors';
 
 export interface ReadingFeedback {
@@ -19,18 +24,33 @@ export interface ReadingFeedback {
   text: string;
 }
 
+type ActivePickerTarget =
+  | null
+  | 'single_chapter'
+  | 'start_chapter'
+  | 'end_chapter'
+  | 'start_verse'
+  | 'end_verse';
+
 interface ChapterSelectorProps {
   book: BibleBook;
   isRangeMode: boolean;
   startChapter: string;
   endChapter: string;
+  useVerses: boolean;
+  startVerse: string;
+  endVerse: string;
   readChaptersToday: Set<number>;
+  readSignaturesToday: Set<string>;
   saving: boolean;
   feedback: ReadingFeedback | null;
   onOpenBookPicker: () => void;
   onToggleRangeMode: (isRange: boolean) => void;
   onChangeStartChapter: (value: string) => void;
   onChangeEndChapter: (value: string) => void;
+  onToggleUseVerses: (enabled: boolean) => void;
+  onChangeStartVerse: (value: string) => void;
+  onChangeEndVerse: (value: string) => void;
   onSubmit: () => void;
 }
 
@@ -46,110 +66,211 @@ export function ChapterSelector({
   isRangeMode,
   startChapter,
   endChapter,
+  useVerses,
+  startVerse,
+  endVerse,
   readChaptersToday,
+  readSignaturesToday,
   saving,
   feedback,
   onOpenBookPicker,
   onToggleRangeMode,
   onChangeStartChapter,
   onChangeEndChapter,
+  onToggleUseVerses,
+  onChangeStartVerse,
+  onChangeEndVerse,
   onSubmit,
 }: ChapterSelectorProps) {
-  const [gridVisible, setGridVisible] = useState(false);
-  const [draftStart, setDraftStart] = useState<number | null>(null);
-  const [draftEnd, setDraftEnd] = useState<number | null>(null);
+  const [activePicker, setActivePicker] = useState<ActivePickerTarget>(null);
 
-  const chapterNumbers = useMemo(
-    () => Array.from({ length: book.chapters }, (_, index) => index + 1),
-    [book.chapters]
+  const parsedStart = useMemo(() => {
+    const raw = parsePositiveInt(startChapter) ?? 1;
+    return Math.min(book.chapters, Math.max(1, raw));
+  }, [book.chapters, startChapter]);
+
+  const parsedEnd = useMemo(() => {
+    if (!isRangeMode) return parsedStart;
+    const raw = parsePositiveInt(endChapter) ?? parsedStart;
+    return Math.min(book.chapters, Math.max(parsedStart, raw));
+  }, [book.chapters, endChapter, isRangeMode, parsedStart]);
+
+  const chapterVerseCount = useMemo(
+    () => getChapterVerseCount(book.code, parsedStart) ?? 1,
+    [book.code, parsedStart]
   );
 
-  const parsedStart = parsePositiveInt(startChapter);
-  const parsedEnd = isRangeMode ? parsePositiveInt(endChapter) : parsedStart;
+  const normalizedRange = useMemo(
+    () => ({
+      from: parsedStart,
+      to: isRangeMode ? parsedEnd : parsedStart,
+      count: isRangeMode ? parsedEnd - parsedStart + 1 : 1,
+    }),
+    [isRangeMode, parsedEnd, parsedStart]
+  );
 
-  const normalizedRange = useMemo(() => {
-    if (!parsedStart) return null;
-    if (!isRangeMode) {
-      if (parsedStart > book.chapters) return null;
-      return { from: parsedStart, to: parsedStart, count: 1 };
+  const normalizedVerses = useMemo(() => {
+    if (isRangeMode || !useVerses) {
+      return { startVerse: null, endVerse: null, isValid: true };
     }
-    if (!parsedEnd) return null;
-    if (parsedStart > book.chapters || parsedEnd > book.chapters) return null;
-    const from = Math.min(parsedStart, parsedEnd);
-    const to = Math.max(parsedStart, parsedEnd);
-    return { from, to, count: to - from + 1 };
-  }, [book.chapters, isRangeMode, parsedEnd, parsedStart]);
+
+    const rawStartV = parsePositiveInt(startVerse);
+    const rawEndV = endVerse.trim() ? parsePositiveInt(endVerse) : null;
+
+    if (!rawStartV || rawStartV > chapterVerseCount) {
+      return { startVerse: null, endVerse: null, isValid: false };
+    }
+    if (rawEndV !== null && (rawEndV < rawStartV || rawEndV > chapterVerseCount)) {
+      return { startVerse: null, endVerse: null, isValid: false };
+    }
+
+    const checked = normalizeVerseRange(rawStartV, rawEndV, chapterVerseCount);
+    if (checked.error) {
+      return { startVerse: null, endVerse: null, isValid: false };
+    }
+
+    return {
+      startVerse: checked.startVerse,
+      endVerse: checked.endVerse,
+      isValid: true,
+    };
+  }, [chapterVerseCount, endVerse, isRangeMode, startVerse, useVerses]);
 
   const allSelectedAlreadyRead = useMemo(() => {
-    if (!normalizedRange) return false;
+    if (!normalizedVerses.isValid) return false;
     for (let ch = normalizedRange.from; ch <= normalizedRange.to; ch++) {
-      if (!readChaptersToday.has(ch)) return false;
+      const signature = buildDailyLogSignature(
+        book.code,
+        ch,
+        normalizedRange.count === 1 ? normalizedVerses.startVerse : null,
+        normalizedRange.count === 1 ? normalizedVerses.endVerse : null
+      );
+      if (!readSignaturesToday.has(signature)) return false;
     }
     return true;
-  }, [normalizedRange, readChaptersToday]);
-
-  function stepValue(current: string, delta: number, setter: (next: string) => void) {
-    const base = parsePositiveInt(current) ?? 1;
-    const next = Math.min(book.chapters, Math.max(1, base + delta));
-    setter(String(next));
-  }
+  }, [book.code, normalizedRange, normalizedVerses, readSignaturesToday]);
 
   function applyQuickRangeSpan(span: number) {
-    const base = Math.min(book.chapters, Math.max(1, parsePositiveInt(startChapter) ?? 1));
-    const end = Math.min(book.chapters, base + span - 1);
-    onChangeStartChapter(String(base));
+    const end = Math.min(book.chapters, parsedStart + span - 1);
+    onChangeStartChapter(String(parsedStart));
     onChangeEndChapter(String(end));
   }
 
-  function openGridModal() {
-    setDraftStart(parsedStart && parsedStart <= book.chapters ? parsedStart : 1);
-    setDraftEnd(
-      isRangeMode && parsedEnd && parsedEnd <= book.chapters
-        ? parsedEnd
-        : parsedStart && parsedStart <= book.chapters
-          ? parsedStart
-          : 1
-    );
-    setGridVisible(true);
-  }
-
-  function handleGridChapterPress(chapter: number) {
-    if (!isRangeMode) {
-      onChangeStartChapter(String(chapter));
-      setGridVisible(false);
-      return;
-    }
-
-    // En modo rango: primer toque fija inicio; segundo toque fija fin
-    if (draftStart === null || (draftStart !== null && draftEnd !== null && draftEnd !== draftStart)) {
-      setDraftStart(chapter);
-      setDraftEnd(chapter);
-    } else {
-      const from = Math.min(draftStart, chapter);
-      const to = Math.max(draftStart, chapter);
-      setDraftStart(from);
-      setDraftEnd(to);
-    }
-  }
-
-  function confirmGridRange() {
-    if (draftStart !== null) {
-      const finalEnd = draftEnd ?? draftStart;
-      onChangeStartChapter(String(Math.min(draftStart, finalEnd)));
-      onChangeEndChapter(String(Math.max(draftStart, finalEnd)));
-    }
-    setGridVisible(false);
-  }
+  const verseSuffix = useMemo(() => {
+    if (isRangeMode || !useVerses || !normalizedVerses.isValid) return '';
+    return formatVerseRangeSuffix(normalizedVerses.startVerse, normalizedVerses.endVerse);
+  }, [isRangeMode, normalizedVerses, useVerses]);
 
   const buttonLabel = useMemo(() => {
-    if (!normalizedRange) {
+    if (!normalizedVerses.isValid) {
       return `Registrar lectura de ${book.name}`;
     }
     if (normalizedRange.count === 1) {
-      return `Marcar ${book.name} ${normalizedRange.from} como leído`;
+      return `Marcar ${book.name} ${normalizedRange.from}${verseSuffix} como leído`;
     }
     return `Marcar ${book.name} ${normalizedRange.from}–${normalizedRange.to} (${normalizedRange.count} caps)`;
-  }, [book.name, normalizedRange]);
+  }, [book.name, normalizedRange, normalizedVerses.isValid, verseSuffix]);
+
+  // Configuración dinámica del selector modal (lista/cuadrícula estricta)
+  const pickerConfig = useMemo(() => {
+    if (!activePicker) return null;
+
+    if (activePicker === 'single_chapter' || activePicker === 'start_chapter') {
+      const options = Array.from({ length: book.chapters }, (_, i) => i + 1);
+      return {
+        title:
+          activePicker === 'single_chapter'
+            ? `Capítulo de ${book.name}`
+            : `Capítulo inicial — ${book.name}`,
+        subtitle: `Selecciona un capítulo existente (1–${book.chapters})`,
+        options,
+        selectedValue: parsedStart,
+        showReadLegend: true,
+        allowClearOptional: false,
+        clearLabel: '',
+      };
+    }
+
+    if (activePicker === 'end_chapter') {
+      const options = Array.from(
+        { length: book.chapters - parsedStart + 1 },
+        (_, i) => parsedStart + i
+      );
+      return {
+        title: `Capítulo final — ${book.name}`,
+        subtitle: `Selecciona entre el capítulo ${parsedStart} y el ${book.chapters}`,
+        options,
+        selectedValue: parsedEnd,
+        showReadLegend: true,
+        allowClearOptional: false,
+        clearLabel: '',
+      };
+    }
+
+    if (activePicker === 'start_verse') {
+      const options = Array.from({ length: chapterVerseCount }, (_, i) => i + 1);
+      return {
+        title: `Versículo inicial — ${book.name} ${parsedStart}`,
+        subtitle: `${book.name} ${parsedStart} tiene ${chapterVerseCount} ${chapterVerseCount === 1 ? 'versículo' : 'versículos'} (1–${chapterVerseCount})`,
+        options,
+        selectedValue: normalizedVerses.startVerse ?? 1,
+        showReadLegend: false,
+        allowClearOptional: false,
+        clearLabel: '',
+      };
+    }
+
+    // end_verse
+    const minEndVerse = normalizedVerses.startVerse ?? 1;
+    const options = Array.from(
+      { length: Math.max(0, chapterVerseCount - minEndVerse + 1) },
+      (_, i) => minEndVerse + i
+    );
+    return {
+      title: `Versículo final — ${book.name} ${parsedStart}`,
+      subtitle: `Elige hasta qué versículo leíste (${minEndVerse}–${chapterVerseCount}) o deja solo 1 versículo`,
+      options,
+      selectedValue: normalizedVerses.endVerse,
+      showReadLegend: false,
+      allowClearOptional: true,
+      clearLabel: `Solo versículo ${minEndVerse} (sin rango)`,
+    };
+  }, [
+    activePicker,
+    book.chapters,
+    book.name,
+    chapterVerseCount,
+    normalizedVerses.endVerse,
+    normalizedVerses.startVerse,
+    parsedEnd,
+    parsedStart,
+  ]);
+
+  function handleSelectPickerValue(value: number | null) {
+    if (!activePicker) return;
+
+    if (activePicker === 'single_chapter' || activePicker === 'start_chapter') {
+      if (value !== null) {
+        onChangeStartChapter(String(value));
+      }
+    } else if (activePicker === 'end_chapter') {
+      if (value !== null) {
+        onChangeEndChapter(String(value));
+      }
+    } else if (activePicker === 'start_verse') {
+      if (value !== null) {
+        onChangeStartVerse(String(value));
+      }
+    } else if (activePicker === 'end_verse') {
+      if (value === null || value === (normalizedVerses.startVerse ?? 1)) {
+        onChangeEndVerse('');
+      } else {
+        onChangeEndVerse(String(value));
+      }
+    }
+
+    setActivePicker(null);
+  }
 
   return (
     <View style={styles.card}>
@@ -157,7 +278,7 @@ export function ChapterSelector({
         <View style={styles.cardTitleGroup}>
           <Text style={styles.cardTitle}>Registrar Lectura Libre</Text>
           <Text style={styles.cardSubtitle}>
-            Lee a tu propio ritmo en cualquier horario y marca un capítulo o un rango.
+            Elige libro, capítulo(s) y opcionalmente los versículos exactos que leíste hoy.
           </Text>
         </View>
       </View>
@@ -209,85 +330,66 @@ export function ChapterSelector({
         </View>
       ) : null}
 
-      {/* Controles de Capítulo(s) */}
+      {/* Selectores desplegables de Capítulo(s) */}
       <View style={styles.fieldGroup}>
-        <View style={styles.chapterHeaderRow}>
-          <Text style={styles.label}>
-            {isRangeMode
-              ? `Rango de capítulos (1–${book.chapters})`
-              : `Capítulo (1–${book.chapters})`}
-          </Text>
-          <Pressable style={styles.gridTrigger} onPress={openGridModal} disabled={saving}>
-            <Ionicons name="grid-outline" size={14} color={Colors.primary} />
-            <Text style={styles.gridTriggerText}>Cuadrícula</Text>
-          </Pressable>
-        </View>
+        <Text style={styles.label}>
+          {isRangeMode
+            ? `Rango de capítulos (1–${book.chapters})`
+            : `Capítulo (1–${book.chapters})`}
+        </Text>
 
-        <View style={styles.inputsRow}>
-          {/* Capítulo único o Desde */}
-          <View style={styles.stepperGroup}>
-            {isRangeMode ? <Text style={styles.subLabel}>Desde</Text> : null}
-            <View style={styles.stepperControl}>
+        {!isRangeMode ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.dropdownBtn,
+              pressed && styles.dropdownBtnPressed,
+            ]}
+            onPress={() => setActivePicker('single_chapter')}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={`Seleccionar capítulo de ${book.name}, actual ${parsedStart}`}
+          >
+            <View style={styles.dropdownLeft}>
+              <Text style={styles.dropdownValue}>Capítulo {parsedStart}</Text>
+              <Text style={styles.dropdownMeta}>
+                {chapterVerseCount} {chapterVerseCount === 1 ? 'versículo' : 'versículos'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-down" size={18} color={Colors.primary} />
+          </Pressable>
+        ) : (
+          <View style={styles.inputsRow}>
+            <View style={styles.pickerCol}>
+              <Text style={styles.subLabel}>Desde</Text>
               <Pressable
-                style={styles.stepBtn}
-                onPress={() => stepValue(startChapter, -1, onChangeStartChapter)}
+                style={({ pressed }) => [
+                  styles.dropdownBtn,
+                  pressed && styles.dropdownBtnPressed,
+                ]}
+                onPress={() => setActivePicker('start_chapter')}
                 disabled={saving}
               >
-                <Ionicons name="remove" size={18} color={Colors.textPrimary} />
+                <Text style={styles.dropdownValue}>Cap. {parsedStart}</Text>
+                <Ionicons name="chevron-down" size={18} color={Colors.primary} />
               </Pressable>
-              <TextInput
-                style={styles.chapterInput}
-                keyboardType="number-pad"
-                maxLength={3}
-                value={startChapter}
-                onChangeText={(text) => onChangeStartChapter(text.replace(/[^0-9]/g, ''))}
-                placeholder="1"
-                placeholderTextColor={Colors.textSecondary}
-                editable={!saving}
-              />
+            </View>
+
+            <View style={styles.pickerCol}>
+              <Text style={styles.subLabel}>Hasta</Text>
               <Pressable
-                style={styles.stepBtn}
-                onPress={() => stepValue(startChapter, 1, onChangeStartChapter)}
+                style={({ pressed }) => [
+                  styles.dropdownBtn,
+                  pressed && styles.dropdownBtnPressed,
+                ]}
+                onPress={() => setActivePicker('end_chapter')}
                 disabled={saving}
               >
-                <Ionicons name="add" size={18} color={Colors.textPrimary} />
+                <Text style={styles.dropdownValue}>Cap. {parsedEnd}</Text>
+                <Ionicons name="chevron-down" size={18} color={Colors.primary} />
               </Pressable>
             </View>
           </View>
-
-          {/* Hasta (solo modo rango) */}
-          {isRangeMode ? (
-            <View style={styles.stepperGroup}>
-              <Text style={styles.subLabel}>Hasta</Text>
-              <View style={styles.stepperControl}>
-                <Pressable
-                  style={styles.stepBtn}
-                  onPress={() => stepValue(endChapter, -1, onChangeEndChapter)}
-                  disabled={saving}
-                >
-                  <Ionicons name="remove" size={18} color={Colors.textPrimary} />
-                </Pressable>
-                <TextInput
-                  style={styles.chapterInput}
-                  keyboardType="number-pad"
-                  maxLength={3}
-                  value={endChapter}
-                  onChangeText={(text) => onChangeEndChapter(text.replace(/[^0-9]/g, ''))}
-                  placeholder={String(Math.min(book.chapters, (parsedStart ?? 1) + 2))}
-                  placeholderTextColor={Colors.textSecondary}
-                  editable={!saving}
-                />
-                <Pressable
-                  style={styles.stepBtn}
-                  onPress={() => stepValue(endChapter, 1, onChangeEndChapter)}
-                  disabled={saving}
-                >
-                  <Ionicons name="add" size={18} color={Colors.textPrimary} />
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-        </View>
+        )}
 
         {/* Atajos rápidos de rango */}
         {isRangeMode && book.chapters > 1 ? (
@@ -305,12 +407,110 @@ export function ChapterSelector({
           </View>
         ) : null}
 
-        {allSelectedAlreadyRead && normalizedRange ? (
+        {/* Selector opcional de versículos (solo en modo Un capítulo) */}
+        {!isRangeMode ? (
+          <View style={styles.verseSection}>
+            <View style={styles.verseHeaderRow}>
+              <Text style={styles.label}>
+                Alcance en {book.shortName} {parsedStart}
+              </Text>
+              <Text style={styles.verseCountPill}>1–{chapterVerseCount} vers.</Text>
+            </View>
+
+            <View style={styles.modeRow}>
+              <Pressable
+                style={[styles.modePill, !useVerses && styles.modePillActive]}
+                onPress={() => onToggleUseVerses(false)}
+                disabled={saving}
+              >
+                <Text style={[styles.modePillText, !useVerses && styles.modePillTextActive]}>
+                  Capítulo completo
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modePill, useVerses && styles.modePillActive]}
+                onPress={() => onToggleUseVerses(true)}
+                disabled={saving}
+              >
+                <Text style={[styles.modePillText, useVerses && styles.modePillTextActive]}>
+                  Versículo(s)
+                </Text>
+              </Pressable>
+            </View>
+
+            {useVerses ? (
+              <View style={styles.verseInputsBlock}>
+                <View style={styles.inputsRow}>
+                  <View style={styles.pickerCol}>
+                    <Text style={styles.subLabel}>Desde versículo</Text>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.dropdownBtn,
+                        pressed && styles.dropdownBtnPressed,
+                      ]}
+                      onPress={() => setActivePicker('start_verse')}
+                      disabled={saving}
+                    >
+                      <Text style={styles.dropdownValue}>
+                        Vers. {normalizedVerses.startVerse ?? 1}
+                      </Text>
+                      <Ionicons name="chevron-down" size={18} color={Colors.primary} />
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.pickerCol}>
+                    <View style={styles.optionalLabelRow}>
+                      <Text style={styles.subLabel}>Hasta (opcional)</Text>
+                      {normalizedVerses.endVerse !== null ? (
+                        <Pressable
+                          onPress={() => onChangeEndVerse('')}
+                          hitSlop={6}
+                          disabled={saving}
+                        >
+                          <Text style={styles.clearVerseText}>Solo 1</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.dropdownBtn,
+                        pressed && styles.dropdownBtnPressed,
+                      ]}
+                      onPress={() => setActivePicker('end_verse')}
+                      disabled={saving}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownValue,
+                          normalizedVerses.endVerse === null && styles.dropdownPlaceholder,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {normalizedVerses.endVerse !== null
+                          ? `Vers. ${normalizedVerses.endVerse}`
+                          : 'Solo este vers.'}
+                      </Text>
+                      <Ionicons name="chevron-down" size={18} color={Colors.primary} />
+                    </Pressable>
+                  </View>
+                </View>
+
+                <Text style={styles.verseHelperText}>
+                  Solo se muestran los versículos existentes de {book.name} {parsedStart} (1–
+                  {chapterVerseCount}). Si lees todos sus versículos en partes, el capítulo se
+                  marcará automáticamente como completado en Biblia 66.
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {allSelectedAlreadyRead ? (
           <View style={styles.alreadyReadHint}>
             <Ionicons name="checkmark-done-outline" size={15} color={Colors.success} />
             <Text style={styles.alreadyReadHintText}>
               {normalizedRange.count === 1
-                ? `${book.name} ${normalizedRange.from} ya está registrado hoy.`
+                ? `${book.name} ${normalizedRange.from}${verseSuffix} ya está registrado hoy.`
                 : `Todos los capítulos de ${book.name} ${normalizedRange.from}–${normalizedRange.to} ya están registrados hoy.`}
             </Text>
           </View>
@@ -365,10 +565,10 @@ export function ChapterSelector({
       <Pressable
         style={[
           styles.primaryBtn,
-          (saving || !normalizedRange || allSelectedAlreadyRead) && styles.btnDisabled,
+          (saving || !normalizedVerses.isValid || allSelectedAlreadyRead) && styles.btnDisabled,
         ]}
         onPress={onSubmit}
-        disabled={saving || !normalizedRange || allSelectedAlreadyRead}
+        disabled={saving || !normalizedVerses.isValid || allSelectedAlreadyRead}
       >
         {saving ? (
           <ActivityIndicator color="#FFFFFF" />
@@ -380,99 +580,111 @@ export function ChapterSelector({
         )}
       </Pressable>
 
-      {/* Modal Cuadrícula de Capítulos */}
+      {/* Modal Selector de Capítulos / Versículos existentes */}
       <Modal
-        visible={gridVisible}
+        visible={pickerConfig !== null}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setGridVisible(false)}
+        onRequestClose={() => setActivePicker(null)}
       >
         <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
-          <View style={styles.modalHeader}>
-            <View>
-              <Text style={styles.modalTitle}>{book.name}</Text>
-              <Text style={styles.modalSubtitle}>
-                {isRangeMode
-                  ? 'Toca el capítulo inicial y luego el final del rango'
-                  : 'Toca un capítulo para seleccionarlo'}
-              </Text>
-            </View>
-            <Pressable
-              style={styles.closeBtn}
-              onPress={() => setGridVisible(false)}
-              hitSlop={8}
-            >
-              <Ionicons name="close" size={22} color={Colors.textPrimary} />
-            </Pressable>
-          </View>
-
-          <View style={styles.legendRow}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
-              <Text style={styles.legendText}>Seleccionado</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View
-                style={[
-                  styles.legendDot,
-                  { backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.success },
-                ]}
-              />
-              <Text style={styles.legendText}>Leído hoy</Text>
-            </View>
-          </View>
-
-          <FlatList
-            data={chapterNumbers}
-            keyExtractor={(item) => String(item)}
-            numColumns={5}
-            initialNumToRender={45}
-            maxToRenderPerBatch={45}
-            contentContainerStyle={styles.gridContent}
-            columnWrapperStyle={styles.gridRow}
-            renderItem={({ item }) => {
-              const isReadToday = readChaptersToday.has(item);
-              const isInDraftRange =
-                draftStart !== null &&
-                draftEnd !== null &&
-                item >= Math.min(draftStart, draftEnd) &&
-                item <= Math.max(draftStart, draftEnd);
-
-              return (
+          {pickerConfig ? (
+            <>
+              <View style={styles.modalHeader}>
+                <View style={styles.modalHeaderCopy}>
+                  <Text style={styles.modalTitle}>{pickerConfig.title}</Text>
+                  <Text style={styles.modalSubtitle}>{pickerConfig.subtitle}</Text>
+                </View>
                 <Pressable
-                  style={[
-                    styles.gridCell,
-                    isReadToday && styles.gridCellRead,
-                    isInDraftRange && styles.gridCellSelected,
-                  ]}
-                  onPress={() => handleGridChapterPress(item)}
+                  style={styles.closeBtn}
+                  onPress={() => setActivePicker(null)}
+                  hitSlop={8}
                 >
-                  <Text
-                    style={[
-                      styles.gridCellText,
-                      isReadToday && styles.gridCellTextRead,
-                      isInDraftRange && styles.gridCellTextSelected,
-                    ]}
-                  >
-                    {item}
-                  </Text>
+                  <Ionicons name="close" size={22} color={Colors.textPrimary} />
                 </Pressable>
-              );
-            }}
-          />
+              </View>
 
-          {isRangeMode ? (
-            <View style={styles.modalFooter}>
-              <Pressable style={styles.primaryBtn} onPress={confirmGridRange}>
-                <Text style={styles.primaryBtnText}>
-                  {draftStart !== null
-                    ? draftEnd !== null && draftEnd !== draftStart
-                      ? `Usar rango ${book.name} ${Math.min(draftStart, draftEnd)}–${Math.max(draftStart, draftEnd)}`
-                      : `Usar ${book.name} ${draftStart}`
-                    : 'Confirmar selección'}
-                </Text>
-              </Pressable>
-            </View>
+              {pickerConfig.showReadLegend ? (
+                <View style={styles.legendRow}>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
+                    <Text style={styles.legendText}>Seleccionado</Text>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View
+                      style={[
+                        styles.legendDot,
+                        {
+                          backgroundColor: Colors.primaryLight,
+                          borderWidth: 1,
+                          borderColor: Colors.success,
+                        },
+                      ]}
+                    />
+                    <Text style={styles.legendText}>Con lectura hoy</Text>
+                  </View>
+                </View>
+              ) : null}
+
+              {pickerConfig.allowClearOptional ? (
+                <View style={styles.clearOptionWrap}>
+                  <Pressable
+                    style={[
+                      styles.clearOptionBtn,
+                      pickerConfig.selectedValue === null && styles.clearOptionBtnActive,
+                    ]}
+                    onPress={() => handleSelectPickerValue(null)}
+                  >
+                    <Text
+                      style={[
+                        styles.clearOptionText,
+                        pickerConfig.selectedValue === null && styles.clearOptionTextActive,
+                      ]}
+                    >
+                      {pickerConfig.clearLabel}
+                    </Text>
+                    {pickerConfig.selectedValue === null ? (
+                      <Ionicons name="checkmark-circle" size={18} color={Colors.primary} />
+                    ) : null}
+                  </Pressable>
+                </View>
+              ) : null}
+
+              <FlatList
+                data={pickerConfig.options}
+                keyExtractor={(item) => String(item)}
+                numColumns={5}
+                initialNumToRender={50}
+                maxToRenderPerBatch={50}
+                contentContainerStyle={styles.gridContent}
+                columnWrapperStyle={styles.gridRow}
+                renderItem={({ item }) => {
+                  const isSelected = pickerConfig.selectedValue === item;
+                  const isReadToday = pickerConfig.showReadLegend && readChaptersToday.has(item);
+
+                  return (
+                    <Pressable
+                      style={[
+                        styles.gridCell,
+                        isReadToday && styles.gridCellRead,
+                        isSelected && styles.gridCellSelected,
+                      ]}
+                      onPress={() => handleSelectPickerValue(item)}
+                    >
+                      <Text
+                        style={[
+                          styles.gridCellText,
+                          isReadToday && styles.gridCellTextRead,
+                          isSelected && styles.gridCellTextSelected,
+                        ]}
+                      >
+                        {item}
+                      </Text>
+                    </Pressable>
+                  );
+                }}
+              />
+            </>
           ) : null}
         </SafeAreaView>
       </Modal>
@@ -596,55 +808,50 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: '700',
   },
-  chapterHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  gridTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: Colors.primaryLight,
-  },
-  gridTriggerText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
   inputsRow: {
     flexDirection: 'row',
     gap: 10,
   },
-  stepperGroup: {
+  pickerCol: {
     flex: 1,
   },
-  stepperControl: {
+  dropdownBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 10,
+    borderRadius: 11,
     backgroundColor: Colors.background,
-    overflow: 'hidden',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    minHeight: 46,
+    gap: 8,
   },
-  stepBtn: {
-    width: 40,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.surfaceMuted,
+  dropdownBtnPressed: {
+    opacity: 0.78,
+    borderColor: Colors.primary,
   },
-  chapterInput: {
+  dropdownLeft: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
     flex: 1,
-    textAlign: 'center',
-    fontSize: 16,
+  },
+  dropdownValue: {
+    fontSize: 15,
     fontWeight: '700',
     color: Colors.textPrimary,
-    paddingVertical: 8,
+  },
+  dropdownPlaceholder: {
+    fontWeight: '600',
+    color: Colors.textSecondary,
+    fontSize: 13,
+  },
+  dropdownMeta: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    fontWeight: '500',
   },
   quickSpanRow: {
     flexDirection: 'row',
@@ -659,6 +866,46 @@ const styles = StyleSheet.create({
   quickSpanText: {
     fontSize: 12,
     fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  verseSection: {
+    gap: 8,
+    marginTop: 4,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Colors.surfaceMuted,
+  },
+  verseHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  verseCountPill: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  verseInputsBlock: {
+    gap: 8,
+  },
+  optionalLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  clearVerseText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  verseHelperText: {
+    fontSize: 11,
+    lineHeight: 16,
     color: Colors.textSecondary,
   },
   alreadyReadHint: {
@@ -723,6 +970,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
+    gap: 12,
+  },
+  modalHeaderCopy: {
+    flex: 1,
   },
   modalTitle: {
     fontSize: 18,
@@ -766,6 +1017,34 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontWeight: '600',
   },
+  clearOptionWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  clearOptionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  clearOptionBtnActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+  },
+  clearOptionText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  clearOptionTextActive: {
+    color: Colors.primary,
+    fontWeight: '700',
+  },
   gridContent: {
     padding: 16,
     gap: 10,
@@ -802,11 +1081,5 @@ const styles = StyleSheet.create({
   },
   gridCellTextSelected: {
     color: '#FFFFFF',
-  },
-  modalFooter: {
-    padding: 16,
-    backgroundColor: Colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
   },
 });

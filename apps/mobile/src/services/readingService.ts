@@ -1,7 +1,12 @@
 import {
   BIBLE_BOOK_MAP,
+  buildDailyLogSignature,
+  evaluateChapterVerseCoverage,
   expandChapterRange,
+  getChapterVerseCount,
   getLocalDateString,
+  normalizeVerseRange,
+  type ChapterVerseCoverage,
   type DailyLog,
   type DevotionalNote,
 } from '@reading-devo/shared';
@@ -25,8 +30,10 @@ export interface LogFreeReadingRangeParams {
   bookCode: string;
   startChapter: number;
   endChapter: number;
+  startVerse?: number | null;
+  endVerse?: number | null;
   logDate?: string;
-  existingChapters?: number[];
+  existingSignatures?: string[];
 }
 
 export interface LogFreeReadingRangeResult {
@@ -82,9 +89,26 @@ export async function logFreeReading(params: {
   userId: string;
   bookCode: string;
   chapter: number;
+  startVerse?: number | null;
+  endVerse?: number | null;
   logDate?: string;
 }) {
   const logDate = params.logDate ?? getLocalDateString();
+  const maxVerses = getChapterVerseCount(params.bookCode, params.chapter);
+  if (!maxVerses) {
+    return {
+      data: null,
+      error: { message: 'El libro o capítulo seleccionado no existe.' },
+    };
+  }
+
+  const normalizedVerses = normalizeVerseRange(params.startVerse, params.endVerse, maxVerses);
+  if (normalizedVerses.error) {
+    return {
+      data: null,
+      error: { message: normalizedVerses.error },
+    };
+  }
 
   return supabase
     .from('daily_logs')
@@ -92,6 +116,8 @@ export async function logFreeReading(params: {
       user_id: params.userId,
       book_code: params.bookCode,
       chapter: params.chapter,
+      start_verse: normalizedVerses.startVerse,
+      end_verse: normalizedVerses.endVerse,
       log_date: logDate,
       is_free_reading: true,
       plan_id: null,
@@ -103,7 +129,8 @@ export async function logFreeReading(params: {
 
 /**
  * Registra uno o varios capítulos en modo Lectura Libre (`is_free_reading = true`),
- * omitiendo automáticamente capítulos ya registrados en la misma fecha para evitar duplicados.
+ * soportando opcionalmente versículo único o rango de versículos cuando es un solo capítulo.
+ * Omite duplicados exactos (mismo libro, capítulo y rango de versículos) en la misma fecha.
  */
 export async function logFreeReadingRange(
   params: LogFreeReadingRangeParams
@@ -126,31 +153,65 @@ export async function logFreeReadingRange(
     };
   }
 
+  let normalizedStartVerse: number | null = null;
+  let normalizedEndVerse: number | null = null;
+
+  if (requestedChapters.length === 1) {
+    const chapterNumber = requestedChapters[0];
+    const maxVerses = getChapterVerseCount(params.bookCode, chapterNumber);
+    if (!maxVerses) {
+      return {
+        data: [],
+        skippedChapters: [],
+        error: `El capítulo ${chapterNumber} no existe en ${book.name}.`,
+      };
+    }
+
+    const verseCheck = normalizeVerseRange(params.startVerse, params.endVerse, maxVerses);
+    if (verseCheck.error) {
+      return {
+        data: [],
+        skippedChapters: [],
+        error: `${book.name} ${chapterNumber} tiene ${maxVerses} ${maxVerses === 1 ? 'versículo' : 'versículos'}. ${verseCheck.error}`,
+      };
+    }
+    normalizedStartVerse = verseCheck.startVerse;
+    normalizedEndVerse = verseCheck.endVerse;
+  }
+
   const logDate = params.logDate ?? getLocalDateString();
 
-  // Verifica en BD capítulos ya registrados hoy para este libro y evitar duplicados
+  // Verifica en BD registros de hoy para este libro y evita duplicados exactos
   const { data: existingRows, error: fetchError } = await supabase
     .from('daily_logs')
-    .select('chapter')
+    .select('chapter, start_verse, end_verse')
     .eq('user_id', params.userId)
     .eq('book_code', params.bookCode)
     .eq('log_date', logDate)
-    .returns<Array<{ chapter: number }>>();
+    .returns<Array<{ chapter: number; start_verse?: number | null; end_verse?: number | null }>>();
 
   if (fetchError) {
     return { data: [], skippedChapters: [], error: fetchError.message };
   }
 
-  const alreadyLogged = new Set<number>([
-    ...(params.existingChapters ?? []),
-    ...(existingRows ?? []).map((row) => row.chapter),
+  const alreadyLoggedSignatures = new Set<string>([
+    ...(params.existingSignatures ?? []),
+    ...(existingRows ?? []).map((row) =>
+      buildDailyLogSignature(params.bookCode, row.chapter, row.start_verse, row.end_verse)
+    ),
   ]);
 
   const chaptersToInsert: number[] = [];
   const skippedChapters: number[] = [];
 
   for (const chapter of requestedChapters) {
-    if (alreadyLogged.has(chapter)) {
+    const signature = buildDailyLogSignature(
+      params.bookCode,
+      chapter,
+      normalizedStartVerse,
+      normalizedEndVerse
+    );
+    if (alreadyLoggedSignatures.has(signature)) {
       skippedChapters.push(chapter);
     } else {
       chaptersToInsert.push(chapter);
@@ -165,6 +226,8 @@ export async function logFreeReadingRange(
     user_id: params.userId,
     book_code: params.bookCode,
     chapter,
+    start_verse: normalizedStartVerse,
+    end_verse: normalizedEndVerse,
     log_date: logDate,
     is_free_reading: true,
     plan_id: null,
@@ -190,6 +253,36 @@ export async function logFreeReadingRange(
 
 export async function deleteDailyLog(userId: string, logId: string) {
   return supabase.from('daily_logs').delete().eq('id', logId).eq('user_id', userId);
+}
+
+/**
+ * Consulta todos los registros del usuario para `(bookCode, chapter)` (aprovechando el índice
+ * `idx_daily_logs_user_book`) y evalúa si el capítulo ya fue leído por completo
+ * (ya sea como capítulo completo o sumando lecturas parciales por versículos en uno o varios días).
+ */
+export async function fetchChapterVerseCoverage(
+  userId: string,
+  bookCode: string,
+  chapter: number
+): Promise<{ coverage: ChapterVerseCoverage | null; error: string | null }> {
+  const { data, error } = await supabase
+    .from('daily_logs')
+    .select('book_code, chapter, start_verse, end_verse')
+    .eq('user_id', userId)
+    .eq('book_code', bookCode)
+    .eq('chapter', chapter)
+    .returns<
+      Array<Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>>
+    >();
+
+  if (error) {
+    return { coverage: null, error: error.message };
+  }
+
+  return {
+    coverage: evaluateChapterVerseCoverage(bookCode, chapter, data ?? []),
+    error: null,
+  };
 }
 
 export async function logPlanReading(params: {

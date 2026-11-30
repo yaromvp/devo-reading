@@ -1,6 +1,7 @@
 import { BIBLE_BOOKS, BIBLE_BOOK_MAP, TOTAL_BIBLE_CHAPTERS } from '../data/bibleCanon';
 import type { DailyLog } from '../types/database';
 import type { ActiveStreakStatus, BookProgress } from '../types/views';
+import { evaluateChapterVerseCoverage } from './bible';
 
 function toUtcMidnightMs(dateIso: string): number | null {
   const parts = dateIso.split('-');
@@ -24,13 +25,15 @@ function diffDaysDesc(newerIso: string, olderIso: string): number {
 /**
  * Calcula el progreso por cada uno de los 66 libros de la Biblia
  * combinando lecturas de planes y lecturas libres sin duplicar capítulos.
+ * Un capítulo cuenta como completado si tiene al menos un registro de capítulo completo
+ * o si la suma de sus lecturas parciales por versículos cubre el 100% del capítulo.
  */
 export function calculateCanonProgress(logs: DailyLog[]): {
   books: BookProgress[];
   totalChaptersCompleted: number;
   overallPercentage: number;
 } {
-  const readByBook = new Map<string, Set<number>>();
+  const logsByBookChapter = new Map<string, Map<number, DailyLog[]>>();
 
   for (const log of logs) {
     const book = BIBLE_BOOK_MAP.get(log.book_code);
@@ -39,17 +42,34 @@ export function calculateCanonProgress(logs: DailyLog[]): {
       continue;
     }
 
-    if (!readByBook.has(log.book_code)) {
-      readByBook.set(log.book_code, new Set<number>());
+    let bookChaptersMap = logsByBookChapter.get(log.book_code);
+    if (!bookChaptersMap) {
+      bookChaptersMap = new Map<number, DailyLog[]>();
+      logsByBookChapter.set(log.book_code, bookChaptersMap);
     }
-    readByBook.get(log.book_code)!.add(log.chapter);
+    let chapterBucket = bookChaptersMap.get(log.chapter);
+    if (!chapterBucket) {
+      chapterBucket = [];
+      bookChaptersMap.set(log.chapter, chapterBucket);
+    }
+    chapterBucket.push(log);
   }
 
   let totalChaptersCompleted = 0;
 
   const books: BookProgress[] = BIBLE_BOOKS.map((book) => {
-    const completedSet = readByBook.get(book.code);
-    const completedChapters = completedSet ? Math.min(completedSet.size, book.chapters) : 0;
+    const bookChaptersMap = logsByBookChapter.get(book.code);
+    let completedChapters = 0;
+
+    if (bookChaptersMap) {
+      for (const [chapter, chapterLogs] of bookChaptersMap.entries()) {
+        const coverage = evaluateChapterVerseCoverage(book.code, chapter, chapterLogs);
+        if (coverage?.isComplete) {
+          completedChapters += 1;
+        }
+      }
+    }
+
     totalChaptersCompleted += completedChapters;
 
     return {

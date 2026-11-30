@@ -122,6 +122,14 @@ export function getChapterCellVisualStyle(source: CanonChapterSource): ChapterCe
         dotColor: '#F3D2A6',
         label: 'Plan + Libre',
       };
+    case 'partial_verses':
+      return {
+        backgroundColor: '#FDF5E7',
+        borderColor: Colors.warning,
+        textColor: '#845614',
+        dotColor: Colors.warning,
+        label: 'Parcial (versículos)',
+      };
     case 'none':
     default:
       return {

@@ -95,6 +95,39 @@ export function BookChaptersModal({
     const passageLabel = `${book.name} ${item.chapter}`;
 
     if (!item.isRead) {
+      if (item.source === 'partial_verses' && item.partialVerseLogs.length > 0) {
+        const cov = item.verseCoverage;
+        const partialIds = item.partialVerseLogs.map((l) => l.id);
+        const detailMessage = cov
+          ? `Leíste ${cov.coveredVersesCount}/${cov.totalVerses} versículos (v. ${cov.coveredRangesSummary}). Faltan: v. ${cov.missingRangesSummary}. Cuando completes todos los versículos o lo marques completo, contará en Biblia 66.`
+          : `Tienes registrados solo versículos en este capítulo. Cuando completes todos sus versículos o lo marques completo, contará en Biblia 66.`;
+
+        setPendingConfirm({
+          title: `${passageLabel} (lectura parcial)`,
+          message: detailMessage,
+          tone: 'primary',
+          actions: [
+            {
+              label: 'Quitar parciales',
+              tone: 'secondary',
+              onPress: () => {
+                setPendingConfirm(null);
+                onUnmarkLogs(book, item.chapter, partialIds, `${passageLabel} (parcial)`);
+              },
+            },
+            {
+              label: 'Marcar completo',
+              tone: 'primary',
+              onPress: () => {
+                setPendingConfirm(null);
+                onMarkChapter(book, item.chapter);
+              },
+            },
+          ],
+        });
+        return;
+      }
+
       setPendingConfirm(null);
       onMarkChapter(book, item.chapter);
       return;
@@ -157,8 +190,27 @@ export function BookChaptersModal({
       return;
     }
 
-    // Solo lectura libre: 1 registro desmarca directo; múltiples pide confirmación
+    // Solo lectura libre: si se completó en partes o tiene múltiples registros, pide confirmación
     const allLogIds = item.logs.map((l) => l.id);
+    if (item.verseCoverage?.completedViaParts) {
+      setPendingConfirm({
+        title: `Desmarcar ${passageLabel} (completado en partes)`,
+        message: `Completaste los ${item.verseCoverage.totalVerses} versículos de ${passageLabel} en ${allLogIds.length} ${allLogIds.length === 1 ? 'registro' : 'registros'}${dateSuffix}. ¿Deseas eliminar esos registros?`,
+        tone: 'warning',
+        actions: [
+          {
+            label: 'Desmarcar',
+            tone: 'danger',
+            onPress: () => {
+              setPendingConfirm(null);
+              onUnmarkLogs(book, item.chapter, allLogIds, passageLabel);
+            },
+          },
+        ],
+      });
+      return;
+    }
+
     if (allLogIds.length > 1) {
       setPendingConfirm({
         title: `Desmarcar ${passageLabel}`,
@@ -356,6 +408,7 @@ export function BookChaptersModal({
             {/* Leyenda */}
             <View style={styles.legendRow}>
               <LegendItem color={Colors.surface} borderColor={Colors.border} label="Pendiente" />
+              <LegendItem color="#FDF5E7" borderColor={Colors.warning} label="Parcial" />
               <LegendItem color="#F6E8DA" borderColor={Colors.accent} label="Libre" />
               <LegendItem color={Colors.primary} borderColor={Colors.primary} label="Plan" />
               <LegendItem color={Colors.grace} borderColor={Colors.grace} label="Ambos" />
