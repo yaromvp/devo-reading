@@ -33,6 +33,17 @@ function RootNavigator() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(auth)" />
+        <Stack.Screen
+          name="plan/[id]"
+          options={{
+            headerShown: true,
+            title: 'Detalle del Plan',
+            headerStyle: { backgroundColor: Colors.background },
+            headerTintColor: Colors.primary,
+            headerTitleStyle: { color: Colors.textPrimary, fontWeight: '700' },
+            headerBackTitle: 'Planes',
+          }}
+        />
       </Stack>
 
       {(loading || isRedirecting) && (
