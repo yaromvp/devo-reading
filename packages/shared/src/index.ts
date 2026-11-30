@@ -4,3 +4,4 @@ export * from './data/bibleCanon';
 export * from './utils/progress';
 export * from './utils/bible';
 export * from './utils/plans';
+export * from './utils/calendar';

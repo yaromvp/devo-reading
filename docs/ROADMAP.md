@@ -14,7 +14,7 @@ Este documento es la **fuente única de verdad** del proyecto. Cada módulo (`M0
 | **M01** | Autenticación, Sesión Persistente y Perfil de Usuario | `feat/m01-auth` | M00 | ✅ Completado |
 | **M02** | Vista Diaria Real: Lectura Libre + Diario Devocional SOAP | `feat/m02-daily-soap` | M01 | ✅ Completado |
 | **M03** | Catálogo Dinámico de Planes e Inscripción (Modo Plan en Hoy) | `feat/m03-reading-plans` | M02 | ✅ Completado |
-| **M04** | Calendario Semanal (*Grace Catch-up*) y Mensual (*Heatmap*) | `feat/m04-calendar-views` | M02, M03 | ⏳ Pendiente |
+| **M04** | Calendario Semanal (*Grace Catch-up*) y Mensual (*Heatmap*) | `feat/m04-calendar-views` | M02, M03 | ✅ Completado |
 | **M05** | Vista Anual: Matriz Canónica de los 66 Libros + Estadísticas | `feat/m05-yearly-canon` | M02 | ⏳ Pendiente |
 | **M06** | Grupos de Discipulado (Móvil) y Dashboard Pastoral (Web Admin) | `feat/m06-pastoral-groups` | M01, M02 | ⏳ Pendiente |
 | **M07** | CMS de Planes en Panel Admin Web (Crear y Publicar Planes) | `feat/m07-admin-plans-cms` | M03, M06 | ⏳ Pendiente |

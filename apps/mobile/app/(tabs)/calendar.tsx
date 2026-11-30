@@ -1,75 +1,663 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import {
+  addDaysToDateString,
+  buildCalendarDaySummaries,
+  calculateActiveStreakStatus,
+  calculateMonthlySummary,
+  formatIsoDateParts,
+  getLocalDateString,
+  getMonthDateBounds,
+  getMonthGrid,
+  getWeekDates,
+  getWeekStartMonday,
+  parseIsoDateParts,
+  type DailyLog,
+  type DevotionalNote,
+  type GraceCatchUpPlanState,
+  type GraceOverdueDay,
+  type PlanDayRequirement,
+  type PlanPortionChapterItem,
+} from '@reading-devo/shared';
+import { DayDetailCard } from '@/components/calendar/DayDetailCard';
+import { GraceCatchUpBanner } from '@/components/calendar/GraceCatchUpBanner';
+import {
+  GraceCatchUpModal,
+  type GraceFeedback,
+} from '@/components/calendar/GraceCatchUpModal';
+import { MonthlyHeatmapCard } from '@/components/calendar/MonthlyHeatmapCard';
+import { MonthlyStatsCard } from '@/components/calendar/MonthlyStatsCard';
+import { WeeklyStripCard } from '@/components/calendar/WeeklyStripCard';
+import { useAuth } from '@/context/AuthContext';
+import {
+  fetchCalendarRangeData,
+  fetchGraceCatchUpPlans,
+  fetchUserReadingDatesForStreak,
+} from '@/services/calendarService';
+import {
+  completeGraceCatchUpChapter,
+  completeGraceCatchUpDay,
+  reschedulePlanWithGrace,
+  uncompletePlanChapter,
+} from '@/services/planService';
 import { Colors } from '@/theme/colors';
 
 /**
- * Vistas Temporales: Semanal (con Grace Catch-up) y Mensual (Heatmap de hábito).
+ * Vistas Temporales (M04):
+ * - Semanal: tira Lun–Dom navegable, detalle del día y Grace Catch-up.
+ * - Mensual: cuadrícula Heatmap (diferenciando completado normal vs. Grace Catch-up),
+ *   racha activa y resumen mensual (% constancia, plan vs. lectura libre).
  */
 export default function CalendarScreen() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const userId = user?.id ?? null;
+
+  const [todayIso, setTodayIso] = useState<string>(() => getLocalDateString());
+  const todayParts = useMemo(
+    () => parseIsoDateParts(todayIso) ?? { year: new Date().getFullYear(), month: new Date().getMonth() + 1, day: new Date().getDate() },
+    [todayIso]
+  );
+
   const [view, setView] = useState<'weekly' | 'monthly'>('weekly');
-  const weekDays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [weekStartMonday, setWeekStartMonday] = useState<string>(() =>
+    getWeekStartMonday(todayIso)
+  );
+  const [visibleYear, setVisibleYear] = useState<number>(todayParts.year);
+  const [visibleMonth, setVisibleMonth] = useState<number>(todayParts.month - 1);
+
+  // Datos reales desde Supabase
+  const [rangeLogs, setRangeLogs] = useState<DailyLog[]>([]);
+  const [priorPlanLogs, setPriorPlanLogs] = useState<DailyLog[]>([]);
+  const [rangeNotes, setRangeNotes] = useState<DevotionalNote[]>([]);
+  const [portionToPlanDayId, setPortionToPlanDayId] = useState<Record<string, string>>({});
+  const [planDayRequirements, setPlanDayRequirements] = useState<
+    Record<string, PlanDayRequirement>
+  >({});
+  const [planTitlesById, setPlanTitlesById] = useState<Record<string, string>>({});
+  const [allReadingDates, setAllReadingDates] = useState<string[]>([]);
+  const [activePlansCount, setActivePlansCount] = useState<number>(0);
+  const [behindPlans, setBehindPlans] = useState<GraceCatchUpPlanState[]>([]);
+
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Estado del modal Grace Catch-up
+  const [catchUpVisible, setCatchUpVisible] = useState<boolean>(false);
+  const [catchUpPlanId, setCatchUpPlanId] = useState<string | null>(null);
+  const [graceBusyKey, setGraceBusyKey] = useState<string | null>(null);
+  const [reschedulingGrace, setReschedulingGrace] = useState<boolean>(false);
+  const [graceFeedback, setGraceFeedback] = useState<GraceFeedback | null>(null);
+
+  const hasLoadedOnceRef = useRef<boolean>(false);
+  const requestSeqRef = useRef<number>(0);
+
+  const weekDates = useMemo(() => getWeekDates(weekStartMonday), [weekStartMonday]);
+  const monthBounds = useMemo(
+    () => getMonthDateBounds(visibleYear, visibleMonth),
+    [visibleYear, visibleMonth]
+  );
+  const monthGridCells = useMemo(
+    () => getMonthGrid(visibleYear, visibleMonth),
+    [visibleYear, visibleMonth]
+  );
+
+  const rangeStart = view === 'weekly' ? weekDates[0] : monthBounds.startDate;
+  const rangeEnd = view === 'weekly' ? weekDates[6] : monthBounds.endDate;
+  const visibleDates = view === 'weekly' ? weekDates : monthBounds.monthDates;
+
+  const currentWeekStart = useMemo(() => getWeekStartMonday(todayIso), [todayIso]);
+  const isCurrentWeek = weekStartMonday === currentWeekStart;
+  const isCurrentMonth =
+    visibleYear === todayParts.year && visibleMonth === todayParts.month - 1;
+
+  const loadCalendarData = useCallback(
+    async (isRefresh = false, silent = false) => {
+      const currentToday = getLocalDateString();
+      setTodayIso(currentToday);
+
+      if (!userId) {
+        setRangeLogs([]);
+        setPriorPlanLogs([]);
+        setRangeNotes([]);
+        setPortionToPlanDayId({});
+        setPlanDayRequirements({});
+        setPlanTitlesById({});
+        setAllReadingDates([]);
+        setActivePlansCount(0);
+        setBehindPlans([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
+      const seq = ++requestSeqRef.current;
+
+      if (isRefresh) {
+        setRefreshing(true);
+      } else if (!silent) {
+        setLoading(true);
+      }
+
+      try {
+        const [rangeRes, streakRes, graceRes] = await Promise.all([
+          fetchCalendarRangeData(userId, rangeStart, rangeEnd),
+          fetchUserReadingDatesForStreak(userId),
+          fetchGraceCatchUpPlans(userId, currentToday),
+        ]);
+
+        if (seq !== requestSeqRef.current) return;
+
+        if (rangeRes.error) {
+          setErrorMessage(`No se pudo cargar tu calendario: ${rangeRes.error}`);
+        } else {
+          setErrorMessage(null);
+          setRangeLogs(rangeRes.logs);
+          setPriorPlanLogs(rangeRes.priorPlanLogs);
+          setRangeNotes(rangeRes.notes);
+          setPortionToPlanDayId(rangeRes.portionToPlanDayId);
+          setPlanDayRequirements(rangeRes.planDayRequirements);
+          setPlanTitlesById(rangeRes.planTitlesById);
+        }
+
+        if (!streakRes.error) {
+          setAllReadingDates(streakRes.dates);
+        }
+
+        if (!graceRes.error) {
+          setActivePlansCount(graceRes.activePlansCount);
+          setBehindPlans(graceRes.behindPlans);
+        }
+      } finally {
+        if (seq === requestSeqRef.current) {
+          hasLoadedOnceRef.current = true;
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [userId, rangeStart, rangeEnd]
+  );
+
+  // Recarga cuando cambia el rango navegado (semana o mes)
+  useEffect(() => {
+    void loadCalendarData(false, false);
+  }, [loadCalendarData]);
+
+  // Recarga en vivo al regresar desde Hoy o Planes
+  useFocusEffect(
+    useCallback(() => {
+      if (hasLoadedOnceRef.current) {
+        void loadCalendarData(false, true);
+      }
+    }, [loadCalendarData])
+  );
+
+  const summariesByDate = useMemo(
+    () =>
+      buildCalendarDaySummaries({
+        dates: visibleDates,
+        todayIso,
+        logs: [...priorPlanLogs, ...rangeLogs],
+        notes: rangeNotes,
+        portionToPlanDayId,
+        planDayRequirements,
+      }),
+    [visibleDates, todayIso, priorPlanLogs, rangeLogs, rangeNotes, portionToPlanDayId, planDayRequirements]
+  );
+
+  const streakStatus = useMemo(
+    () => calculateActiveStreakStatus(allReadingDates, todayIso, 0),
+    [allReadingDates, todayIso]
+  );
+
+  const monthlySummary = useMemo(
+    () =>
+      calculateMonthlySummary(
+        visibleYear,
+        visibleMonth,
+        monthBounds.monthDates,
+        summariesByDate,
+        todayIso
+      ),
+    [visibleYear, visibleMonth, monthBounds.monthDates, summariesByDate, todayIso]
+  );
+
+  const selectedDayLogs = useMemo(
+    () => rangeLogs.filter((log) => log.log_date === selectedDate),
+    [rangeLogs, selectedDate]
+  );
+
+  const selectedDayNotes = useMemo(
+    () => rangeNotes.filter((note) => note.note_date === selectedDate),
+    [rangeNotes, selectedDate]
+  );
+
+  function handleSwitchView(nextView: 'weekly' | 'monthly') {
+    if (nextView === view) return;
+
+    if (nextView === 'monthly') {
+      const parts = parseIsoDateParts(selectedDate) ?? todayParts;
+      setVisibleYear(parts.year);
+      setVisibleMonth(parts.month - 1);
+    } else {
+      setWeekStartMonday(getWeekStartMonday(selectedDate));
+    }
+
+    setView(nextView);
+  }
+
+  function handlePrevWeek() {
+    setWeekStartMonday((prev) => addDaysToDateString(prev, -7));
+    setSelectedDate((prev) => addDaysToDateString(prev, -7));
+  }
+
+  function handleNextWeek() {
+    setWeekStartMonday((prev) => addDaysToDateString(prev, 7));
+    setSelectedDate((prev) => addDaysToDateString(prev, 7));
+  }
+
+  function handlePrevMonth() {
+    const nextMonth = visibleMonth === 0 ? 11 : visibleMonth - 1;
+    const nextYear = visibleMonth === 0 ? visibleYear - 1 : visibleYear;
+    setVisibleYear(nextYear);
+    setVisibleMonth(nextMonth);
+
+    if (nextYear === todayParts.year && nextMonth === todayParts.month - 1) {
+      setSelectedDate(todayIso);
+    } else {
+      setSelectedDate(formatIsoDateParts(nextYear, nextMonth + 1, 1));
+    }
+  }
+
+  function handleNextMonth() {
+    const nextMonth = visibleMonth === 11 ? 0 : visibleMonth + 1;
+    const nextYear = visibleMonth === 11 ? visibleYear + 1 : visibleYear;
+    setVisibleYear(nextYear);
+    setVisibleMonth(nextMonth);
+
+    if (nextYear === todayParts.year && nextMonth === todayParts.month - 1) {
+      setSelectedDate(todayIso);
+    } else {
+      setSelectedDate(formatIsoDateParts(nextYear, nextMonth + 1, 1));
+    }
+  }
+
+  function handleJumpToToday() {
+    const freshToday = getLocalDateString();
+    const parts = parseIsoDateParts(freshToday) ?? todayParts;
+    setTodayIso(freshToday);
+    setSelectedDate(freshToday);
+    setWeekStartMonday(getWeekStartMonday(freshToday));
+    setVisibleYear(parts.year);
+    setVisibleMonth(parts.month - 1);
+  }
+
+  function handleOpenCatchUp(planId?: string) {
+    setGraceFeedback(null);
+    setCatchUpPlanId(planId ?? behindPlans[0]?.plan.id ?? null);
+    setCatchUpVisible(true);
+  }
+
+  async function handleToggleOverdueChapter(
+    planState: GraceCatchUpPlanState,
+    overdueDay: GraceOverdueDay,
+    item: PlanPortionChapterItem,
+    existingLog?: DailyLog
+  ) {
+    if (!userId) return;
+    const busyId = `${planState.plan.id}:${item.key}`;
+    setGraceBusyKey(busyId);
+    setGraceFeedback(null);
+
+    if (existingLog) {
+      const { error } = await uncompletePlanChapter(userId, existingLog.id);
+      setGraceBusyKey(null);
+
+      if (error) {
+        setGraceFeedback({
+          type: 'error',
+          text: `No se pudo desmarcar ${item.label}: ${error}`,
+        });
+        return;
+      }
+
+      setGraceFeedback({
+        type: 'info',
+        text: `${item.label} se desmarcó.`,
+      });
+      await loadCalendarData(false, true);
+      return;
+    }
+
+    const result = await completeGraceCatchUpChapter({
+      userId,
+      enrollment: planState.enrollment,
+      plan: planState.plan,
+      dayData: overdueDay.dayData,
+      scheduledDate: overdueDay.scheduledDate,
+      portionId: item.portionId,
+      bookCode: item.bookCode,
+      chapter: item.chapter,
+      completedKeysBefore: Object.keys(overdueDay.completedLogsByKey),
+    });
+
+    setGraceBusyKey(null);
+
+    if (result.error) {
+      setGraceFeedback({
+        type: 'error',
+        text: `No se pudo registrar ${item.label}: ${result.error}`,
+      });
+      return;
+    }
+
+    if (result.completedPlan) {
+      setGraceFeedback({
+        type: 'success',
+        text: `¡Felicidades! Completaste "${planState.plan.title}" con Grace Catch-up.`,
+      });
+    } else if (result.advancedToDay !== null) {
+      setGraceFeedback({
+        type: 'success',
+        text: `¡Día ${overdueDay.dayData.day_number} completado con Gracia! Avanzaste al Día ${result.advancedToDay}.`,
+      });
+    } else {
+      setGraceFeedback({
+        type: 'success',
+        text: `${item.label} registrado con Grace Catch-up.`,
+      });
+    }
+
+    await loadCalendarData(false, true);
+  }
+
+  async function handleCompleteOverdueDay(
+    planState: GraceCatchUpPlanState,
+    overdueDay: GraceOverdueDay
+  ) {
+    if (!userId) return;
+    const dayBusyKey = `day:${planState.plan.id}:${overdueDay.dayData.day_number}`;
+    setGraceBusyKey(dayBusyKey);
+    setGraceFeedback(null);
+
+    const { error, lastResult } = await completeGraceCatchUpDay({
+      userId,
+      enrollment: planState.enrollment,
+      plan: planState.plan,
+      dayData: overdueDay.dayData,
+      scheduledDate: overdueDay.scheduledDate,
+      completedKeysBefore: Object.keys(overdueDay.completedLogsByKey),
+    });
+
+    setGraceBusyKey(null);
+
+    if (error) {
+      setGraceFeedback({
+        type: 'error',
+        text: `No se pudo completar el Día ${overdueDay.dayData.day_number}: ${error}`,
+      });
+      return;
+    }
+
+    if (lastResult?.completedPlan) {
+      setGraceFeedback({
+        type: 'success',
+        text: `¡Felicidades! Terminaste "${planState.plan.title}".`,
+      });
+    } else if (lastResult?.advancedToDay !== null && lastResult?.advancedToDay !== undefined) {
+      setGraceFeedback({
+        type: 'success',
+        text: `¡Día ${overdueDay.dayData.day_number} al día con Gracia! Ahora vas en el Día ${lastResult.advancedToDay}.`,
+      });
+    } else {
+      setGraceFeedback({
+        type: 'success',
+        text: `¡Día ${overdueDay.dayData.day_number} marcado con Grace Catch-up!`,
+      });
+    }
+
+    await loadCalendarData(false, true);
+  }
+
+  async function handleRescheduleWithGrace(planState: GraceCatchUpPlanState) {
+    if (!userId) return;
+    setReschedulingGrace(true);
+    setGraceFeedback(null);
+
+    const { error } = await reschedulePlanWithGrace({
+      userId,
+      enrollmentId: planState.enrollment.id,
+      currentDay: planState.enrollment.current_day,
+      todayIso,
+    });
+
+    setReschedulingGrace(false);
+
+    if (error) {
+      setGraceFeedback({
+        type: 'error',
+        text: `No se pudo reajustar el calendario: ${error}`,
+      });
+      return;
+    }
+
+    setGraceFeedback({
+      type: 'success',
+      text: `¡Listo! "${planState.plan.title}" ahora está alineado con hoy en el Día ${planState.enrollment.current_day}.`,
+    });
+
+    await loadCalendarData(false, true);
+  }
+
+  function handleGoToToday() {
+    router.push('/(tabs)');
+  }
+
+  function handleGoToPlanInToday(planId: string) {
+    setCatchUpVisible(false);
+    router.push({
+      pathname: '/(tabs)',
+      params: { mode: 'plan', planId },
+    });
+  }
+
+  function handleExplorePlans() {
+    router.push('/(tabs)/plans');
+  }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.segment}>
-        <Pressable
-          style={[styles.segmentBtn, view === 'weekly' && styles.segmentBtnActive]}
-          onPress={() => setView('weekly')}
-        >
-          <Text style={[styles.segmentText, view === 'weekly' && styles.segmentTextActive]}>
-            Semanal
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.segmentBtn, view === 'monthly' && styles.segmentBtnActive]}
-          onPress={() => setView('monthly')}
-        >
-          <Text style={[styles.segmentText, view === 'monthly' && styles.segmentTextActive]}>
-            Mensual
-          </Text>
-        </Pressable>
-      </View>
+    <>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadCalendarData(true, false)}
+            tintColor={Colors.primary}
+          />
+        }
+      >
+        {/* Selector Semanal / Mensual */}
+        <View style={styles.segment}>
+          <Pressable
+            style={[styles.segmentBtn, view === 'weekly' && styles.segmentBtnActive]}
+            onPress={() => handleSwitchView('weekly')}
+          >
+            <Text style={[styles.segmentText, view === 'weekly' && styles.segmentTextActive]}>
+              Semanal
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.segmentBtn, view === 'monthly' && styles.segmentBtnActive]}
+            onPress={() => handleSwitchView('monthly')}
+          >
+            <Text style={[styles.segmentText, view === 'monthly' && styles.segmentTextActive]}>
+              Mensual
+            </Text>
+          </Pressable>
+        </View>
 
-      {view === 'weekly' ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Ritmo Semanal & Modo Gracia</Text>
-          <View style={styles.weekRow}>
-            {weekDays.map((day) => (
-              <View key={day} style={styles.dayPill}>
-                <Text style={styles.dayLabel}>{day}</Text>
-                <View style={styles.dot} />
-              </View>
-            ))}
+        {errorMessage ? (
+          <View style={styles.errorBanner}>
+            <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+            <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
-          <Text style={styles.hint}>
-            Si dejaste algún día pendiente, el modo Grace Catch-up te ayuda a retomarlo sin frustración.
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Calendario Mensual (Heatmap)</Text>
-          <Text style={styles.hint}>
-            Aquí se mostrará la cuadrícula del mes con tus días completados (plan y lectura libre), racha activa y porcentaje mensual.
-          </Text>
-        </View>
-      )}
-    </ScrollView>
+        ) : null}
+
+        {view === 'weekly' ? (
+          <>
+            <WeeklyStripCard
+              weekStartMonday={weekStartMonday}
+              weekDates={weekDates}
+              selectedDate={selectedDate}
+              todayIso={todayIso}
+              isCurrentWeek={isCurrentWeek}
+              summariesByDate={summariesByDate}
+              loading={loading}
+              onSelectDate={setSelectedDate}
+              onPrevWeek={handlePrevWeek}
+              onNextWeek={handleNextWeek}
+              onJumpToToday={handleJumpToToday}
+            />
+
+            <GraceCatchUpBanner
+              activePlansCount={activePlansCount}
+              behindPlans={behindPlans}
+              onOpenCatchUp={handleOpenCatchUp}
+              onExplorePlans={handleExplorePlans}
+            />
+
+            <DayDetailCard
+              selectedDate={selectedDate}
+              todayIso={todayIso}
+              summary={summariesByDate[selectedDate]}
+              logs={selectedDayLogs}
+              notes={selectedDayNotes}
+              planTitlesById={planTitlesById}
+              behindPlans={behindPlans}
+              onGoToToday={handleGoToToday}
+              onOpenCatchUp={handleOpenCatchUp}
+            />
+          </>
+        ) : (
+          <>
+            <MonthlyHeatmapCard
+              year={visibleYear}
+              monthIndex={visibleMonth}
+              cells={monthGridCells}
+              selectedDate={selectedDate}
+              todayIso={todayIso}
+              isCurrentMonth={isCurrentMonth}
+              summariesByDate={summariesByDate}
+              loading={loading}
+              onSelectDate={setSelectedDate}
+              onPrevMonth={handlePrevMonth}
+              onNextMonth={handleNextMonth}
+              onJumpToToday={handleJumpToToday}
+            />
+
+            {behindPlans.length > 0 ? (
+              <GraceCatchUpBanner
+                activePlansCount={activePlansCount}
+                behindPlans={behindPlans}
+                onOpenCatchUp={handleOpenCatchUp}
+                onExplorePlans={handleExplorePlans}
+              />
+            ) : null}
+
+            <MonthlyStatsCard streak={streakStatus} summary={monthlySummary} />
+
+            <DayDetailCard
+              selectedDate={selectedDate}
+              todayIso={todayIso}
+              summary={summariesByDate[selectedDate]}
+              logs={selectedDayLogs}
+              notes={selectedDayNotes}
+              planTitlesById={planTitlesById}
+              behindPlans={behindPlans}
+              onGoToToday={handleGoToToday}
+              onOpenCatchUp={handleOpenCatchUp}
+            />
+          </>
+        )}
+      </ScrollView>
+
+      <GraceCatchUpModal
+        visible={catchUpVisible}
+        behindPlans={behindPlans}
+        initialPlanId={catchUpPlanId}
+        busyKey={graceBusyKey}
+        rescheduling={reschedulingGrace}
+        feedback={graceFeedback}
+        onClose={() => setCatchUpVisible(false)}
+        onToggleOverdueChapter={handleToggleOverdueChapter}
+        onCompleteOverdueDay={handleCompleteOverdueDay}
+        onRescheduleWithGrace={handleRescheduleWithGrace}
+        onGoToPlanInToday={handleGoToPlanInToday}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: 16, gap: 16 },
-  segment: { flexDirection: 'row', backgroundColor: Colors.surfaceMuted, borderRadius: 12, padding: 4 },
-  segmentBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
-  segmentBtnActive: { backgroundColor: Colors.primary },
-  segmentText: { fontWeight: '600', color: Colors.textSecondary },
-  segmentTextActive: { color: '#FFFFFF' },
-  card: { backgroundColor: Colors.surface, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, gap: 12 },
-  cardTitle: { fontSize: 17, fontWeight: '700', color: Colors.textPrimary },
-  weekRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
-  dayPill: { alignItems: 'center', gap: 6 },
-  dayLabel: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
-  dot: { width: 22, height: 22, borderRadius: 11, backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.primary },
-  hint: { fontSize: 14, color: Colors.textSecondary, lineHeight: 20 },
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  content: {
+    padding: 16,
+    paddingBottom: 32,
+    gap: 14,
+  },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: Colors.surfaceMuted,
+    borderRadius: 12,
+    padding: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: Colors.primary,
+  },
+  segmentText: {
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  segmentTextActive: {
+    color: '#FFFFFF',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FDECEC',
+    borderColor: '#F3C6C6',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    color: Colors.danger,
+    fontWeight: '600',
+  },
 });

@@ -6,15 +6,73 @@ import type {
   UserReadingPlan,
 } from './database';
 
-export type DayCompletionStatus = 'completed' | 'partial' | 'free_only' | 'missed' | 'upcoming';
+export type DayCompletionStatus =
+  | 'completed'
+  | 'grace_catchup'
+  | 'partial'
+  | 'free_only'
+  | 'missed'
+  | 'upcoming';
 
 export interface CalendarDaySummary {
   date: string; // YYYY-MM-DD
   chaptersRead: number;
   planChaptersRead: number;
   freeChaptersRead: number;
+  graceCatchUpChaptersRead: number;
   hasDevotionalNote: boolean;
+  notesCount: number;
   status: DayCompletionStatus;
+}
+
+export interface CalendarMonthCell {
+  date: string; // YYYY-MM-DD
+  dayNumber: number;
+  inCurrentMonth: boolean;
+}
+
+export interface MonthlyCalendarSummary {
+  year: number;
+  monthIndex: number; // 0-11
+  elapsedDays: number;
+  totalDaysInMonth: number;
+  activeDays: number;
+  completedDays: number;
+  graceCatchUpDays: number;
+  partialDays: number;
+  freeOnlyDays: number;
+  consistencyPercentage: number;
+  totalChapters: number;
+  planChapters: number;
+  freeChapters: number;
+  notesCount: number;
+}
+
+export interface ActiveStreakStatus {
+  currentStreak: number;
+  bestStreak: number;
+  hasReadToday: boolean;
+  lastReadingDate: string | null;
+}
+
+export interface PlanScheduleStatus {
+  expectedDay: number;
+  behindDays: number;
+  isBehind: boolean;
+  isAhead: boolean;
+}
+
+export interface GraceOverdueDay {
+  dayData: PlanDayWithPortions;
+  scheduledDate: string; // YYYY-MM-DD
+  completedLogsByKey: Record<string, DailyLog>;
+}
+
+export interface GraceCatchUpPlanState {
+  enrollment: UserReadingPlan;
+  plan: ReadingPlan;
+  schedule: PlanScheduleStatus;
+  overdueDays: GraceOverdueDay[];
 }
 
 export interface BookProgress {

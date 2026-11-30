@@ -1,4 +1,5 @@
 import {
+  addDaysToDateString,
   buildPlanChapterKey,
   expandPlanPortionChapters,
   getLocalDateString,
@@ -783,14 +784,25 @@ export async function fetchCompletedPlanDayNumbers(
     }
   }
 
-  const completedDays: number[] = [];
+  const completedDaysSet = new Set<number>();
   for (const day of plan.plan_days) {
+    if (enrollment.completed_at) {
+      completedDaysSet.add(day.day_number);
+      continue;
+    }
+
+    if (day.day_number < enrollment.current_day) {
+      completedDaysSet.add(day.day_number);
+      continue;
+    }
+
     const items = expandPlanPortionChapters(day.plan_portions ?? []);
     if (items.length > 0 && items.every((item) => loggedKeys.has(item.key))) {
-      completedDays.push(day.day_number);
+      completedDaysSet.add(day.day_number);
     }
   }
 
+  const completedDays = Array.from(completedDaysSet).sort((a, b) => a - b);
   return { data: completedDays, error: null };
 }
 
@@ -932,4 +944,184 @@ export async function revertPlanDayAdvance(params: {
     .eq('user_id', params.userId);
 
   return { error: updateError?.message ?? null };
+}
+
+/**
+ * Reajusta `started_at` con Gracia para que `current_day` corresponda exactamente a hoy,
+ * eliminando el atraso en el calendario sin borrar lecturas ni retroceder el progreso.
+ */
+export async function reschedulePlanWithGrace(params: {
+  userId: string;
+  enrollmentId: string;
+  currentDay: number;
+  todayIso?: string;
+}): Promise<{ data: UserReadingPlan | null; error: string | null }> {
+  const todayIso = params.todayIso ?? getLocalDateString();
+  const safeDay = Math.max(1, params.currentDay);
+  const adjustedStartedAt = addDaysToDateString(todayIso, -(safeDay - 1));
+
+  const { data, error } = await supabase
+    .from('user_reading_plans')
+    .update({ started_at: adjustedStartedAt })
+    .eq('id', params.enrollmentId)
+    .eq('user_id', params.userId)
+    .select('*')
+    .single<UserReadingPlan>();
+
+  return { data: data ?? null, error: error?.message ?? null };
+}
+
+/**
+ * Completa un capítulo atrasado desde el modal de Grace Catch-up, registrándolo en
+ * `daily_logs` sobre la fecha programada (`scheduledDate`) del día atrasado para que
+ * el calendario semanal y mensual lo muestren diferenciado como Grace Catch-up.
+ */
+export async function completeGraceCatchUpChapter(params: {
+  userId: string;
+  enrollment: UserReadingPlan;
+  plan: ReadingPlan;
+  dayData: PlanDayWithPortions;
+  scheduledDate: string;
+  portionId: string;
+  bookCode: string;
+  chapter: number;
+  completedKeysBefore: string[];
+}): Promise<CompletePlanChapterResult> {
+  if (params.dayData.day_number === params.enrollment.current_day) {
+    return completePlanChapter({
+      userId: params.userId,
+      enrollment: params.enrollment,
+      plan: params.plan,
+      currentDayPortions: params.dayData.plan_portions,
+      portionId: params.portionId,
+      bookCode: params.bookCode,
+      chapter: params.chapter,
+      completedKeysBefore: params.completedKeysBefore,
+      logDate: params.scheduledDate,
+    });
+  }
+
+  // Si el usuario marca un día atrasado posterior a `current_day`, se guarda el log
+  // en su fecha programada sin mover aún `current_day` (avanzará automáticamente al completar el anterior).
+  const { data: existingLogs, error: existingError } = await supabase
+    .from('daily_logs')
+    .select('*')
+    .eq('user_id', params.userId)
+    .eq('plan_id', params.plan.id)
+    .eq('plan_portion_id', params.portionId)
+    .eq('chapter', params.chapter)
+    .eq('is_free_reading', false)
+    .gte('log_date', params.enrollment.started_at)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .returns<DailyLog[]>();
+
+  if (existingError) {
+    return {
+      log: null,
+      updatedEnrollment: null,
+      advancedFromDay: null,
+      advancedToDay: null,
+      completedPlan: false,
+      error: existingError.message,
+    };
+  }
+
+  if (existingLogs && existingLogs.length > 0) {
+    return {
+      log: existingLogs[0],
+      updatedEnrollment: params.enrollment,
+      advancedFromDay: null,
+      advancedToDay: null,
+      completedPlan: false,
+      error: null,
+    };
+  }
+
+  const { data: inserted, error: insertError } = await supabase
+    .from('daily_logs')
+    .insert({
+      user_id: params.userId,
+      plan_id: params.plan.id,
+      plan_portion_id: params.portionId,
+      book_code: params.bookCode,
+      chapter: params.chapter,
+      log_date: params.scheduledDate,
+      is_free_reading: false,
+    })
+    .select('*')
+    .single<DailyLog>();
+
+  if (insertError || !inserted) {
+    return {
+      log: null,
+      updatedEnrollment: null,
+      advancedFromDay: null,
+      advancedToDay: null,
+      completedPlan: false,
+      error: insertError?.message ?? 'No se pudo registrar el capítulo con Grace Catch-up.',
+    };
+  }
+
+  return {
+    log: inserted,
+    updatedEnrollment: params.enrollment,
+    advancedFromDay: null,
+    advancedToDay: null,
+    completedPlan: false,
+    error: null,
+  };
+}
+
+/**
+ * Marca en bloque todos los capítulos pendientes de un día atrasado con Grace Catch-up.
+ */
+export async function completeGraceCatchUpDay(params: {
+  userId: string;
+  enrollment: UserReadingPlan;
+  plan: ReadingPlan;
+  dayData: PlanDayWithPortions;
+  scheduledDate: string;
+  completedKeysBefore: string[];
+}): Promise<{
+  logsAdded: DailyLog[];
+  lastResult: CompletePlanChapterResult | null;
+  error: string | null;
+}> {
+  const allItems = expandPlanPortionChapters(params.dayData.plan_portions);
+  const completedSet = new Set<string>(params.completedKeysBefore);
+  const remaining = allItems.filter((item) => !completedSet.has(item.key));
+
+  if (remaining.length === 0) {
+    return { logsAdded: [], lastResult: null, error: null };
+  }
+
+  const logsAdded: DailyLog[] = [];
+  let lastResult: CompletePlanChapterResult | null = null;
+
+  for (const item of remaining) {
+    const result = await completeGraceCatchUpChapter({
+      userId: params.userId,
+      enrollment: params.enrollment,
+      plan: params.plan,
+      dayData: params.dayData,
+      scheduledDate: params.scheduledDate,
+      portionId: item.portionId,
+      bookCode: item.bookCode,
+      chapter: item.chapter,
+      completedKeysBefore: Array.from(completedSet),
+    });
+
+    lastResult = result;
+    if (result.log) {
+      logsAdded.push(result.log);
+      completedSet.add(item.key);
+    }
+
+    if (result.error) {
+      return { logsAdded, lastResult, error: result.error };
+    }
+  }
+
+  return { logsAdded, lastResult, error: null };
 }
