@@ -16,7 +16,7 @@ Este documento es la **fuente única de verdad** del proyecto. Cada módulo (`M0
 | **M03** | Catálogo Dinámico de Planes e Inscripción (Modo Plan en Hoy) | `feat/m03-reading-plans` | M02 | ✅ Completado |
 | **M04** | Calendario Semanal (*Grace Catch-up*) y Mensual (*Heatmap*) | `feat/m04-calendar-views` | M02, M03 | ✅ Completado |
 | **M05** | Vista Anual: Matriz Canónica de los 66 Libros + Estadísticas | `feat/m05-yearly-canon` | M02 | ✅ Completado |
-| **M06** | Grupos de Discipulado (Móvil) y Dashboard Pastoral (Web Admin) | `feat/m06-pastoral-groups` | M01, M02 | ⏳ Pendiente |
+| **M06** | Grupos de Discipulado (Móvil) y Dashboard Pastoral (Web Admin) | `feat/m06-pastoral-groups` | M01, M02 | ✅ Completado |
 | **M07** | CMS de Planes en Panel Admin Web (Crear y Publicar Planes) | `feat/m07-admin-plans-cms` | M03, M06 | ⏳ Pendiente |
 | **M08** | Cuaderno de Oración, Recordatorios y Sincronización Offline | `feat/m08-prayer-offline` | M02, M04 | ⏳ Pendiente |
 | **M09** | Lector de Texto Bíblico Integrado y Exportación de Devocionales | `feat/m09-bible-reader` | M02, M05 | ⏳ Pendiente |
