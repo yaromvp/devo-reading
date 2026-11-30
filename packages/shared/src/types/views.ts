@@ -78,11 +78,79 @@ export interface GraceCatchUpPlanState {
 export interface BookProgress {
   code: string;
   name: string;
+  shortName: string;
   testament: 'AT' | 'NT';
   section: BibleSection;
   totalChapters: number;
   completedChapters: number;
   percentage: number;
+}
+
+export type CanonScope = 'all' | 'current_year';
+
+export type CanonBookFilterStatus = 'all' | 'in_progress' | 'completed' | 'not_started';
+
+export type CanonChapterSource = 'none' | 'free' | 'plan' | 'both';
+
+export interface CanonTestamentSummary {
+  testament: 'AT' | 'NT';
+  totalBooks: number;
+  completedBooks: number;
+  inProgressBooks: number;
+  totalChapters: number;
+  completedChapters: number;
+  percentage: number;
+}
+
+export interface CanonSectionProgress {
+  key: string;
+  testament: 'AT' | 'NT';
+  section: BibleSection;
+  books: BookProgress[];
+  totalBooks: number;
+  completedBooks: number;
+  totalChapters: number;
+  completedChapters: number;
+  percentage: number;
+}
+
+export type CanonPaceStatus = 'completed' | 'active' | 'paused' | 'no_data';
+
+export interface CanonPaceProjection {
+  status: CanonPaceStatus;
+  windowDays: number;
+  chaptersInWindow: number;
+  chaptersPerDay: number;
+  chaptersPerWeek: number;
+  remainingChapters: number;
+  estimatedDaysRemaining: number | null;
+  estimatedCompletionDate: string | null;
+}
+
+export interface CanonOverviewStats {
+  books: BookProgress[];
+  totalBooks: number;
+  completedBooksCount: number;
+  inProgressBooksCount: number;
+  notStartedBooksCount: number;
+  totalChapters: number;
+  totalChaptersCompleted: number;
+  remainingChapters: number;
+  overallPercentage: number;
+  uniquePlanChapters: number;
+  uniqueFreeOnlyChapters: number;
+  oldTestament: CanonTestamentSummary;
+  newTestament: CanonTestamentSummary;
+  sections: CanonSectionProgress[];
+  projection: CanonPaceProjection;
+}
+
+export interface BookChapterStatus {
+  chapter: number;
+  isRead: boolean;
+  source: CanonChapterSource;
+  logs: DailyLog[];
+  lastReadDate: string | null;
 }
 
 export type BibleSection =
