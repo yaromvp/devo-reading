@@ -88,6 +88,8 @@ export interface DailyLog {
   plan_portion_id?: string | null;
   book_code: string;
   chapter: number;
+  start_verse?: number | null;
+  end_verse?: number | null;
   log_date: string; // YYYY-MM-DD
   is_free_reading: boolean;
   created_at: string;

@@ -1,4 +1,21 @@
 import { BIBLE_BOOK_MAP } from '../data/bibleCanon';
+import { BIBLE_CHAPTER_VERSES } from '../data/bibleVerseCounts';
+import type { DailyLog } from '../types/database';
+import type { ChapterVerseCoverage } from '../types/views';
+
+/** Máximo de versículos en un capítulo bíblico (Salmos 119). */
+export const MAX_BIBLE_CHAPTER_VERSES = 176;
+
+/**
+ * Devuelve la cantidad exacta de versículos de un capítulo bíblico (p. ej. Salmos 23 -> 6),
+ * o `null` si el libro o el capítulo no existen en el canon.
+ */
+export function getChapterVerseCount(bookCode: string, chapter: number): number | null {
+  if (!Number.isInteger(chapter) || chapter < 1) return null;
+  const counts = BIBLE_CHAPTER_VERSES[bookCode];
+  if (!counts || chapter > counts.length) return null;
+  return counts[chapter - 1] ?? null;
+}
 
 /**
  * Devuelve la fecha local en formato YYYY-MM-DD (sin desfase UTC),
@@ -100,4 +117,213 @@ export function formatChapterNumbersSummary(chapters: number[]): string {
 
   parts.push(rangeStart === rangeEnd ? `${rangeStart}` : `${rangeStart}–${rangeEnd}`);
   return parts.join(', ');
+}
+
+/**
+ * Indica si un registro de `daily_logs` corresponde a un capítulo completo (`start_verse == null`).
+ */
+export function isFullChapterLog(log: Pick<DailyLog, 'start_verse'>): boolean {
+  return log.start_verse == null;
+}
+
+/**
+ * Valida y normaliza un rango opcional de versículos dentro de `[1, maxVerses]`.
+ * - Si `startVerse == null` y `endVerse == null`, representa capítulo completo.
+ * - Si `endVerse === startVerse`, normaliza `endVerse = null` (versículo único).
+ * - Si `endVerse < startVerse`, ordena automáticamente `[min, max]`.
+ */
+export function normalizeVerseRange(
+  startVerse?: number | null,
+  endVerse?: number | null,
+  maxVerses: number = MAX_BIBLE_CHAPTER_VERSES
+): {
+  startVerse: number | null;
+  endVerse: number | null;
+  error: string | null;
+} {
+  const effectiveMax =
+    Number.isInteger(maxVerses) && maxVerses >= 1 ? maxVerses : MAX_BIBLE_CHAPTER_VERSES;
+  const hasStart = startVerse !== undefined && startVerse !== null;
+  const hasEnd = endVerse !== undefined && endVerse !== null;
+
+  if (!hasStart && !hasEnd) {
+    return { startVerse: null, endVerse: null, error: null };
+  }
+
+  if (!hasStart && hasEnd) {
+    return {
+      startVerse: null,
+      endVerse: null,
+      error: 'Selecciona el versículo inicial antes del versículo final.',
+    };
+  }
+
+  const start = startVerse as number;
+  if (!Number.isInteger(start) || start < 1 || start > effectiveMax) {
+    return {
+      startVerse: null,
+      endVerse: null,
+      error: `Selecciona un versículo válido entre 1 y ${effectiveMax}.`,
+    };
+  }
+
+  if (!hasEnd) {
+    return { startVerse: start, endVerse: null, error: null };
+  }
+
+  const end = endVerse as number;
+  if (!Number.isInteger(end) || end < 1 || end > effectiveMax) {
+    return {
+      startVerse: null,
+      endVerse: null,
+      error: `Selecciona un versículo final válido entre 1 y ${effectiveMax}.`,
+    };
+  }
+
+  const from = Math.min(start, end);
+  const to = Math.max(start, end);
+
+  return {
+    startVerse: from,
+    endVerse: to === from ? null : to,
+    error: null,
+  };
+}
+
+/**
+ * Devuelve el sufijo de versículos formateado (p. ej. "", ":16", ":1–16").
+ */
+export function formatVerseRangeSuffix(
+  startVerse?: number | null,
+  endVerse?: number | null
+): string {
+  if (startVerse == null || startVerse <= 0) return '';
+  if (endVerse != null && endVerse > startVerse) {
+    return `:${startVerse}–${endVerse}`;
+  }
+  return `:${startVerse}`;
+}
+
+/**
+ * Formatea una etiqueta corta de capítulo y versículos (p. ej. "Cap. 3", "Cap. 3:16", "Cap. 119:1–16").
+ */
+export function formatChapterWithVersesLabel(
+  chapter: number,
+  startVerse?: number | null,
+  endVerse?: number | null
+): string {
+  return `Cap. ${chapter}${formatVerseRangeSuffix(startVerse, endVerse)}`;
+}
+
+/**
+ * Formatea un registro de lectura completo (p. ej. "Juan 3", "Juan 3:16", "Salmos 119:1–16").
+ */
+export function formatDailyLogLabel(
+  log: Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>
+): string {
+  const bookName = BIBLE_BOOK_MAP.get(log.book_code)?.name ?? log.book_code;
+  return `${bookName} ${log.chapter}${formatVerseRangeSuffix(log.start_verse, log.end_verse)}`;
+}
+
+/**
+ * Genera una firma normalizada para detectar lecturas exactamente repetidas en una misma fecha.
+ */
+export function buildDailyLogSignature(
+  bookCode: string,
+  chapter: number,
+  startVerse?: number | null,
+  endVerse?: number | null
+): string {
+  const normalizedStart = startVerse != null && startVerse > 0 ? startVerse : null;
+  const normalizedEnd =
+    normalizedStart != null && endVerse != null && endVerse > normalizedStart ? endVerse : null;
+
+  return `${bookCode}:${chapter}:${normalizedStart ?? 'all'}:${normalizedEnd ?? 'none'}`;
+}
+
+/**
+ * Evalúa si un capítulo ha sido leído por completo — ya sea mediante un registro
+ * de capítulo completo (`start_verse == null`) o combinando múltiples registros parciales
+ * por versículos (aunque se hayan leído en diferentes momentos, en desorden o solapados).
+ *
+ * Ejemplo: Salmos 23 (6 versículos) con `23:1–3` y `23:4–6` -> `isComplete: true`, `completedViaParts: true`.
+ */
+export function evaluateChapterVerseCoverage(
+  bookCode: string,
+  chapter: number,
+  logs: Array<Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>>
+): ChapterVerseCoverage | null {
+  const totalVerses = getChapterVerseCount(bookCode, chapter);
+  if (!totalVerses) return null;
+
+  const matchingLogs = logs.filter(
+    (log) => log.book_code === bookCode && log.chapter === chapter
+  );
+
+  const hasFullChapterLog = matchingLogs.some((log) => isFullChapterLog(log));
+  if (hasFullChapterLog) {
+    return {
+      bookCode,
+      chapter,
+      totalVerses,
+      coveredVersesCount: totalVerses,
+      missingVersesCount: 0,
+      isComplete: true,
+      completedViaFullLog: true,
+      completedViaParts: false,
+      coveredRangesSummary: totalVerses === 1 ? '1' : `1–${totalVerses}`,
+      missingRangesSummary: '',
+    };
+  }
+
+  const covered = new Uint8Array(totalVerses + 1);
+  for (const log of matchingLogs) {
+    if (log.start_verse == null || !Number.isInteger(log.start_verse)) continue;
+    const rawEnd = log.end_verse ?? log.start_verse;
+    if (!Number.isInteger(rawEnd)) continue;
+
+    const from = Math.max(1, Math.min(log.start_verse, rawEnd));
+    const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
+    for (let verse = from; verse <= to; verse++) {
+      covered[verse] = 1;
+    }
+  }
+
+  const coveredVerses: number[] = [];
+  const missingVerses: number[] = [];
+
+  for (let verse = 1; verse <= totalVerses; verse++) {
+    if (covered[verse] === 1) {
+      coveredVerses.push(verse);
+    } else {
+      missingVerses.push(verse);
+    }
+  }
+
+  const isComplete = coveredVerses.length === totalVerses;
+
+  return {
+    bookCode,
+    chapter,
+    totalVerses,
+    coveredVersesCount: coveredVerses.length,
+    missingVersesCount: missingVerses.length,
+    isComplete,
+    completedViaFullLog: false,
+    completedViaParts: isComplete,
+    coveredRangesSummary: formatChapterNumbersSummary(coveredVerses),
+    missingRangesSummary: formatChapterNumbersSummary(missingVerses),
+  };
+}
+
+/**
+ * Atajo booleano: devuelve `true` si todos los versículos de `(bookCode, chapter)`
+ * ya fueron cubiertos (ya sea por capítulo completo o sumando lecturas parciales).
+ */
+export function isChapterCompletedByLogs(
+  bookCode: string,
+  chapter: number,
+  logs: Array<Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>>
+): boolean {
+  return evaluateChapterVerseCoverage(bookCode, chapter, logs)?.isComplete ?? false;
 }

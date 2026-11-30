@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   BIBLE_BOOK_MAP,
   formatChapterNumbersSummary,
+  formatChapterWithVersesLabel,
+  formatDailyLogLabel,
   type DailyLog,
 } from '@reading-devo/shared';
 import { Colors } from '@/theme/colors';
@@ -13,7 +15,12 @@ interface TodayReadingsListProps {
   loading: boolean;
   deletingId: string | null;
   onRemoveLog: (log: DailyLog) => void;
-  onUseForSoap?: (bookCode: string, chapter: number) => void;
+  onUseForSoap?: (
+    bookCode: string,
+    chapter: number,
+    startVerse?: number | null,
+    endVerse?: number | null
+  ) => void;
 }
 
 interface BookGroup {
@@ -40,7 +47,13 @@ export function TodayReadingsList({
     }
 
     return Array.from(byBook.entries()).map(([bookCode, items]) => {
-      const sortedItems = [...items].sort((a, b) => a.chapter - b.chapter);
+      const sortedItems = [...items].sort((a, b) => {
+        if (a.chapter !== b.chapter) return a.chapter - b.chapter;
+        const startA = a.start_verse ?? 0;
+        const startB = b.start_verse ?? 0;
+        if (startA !== startB) return startA - startB;
+        return (a.end_verse ?? 0) - (b.end_verse ?? 0);
+      });
       const book = BIBLE_BOOK_MAP.get(bookCode);
       return {
         bookCode,
@@ -51,16 +64,25 @@ export function TodayReadingsList({
     });
   }, [logs]);
 
+  const hasVerseLogs = useMemo(() => logs.some((log) => log.start_verse != null), [logs]);
+
   return (
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Ionicons name="checkmark-done-circle-outline" size={20} color={Colors.primary} />
-          <Text style={styles.title}>Capítulos leídos hoy</Text>
+          <Text style={styles.title}>Lecturas de hoy</Text>
         </View>
         <View style={styles.countBadge}>
           <Text style={styles.countBadgeText}>
-            {logs.length} {logs.length === 1 ? 'cap' : 'caps'}
+            {logs.length}{' '}
+            {hasVerseLogs
+              ? logs.length === 1
+                ? 'lectura'
+                : 'lecturas'
+              : logs.length === 1
+                ? 'cap'
+                : 'caps'}
           </Text>
         </View>
       </View>
@@ -89,14 +111,41 @@ export function TodayReadingsList({
               <View style={styles.chipsWrap}>
                 {group.items.map((log) => {
                   const isDeleting = deletingId === log.id;
+                  const chipLabel = formatChapterWithVersesLabel(
+                    log.chapter,
+                    log.start_verse,
+                    log.end_verse
+                  );
+                  const fullLabel = formatDailyLogLabel(log);
+
                   return (
-                    <View key={log.id} style={styles.logChip}>
+                    <View
+                      key={log.id}
+                      style={[
+                        styles.logChip,
+                        log.start_verse != null && styles.logChipPartial,
+                      ]}
+                    >
                       <Pressable
                         style={styles.logChipMain}
-                        onPress={() => onUseForSoap?.(log.book_code, log.chapter)}
+                        onPress={() =>
+                          onUseForSoap?.(
+                            log.book_code,
+                            log.chapter,
+                            log.start_verse,
+                            log.end_verse
+                          )
+                        }
                         disabled={isDeleting}
                       >
-                        <Text style={styles.logChipText}>Cap. {log.chapter}</Text>
+                        <Text
+                          style={[
+                            styles.logChipText,
+                            log.start_verse != null && styles.logChipTextPartial,
+                          ]}
+                        >
+                          {chipLabel}
+                        </Text>
                         {!log.is_free_reading ? (
                           <View style={styles.planMiniBadge}>
                             <Text style={styles.planMiniBadgeText}>Plan</Text>
@@ -108,7 +157,7 @@ export function TodayReadingsList({
                         onPress={() => onRemoveLog(log)}
                         disabled={isDeleting}
                         hitSlop={6}
-                        accessibilityLabel={`Desmarcar ${group.bookName} ${log.chapter}`}
+                        accessibilityLabel={`Desmarcar ${fullLabel}`}
                       >
                         {isDeleting ? (
                           <ActivityIndicator size="small" color={Colors.danger} />
@@ -228,6 +277,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     gap: 6,
   },
+  logChipPartial: {
+    backgroundColor: '#FDF5E7',
+    borderColor: '#E8CF9D',
+  },
   logChipMain: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -237,6 +290,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.primary,
+  },
+  logChipTextPartial: {
+    color: '#845614',
   },
   planMiniBadge: {
     backgroundColor: Colors.accent,

@@ -14,10 +14,15 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   BIBLE_BOOK_MAP,
   BIBLE_BOOKS,
+  buildDailyLogSignature,
   buildPlanChapterKey,
   expandPlanPortionChapters,
   formatChapterNumbersSummary,
+  formatDailyLogLabel,
+  formatVerseRangeSuffix,
+  getChapterVerseCount,
   getLocalDateString,
+  normalizeVerseRange,
   type ActivePlanDailyState,
   type BibleBook,
   type DailyLog,
@@ -51,6 +56,7 @@ import {
 import {
   deleteDailyLog,
   deleteDevotionalNote,
+  fetchChapterVerseCoverage,
   fetchDailyLogsByDate,
   fetchRecentDevotionalNotes,
   logFreeReadingRange,
@@ -130,6 +136,9 @@ export default function DailyScreen() {
   const [isRangeMode, setIsRangeMode] = useState(false);
   const [startChapter, setStartChapter] = useState('23');
   const [endChapter, setEndChapter] = useState('25');
+  const [useVerses, setUseVerses] = useState(false);
+  const [startVerse, setStartVerse] = useState('1');
+  const [endVerse, setEndVerse] = useState('');
   const [bookPickerTarget, setBookPickerTarget] = useState<'reading' | 'soap' | null>(null);
 
   // Datos reales desde Supabase
@@ -256,6 +265,16 @@ export default function DailyScreen() {
     }
     return set;
   }, [selectedBook.code, todayLogs]);
+
+  const readSignaturesToday = useMemo(() => {
+    const set = new Set<string>();
+    for (const log of todayLogs) {
+      set.add(
+        buildDailyLogSignature(log.book_code, log.chapter, log.start_verse, log.end_verse)
+      );
+    }
+    return set;
+  }, [todayLogs]);
 
   const currentReadingChapterNumber = useMemo(() => {
     const parsed = parsePositiveInt(startChapter) ?? 1;
@@ -459,6 +478,9 @@ export default function DailyScreen() {
     if (bookPickerTarget === 'reading') {
       setSelectedBook(book);
       setReadingFeedback(null);
+      setUseVerses(false);
+      setStartVerse('1');
+      setEndVerse('');
 
       if (book.chapters === 1) {
         setIsRangeMode(false);
@@ -488,10 +510,70 @@ export default function DailyScreen() {
     setIsRangeMode(nextRange);
     setReadingFeedback(null);
     if (nextRange) {
+      setUseVerses(false);
       const start = Math.min(selectedBook.chapters, Math.max(1, parsePositiveInt(startChapter) ?? 1));
       const suggestedEnd = Math.min(selectedBook.chapters, start + 2);
       setStartChapter(String(start));
       setEndChapter(String(suggestedEnd));
+    }
+  }
+
+  function handleChangeStartChapter(nextValue: string) {
+    setStartChapter(nextValue);
+    if (readingFeedback) setReadingFeedback(null);
+
+    const parsedNextStart = parsePositiveInt(nextValue);
+    if (!parsedNextStart) return;
+
+    const clampedStart = Math.min(selectedBook.chapters, Math.max(1, parsedNextStart));
+
+    // En modo rango, garantizar Hasta >= Desde
+    const currentEnd = parsePositiveInt(endChapter);
+    if (!currentEnd || currentEnd < clampedStart) {
+      setEndChapter(String(clampedStart));
+    }
+
+    // Ajustar versículos seleccionados al máximo real del nuevo capítulo
+    const maxVerses = getChapterVerseCount(selectedBook.code, clampedStart) ?? 1;
+    const currentStartV = parsePositiveInt(startVerse) ?? 1;
+    const clampedStartV = Math.min(maxVerses, Math.max(1, currentStartV));
+    setStartVerse(String(clampedStartV));
+
+    const currentEndV = parsePositiveInt(endVerse);
+    if (currentEndV !== null) {
+      if (currentEndV > maxVerses) {
+        setEndVerse(maxVerses > clampedStartV ? String(maxVerses) : '');
+      } else if (currentEndV <= clampedStartV) {
+        setEndVerse('');
+      }
+    }
+  }
+
+  function handleChangeStartVerse(nextValue: string) {
+    setStartVerse(nextValue);
+    if (readingFeedback) setReadingFeedback(null);
+
+    const parsedStartV = parsePositiveInt(nextValue);
+    const parsedEndV = parsePositiveInt(endVerse);
+    if (parsedStartV !== null && parsedEndV !== null && parsedEndV <= parsedStartV) {
+      setEndVerse('');
+    }
+  }
+
+  function handleToggleUseVerses(enabled: boolean) {
+    setUseVerses(enabled);
+    setReadingFeedback(null);
+    if (enabled) {
+      const ch = Math.min(selectedBook.chapters, Math.max(1, parsePositiveInt(startChapter) ?? 1));
+      const maxVerses = getChapterVerseCount(selectedBook.code, ch) ?? 1;
+      const currentStartV = parsePositiveInt(startVerse) ?? 1;
+      const clampedStartV = Math.min(maxVerses, Math.max(1, currentStartV));
+      setStartVerse(String(clampedStartV));
+
+      const currentEndV = parsePositiveInt(endVerse);
+      if (currentEndV !== null && (currentEndV <= clampedStartV || currentEndV > maxVerses)) {
+        setEndVerse('');
+      }
     }
   }
 
@@ -520,6 +602,47 @@ export default function DailyScreen() {
       parsedEnd = maybeEnd;
     }
 
+    let finalStartVerse: number | null = null;
+    let finalEndVerse: number | null = null;
+
+    if (!isRangeMode && useVerses) {
+      const maxVerses = getChapterVerseCount(selectedBook.code, parsedStart);
+      if (!maxVerses) {
+        setReadingFeedback({
+          type: 'error',
+          text: `El capítulo ${parsedStart} no existe en ${selectedBook.name}.`,
+        });
+        return;
+      }
+
+      const parsedStartV = parsePositiveInt(startVerse);
+      const parsedEndV = endVerse.trim() ? parsePositiveInt(endVerse) : null;
+      if (!parsedStartV) {
+        setReadingFeedback({
+          type: 'error',
+          text: 'Selecciona el versículo inicial que leíste.',
+        });
+        return;
+      }
+      if (endVerse.trim() && !parsedEndV) {
+        setReadingFeedback({
+          type: 'error',
+          text: 'El versículo final seleccionado no es válido.',
+        });
+        return;
+      }
+      const normalized = normalizeVerseRange(parsedStartV, parsedEndV, maxVerses);
+      if (normalized.error) {
+        setReadingFeedback({
+          type: 'error',
+          text: `${selectedBook.name} ${parsedStart} tiene ${maxVerses} ${maxVerses === 1 ? 'versículo' : 'versículos'}. ${normalized.error}`,
+        });
+        return;
+      }
+      finalStartVerse = normalized.startVerse;
+      finalEndVerse = normalized.endVerse;
+    }
+
     setReadingFeedback(null);
     setSavingReading(true);
 
@@ -529,8 +652,10 @@ export default function DailyScreen() {
       bookCode: selectedBook.code,
       startChapter: parsedStart,
       endChapter: parsedEnd,
+      startVerse: finalStartVerse,
+      endVerse: finalEndVerse,
       logDate: todayDate,
-      existingChapters: Array.from(readChaptersForSelectedBook),
+      existingSignatures: Array.from(readSignaturesToday),
     });
 
     setSavingReading(false);
@@ -543,12 +668,14 @@ export default function DailyScreen() {
       return;
     }
 
+    const verseSuffix = formatVerseRangeSuffix(finalStartVerse, finalEndVerse);
+
     if (result.data.length === 0) {
       setReadingFeedback({
         type: 'info',
         text:
           result.skippedChapters.length === 1
-            ? `${selectedBook.name} ${result.skippedChapters[0]} ya estaba registrado hoy.`
+            ? `${selectedBook.name} ${result.skippedChapters[0]}${verseSuffix} ya estaba registrado hoy.`
             : `${selectedBook.name} ${formatChapterNumbersSummary(result.skippedChapters)} ya estaban registrados hoy.`,
       });
       return;
@@ -565,13 +692,43 @@ export default function DailyScreen() {
         type: 'success',
         text: `Se registró ${selectedBook.name} ${addedSummary}. (${selectedBook.shortName} ${skippedSummary} ya estaba registrado hoy.)`,
       });
+    } else if (result.data.length === 1) {
+      const loggedRow = result.data[0];
+      const label = formatDailyLogLabel(loggedRow);
+
+      if (loggedRow.start_verse != null) {
+        const { coverage } = await fetchChapterVerseCoverage(
+          userId,
+          loggedRow.book_code,
+          loggedRow.chapter
+        );
+
+        if (coverage?.isComplete) {
+          setReadingFeedback({
+            type: 'success',
+            text: `¡${label} registrado! Completaste todos los versículos de ${selectedBook.name} ${loggedRow.chapter} (${coverage.totalVerses}/${coverage.totalVerses}) y ya cuenta en Biblia 66.`,
+          });
+        } else if (coverage) {
+          setReadingFeedback({
+            type: 'success',
+            text: `${label} marcado hoy (${coverage.coveredVersesCount}/${coverage.totalVerses} versículos · faltan v. ${coverage.missingRangesSummary}).`,
+          });
+        } else {
+          setReadingFeedback({
+            type: 'success',
+            text: `${label} marcado como leído hoy.`,
+          });
+        }
+      } else {
+        setReadingFeedback({
+          type: 'success',
+          text: `${label} marcado como leído hoy.`,
+        });
+      }
     } else {
       setReadingFeedback({
         type: 'success',
-        text:
-          addedChapters.length === 1
-            ? `${selectedBook.name} ${addedChapters[0]} marcado como leído hoy.`
-            : `${selectedBook.name} ${addedSummary} marcados como leídos hoy (${addedChapters.length} capítulos).`,
+        text: `${selectedBook.name} ${addedSummary} marcados como leídos hoy (${addedChapters.length} capítulos).`,
       });
     }
 
@@ -645,11 +802,19 @@ export default function DailyScreen() {
     setDeletingLogId(null);
   }
 
-  function handleUseLogForSoap(bookCode: string, chapter: number) {
+  function handleUseLogForSoap(
+    bookCode: string,
+    chapter: number,
+    verseStart?: number | null,
+    verseEnd?: number | null
+  ) {
     const book = BIBLE_BOOK_MAP.get(bookCode);
     if (!book) return;
     setLinkedBook(book);
     setLinkedChapter(String(chapter));
+    if (verseStart != null && !scripture.trim()) {
+      setScripture(`${book.name} ${chapter}${formatVerseRangeSuffix(verseStart, verseEnd)} — `);
+    }
     setSoapFeedback(null);
     scrollViewRef.current?.scrollTo({
       y: Math.max(0, soapSectionYRef.current - 12),
@@ -947,17 +1112,24 @@ export default function DailyScreen() {
             isRangeMode={isRangeMode}
             startChapter={startChapter}
             endChapter={endChapter}
+            useVerses={useVerses}
+            startVerse={startVerse}
+            endVerse={endVerse}
             readChaptersToday={readChaptersForSelectedBook}
+            readSignaturesToday={readSignaturesToday}
             saving={savingReading}
             feedback={readingFeedback}
             onOpenBookPicker={() => setBookPickerTarget('reading')}
             onToggleRangeMode={handleToggleRangeMode}
-            onChangeStartChapter={(value) => {
-              setStartChapter(value);
-              if (readingFeedback) setReadingFeedback(null);
-            }}
+            onChangeStartChapter={handleChangeStartChapter}
             onChangeEndChapter={(value) => {
               setEndChapter(value);
+              if (readingFeedback) setReadingFeedback(null);
+            }}
+            onToggleUseVerses={handleToggleUseVerses}
+            onChangeStartVerse={handleChangeStartVerse}
+            onChangeEndVerse={(value) => {
+              setEndVerse(value);
               if (readingFeedback) setReadingFeedback(null);
             }}
             onSubmit={() => void handleLogReading()}

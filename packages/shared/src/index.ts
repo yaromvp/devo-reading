@@ -1,6 +1,7 @@
 export * from './types/database';
 export * from './types/views';
 export * from './data/bibleCanon';
+export * from './data/bibleVerseCounts';
 export * from './utils/progress';
 export * from './utils/bible';
 export * from './utils/plans';

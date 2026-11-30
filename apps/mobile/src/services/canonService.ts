@@ -86,13 +86,15 @@ export async function markCanonChaptersRead(params: {
 
   const logDate = params.logDate ?? getLocalDateString();
 
-  // Evita duplicar capítulos ya registrados en la misma fecha
+  // Evita duplicar capítulos completos ya registrados en la misma fecha
+  // (las lecturas parciales por versículos no impiden marcar el capítulo completo)
   const { data: existingToday, error: existingError } = await supabase
     .from('daily_logs')
     .select('chapter')
     .eq('user_id', params.userId)
     .eq('book_code', params.bookCode)
     .eq('log_date', logDate)
+    .is('start_verse', null)
     .returns<Array<{ chapter: number }>>();
 
   if (existingError) {
@@ -110,6 +112,8 @@ export async function markCanonChaptersRead(params: {
     user_id: params.userId,
     book_code: params.bookCode,
     chapter,
+    start_verse: null,
+    end_verse: null,
     log_date: logDate,
     is_free_reading: true,
     plan_id: null,

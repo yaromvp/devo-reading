@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  BIBLE_BOOK_MAP,
+  formatDailyLogLabel,
   formatLongDateLabel,
   formatPassageLabel,
   isGraceCatchUpLog,
@@ -141,7 +141,7 @@ export function DayDetailCard({
         ) : (
           <View style={styles.logsList}>
             {logs.map((log) => {
-              const bookName = BIBLE_BOOK_MAP.get(log.book_code)?.name ?? log.book_code;
+              const passageLabel = formatDailyLogLabel(log);
               const isGrace = isGraceCatchUpLog(log);
               const planTitle =
                 !log.is_free_reading && log.plan_id ? planTitlesById[log.plan_id] : null;
@@ -161,9 +161,7 @@ export function DayDetailCard({
                       }
                     />
                     <View style={styles.logInfo}>
-                      <Text style={styles.logPassage}>
-                        {bookName} {log.chapter}
-                      </Text>
+                      <Text style={styles.logPassage}>{passageLabel}</Text>
                       {planTitle ? (
                         <Text style={styles.logPlanTitle} numberOfLines={1}>
                           {planTitle}

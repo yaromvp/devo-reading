@@ -90,7 +90,7 @@ export type CanonScope = 'all' | 'current_year';
 
 export type CanonBookFilterStatus = 'all' | 'in_progress' | 'completed' | 'not_started';
 
-export type CanonChapterSource = 'none' | 'free' | 'plan' | 'both';
+export type CanonChapterSource = 'none' | 'partial_verses' | 'free' | 'plan' | 'both';
 
 export interface CanonTestamentSummary {
   testament: 'AT' | 'NT';
@@ -145,11 +145,27 @@ export interface CanonOverviewStats {
   projection: CanonPaceProjection;
 }
 
+export interface ChapterVerseCoverage {
+  bookCode: string;
+  chapter: number;
+  totalVerses: number;
+  coveredVersesCount: number;
+  missingVersesCount: number;
+  isComplete: boolean;
+  completedViaFullLog: boolean;
+  completedViaParts: boolean;
+  coveredRangesSummary: string;
+  missingRangesSummary: string;
+}
+
 export interface BookChapterStatus {
   chapter: number;
   isRead: boolean;
+  isPartial: boolean;
   source: CanonChapterSource;
   logs: DailyLog[];
+  partialVerseLogs: DailyLog[];
+  verseCoverage: ChapterVerseCoverage | null;
   lastReadDate: string | null;
 }
 
