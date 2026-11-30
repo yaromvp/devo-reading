@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { UserRole } from '@reading-devo/shared';
+import { DiscipleshipGroupsSection } from '@/components/groups/DiscipleshipGroupsSection';
 import { useAuth } from '@/context/AuthContext';
 import {
   BIBLE_TRANSLATIONS,
@@ -18,6 +19,7 @@ import {
   normalizeReminderTime,
 } from '@/services/profileService';
 import { Colors } from '@/theme/colors';
+import { confirmAction, showAlertMessage } from '@/utils/confirmDialog';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   user: 'Miembro',
@@ -42,9 +44,18 @@ export default function ProfileScreen() {
   const [reminderTime, setReminderTime] = useState('');
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [groupsRefreshSignal, setGroupsRefreshSignal] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setGroupsRefreshSignal((prev) => prev + 1);
+    await refreshProfile();
+    setRefreshing(false);
+  }, [refreshProfile]);
 
   useEffect(() => {
     if (!profile) return;
@@ -99,21 +110,20 @@ export default function ProfileScreen() {
   }
 
   function handleConfirmSignOut() {
-    Alert.alert('Cerrar sesión', '¿Deseas cerrar tu sesión en este dispositivo?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Cerrar sesión',
-        style: 'destructive',
-        onPress: async () => {
-          setSigningOut(true);
-          const { error } = await signOut();
-          setSigningOut(false);
-          if (error) {
-            Alert.alert('Error', error);
-          }
-        },
+    confirmAction({
+      title: 'Cerrar sesión',
+      message: '¿Deseas cerrar tu sesión en este dispositivo?',
+      confirmLabel: 'Cerrar sesión',
+      destructive: true,
+      onConfirm: async () => {
+        setSigningOut(true);
+        const { error } = await signOut();
+        setSigningOut(false);
+        if (error) {
+          showAlertMessage('Error', error);
+        }
       },
-    ]);
+    });
   }
 
   const displayEmail = profile?.email || user?.email || '';
@@ -125,6 +135,14 @@ export default function ProfileScreen() {
       style={styles.container}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void handleRefresh()}
+          tintColor={Colors.primary}
+          colors={[Colors.primary]}
+        />
+      }
     >
       {/* Resumen del Usuario */}
       <View style={styles.headerCard}>
@@ -300,18 +318,14 @@ export default function ProfileScreen() {
         )}
       </View>
 
-      {/* Marcador de Grupos de Discipulado (M06) */}
-      <View style={styles.card}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.cardTitle}>Grupos de Discipulado</Text>
-          <View style={styles.comingSoonBadge}>
-            <Text style={styles.comingSoonText}>Próximamente</Text>
-          </View>
-        </View>
-        <Text style={styles.hint}>
-          Aquí podrás unirte al grupo de tu pastor o líder mediante un código de invitación. Tus reflexiones y oraciones siempre serán 100% privadas.
-        </Text>
-      </View>
+      {/* Grupos de Discipulado (M06) */}
+      {user ? (
+        <DiscipleshipGroupsSection
+          userId={user.id}
+          role={role}
+          refreshSignal={groupsRefreshSignal}
+        />
+      ) : null}
 
       {/* Cerrar Sesión */}
       <Pressable
@@ -457,13 +471,6 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: { color: Colors.primary, fontWeight: '700', fontSize: 14 },
   btnDisabled: { opacity: 0.55 },
-  comingSoonBadge: {
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  comingSoonText: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary },
   signOutBtn: {
     flexDirection: 'row',
     alignItems: 'center',

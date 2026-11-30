@@ -301,11 +301,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      return { error: mapAuthErrorMessage(error.message) };
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) {
+        console.warn('[AuthContext] Aviso al cerrar sesión:', error.message);
+      }
+    } catch (err) {
+      console.warn('[AuthContext] Excepción al cerrar sesión:', err);
+    } finally {
+      setSession(null);
+      setProfile(null);
+      setProfileLoading(false);
     }
-    setProfile(null);
     return { error: null };
   }, []);
 

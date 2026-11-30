@@ -1,0 +1,697 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  buildInviteShareMessage,
+  normalizeInviteCode,
+  type GroupWithMeta,
+  type UserRole,
+} from '@reading-devo/shared';
+import {
+  deleteGroup,
+  fetchMyGroups,
+  joinGroupByCode,
+  leaveGroup,
+} from '@/services/groupService';
+import { Colors } from '@/theme/colors';
+import { confirmAction, shareOrCopyMessage, showAlertMessage } from '@/utils/confirmDialog';
+import { CreateGroupModal } from './CreateGroupModal';
+import { GroupSummaryModal } from './GroupSummaryModal';
+
+interface DiscipleshipGroupsSectionProps {
+  userId: string;
+  role: UserRole;
+  refreshSignal: number;
+}
+
+export function DiscipleshipGroupsSection({
+  userId,
+  role,
+  refreshSignal,
+}: DiscipleshipGroupsSectionProps) {
+  const canLeadGroups = role === 'leader' || role === 'admin';
+
+  const [groups, setGroups] = useState<GroupWithMeta[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [inviteCodeInput, setInviteCodeInput] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [joinFeedback, setJoinFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const [copiedGroupId, setCopiedGroupId] = useState<string | null>(null);
+  const [leavingGroupId, setLeavingGroupId] = useState<string | null>(null);
+  const [deletingGroupId, setDeletingGroupId] = useState<string | null>(null);
+
+  const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [summaryGroup, setSummaryGroup] = useState<GroupWithMeta | null>(null);
+
+  const loadGroups = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    const result = await fetchMyGroups();
+    setLoading(false);
+
+    if (result.error) {
+      setLoadError(result.error);
+      return;
+    }
+
+    setGroups(result.data);
+  }, []);
+
+  useEffect(() => {
+    void loadGroups();
+  }, [loadGroups, refreshSignal]);
+
+  const ledGroups = useMemo(() => groups.filter((g) => g.isLeader), [groups]);
+  const memberGroups = useMemo(() => groups.filter((g) => !g.isLeader), [groups]);
+
+  async function handleJoinGroup() {
+    const normalized = normalizeInviteCode(inviteCodeInput);
+    if (!normalized) {
+      setJoinFeedback({
+        type: 'error',
+        text: 'Escribe el código de invitación que te compartió tu líder.',
+      });
+      return;
+    }
+
+    setJoinFeedback(null);
+    setJoining(true);
+    const result = await joinGroupByCode(normalized);
+    setJoining(false);
+
+    if (result.error) {
+      setJoinFeedback({ type: 'error', text: result.error });
+      return;
+    }
+
+    const alreadyMember = groups.some((g) => g.id === result.groupId);
+    setInviteCodeInput('');
+    setJoinFeedback({
+      type: 'success',
+      text: alreadyMember
+        ? 'Ya formabas parte de este grupo.'
+        : '¡Te uniste al grupo de discipulado correctamente!',
+    });
+    await loadGroups();
+  }
+
+  async function handleCopyInviteCode(group: GroupWithMeta) {
+    await Clipboard.setStringAsync(group.inviteCode);
+    setCopiedGroupId(group.id);
+    setTimeout(() => {
+      setCopiedGroupId((current) => (current === group.id ? null : current));
+    }, 2000);
+  }
+
+  async function handleShareInvite(group: GroupWithMeta) {
+    const outcome = await shareOrCopyMessage(
+      buildInviteShareMessage({
+        groupName: group.name,
+        inviteCode: group.inviteCode,
+      })
+    );
+    if (outcome === 'copied') {
+      showAlertMessage('Invitación copiada', 'El texto de invitación se copió al portapapeles.');
+    }
+  }
+
+  function handleConfirmLeave(group: GroupWithMeta) {
+    confirmAction({
+      title: 'Salir del grupo',
+      message: `¿Deseas salir de "${group.name}"? Podrás volver a unirte más adelante con su código de invitación.`,
+      confirmLabel: 'Salir del grupo',
+      destructive: true,
+      onConfirm: async () => {
+        setLeavingGroupId(group.id);
+        const { error } = await leaveGroup(group.id, userId);
+        setLeavingGroupId(null);
+        if (error) {
+          showAlertMessage('Error', error);
+          return;
+        }
+        setGroups((prev) => prev.filter((item) => item.id !== group.id));
+      },
+    });
+  }
+
+  function handleConfirmDeleteGroup(group: GroupWithMeta) {
+    confirmAction({
+      title: 'Eliminar grupo',
+      message: `¿Seguro que deseas eliminar "${group.name}"? Se perderán las membresías asociadas (las lecturas de cada miembro se conservan).`,
+      confirmLabel: 'Eliminar',
+      destructive: true,
+      onConfirm: async () => {
+        setDeletingGroupId(group.id);
+        const { error } = await deleteGroup(group.id);
+        setDeletingGroupId(null);
+        if (error) {
+          showAlertMessage('Error', error);
+          return;
+        }
+        setGroups((prev) => prev.filter((item) => item.id !== group.id));
+      },
+    });
+  }
+
+  return (
+    <View style={styles.card}>
+      {/* Encabezado */}
+      <View style={styles.sectionHeader}>
+        <View style={styles.titleRow}>
+          <Ionicons name="people-outline" size={20} color={Colors.primary} />
+          <Text style={styles.cardTitle}>Grupos de Discipulado</Text>
+        </View>
+        {canLeadGroups ? (
+          <Pressable
+            style={styles.createBtn}
+            onPress={() => setCreateModalVisible(true)}
+          >
+            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Text style={styles.createBtnText}>Crear grupo</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {/* Aviso de privacidad */}
+      <View style={styles.privacyBanner}>
+        <Ionicons name="lock-closed-outline" size={15} color={Colors.primary} />
+        <Text style={styles.privacyText}>
+          Tus reflexiones SOAP y peticiones de oración son 100% privadas. Los líderes solo ven tu avance cuantitativo de lectura.
+        </Text>
+      </View>
+
+      {/* Unirse con código */}
+      <View style={styles.joinSection}>
+        <Text style={styles.subLabel}>Unirme con código de invitación</Text>
+        <View style={styles.joinRow}>
+          <TextInput
+            style={styles.codeInput}
+            placeholder="Ej. ABC123"
+            placeholderTextColor={Colors.textSecondary}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={12}
+            value={inviteCodeInput}
+            onChangeText={(text) => {
+              setInviteCodeInput(text.toUpperCase());
+              if (joinFeedback) setJoinFeedback(null);
+            }}
+            editable={!joining}
+          />
+          <Pressable
+            style={[
+              styles.joinBtn,
+              (joining || inviteCodeInput.trim().length === 0) && styles.btnDisabled,
+            ]}
+            onPress={() => void handleJoinGroup()}
+            disabled={joining || inviteCodeInput.trim().length === 0}
+          >
+            {joining ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.joinBtnText}>Unirme</Text>
+            )}
+          </Pressable>
+        </View>
+
+        {joinFeedback ? (
+          <View
+            style={[
+              styles.feedbackBox,
+              joinFeedback.type === 'success' ? styles.feedbackSuccess : styles.feedbackError,
+            ]}
+          >
+            <Ionicons
+              name={
+                joinFeedback.type === 'success'
+                  ? 'checkmark-circle-outline'
+                  : 'alert-circle-outline'
+              }
+              size={16}
+              color={joinFeedback.type === 'success' ? Colors.success : Colors.danger}
+            />
+            <Text
+              style={[
+                styles.feedbackText,
+                joinFeedback.type === 'success'
+                  ? styles.feedbackTextSuccess
+                  : styles.feedbackTextError,
+              ]}
+            >
+              {joinFeedback.text}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Listado de grupos */}
+      {loading ? (
+        <View style={styles.loadingRow}>
+          <ActivityIndicator size="small" color={Colors.primary} />
+          <Text style={styles.mutedText}>Cargando tus grupos...</Text>
+        </View>
+      ) : loadError ? (
+        <View style={styles.errorStateBox}>
+          <Text style={styles.errorStateText}>{loadError}</Text>
+          <Pressable style={styles.retryBtn} onPress={() => void loadGroups()}>
+            <Text style={styles.retryBtnText}>Reintentar</Text>
+          </Pressable>
+        </View>
+      ) : groups.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Text style={styles.emptyTitle}>Aún no participas en ningún grupo</Text>
+          <Text style={styles.emptyHint}>
+            {canLeadGroups
+              ? 'Crea tu primer grupo de discipulado para generar un código de invitación, o únete al grupo de otro líder con su código.'
+              : 'Pide el código de invitación a tu pastor o líder de célula para caminar juntos en la lectura bíblica.'}
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.groupsList}>
+          {/* Grupos que lidero */}
+          {ledGroups.length > 0 ? (
+            <View style={styles.groupBucket}>
+              <Text style={styles.bucketTitle}>Grupos que lidero ({ledGroups.length})</Text>
+              {ledGroups.map((group) => {
+                const isCopied = copiedGroupId === group.id;
+                return (
+                  <View key={group.id} style={styles.groupItemCard}>
+                    <View style={styles.groupItemTop}>
+                      <View style={styles.groupItemInfo}>
+                        <Text style={styles.groupName}>{group.name}</Text>
+                        {group.description ? (
+                          <Text style={styles.groupDesc} numberOfLines={2}>
+                            {group.description}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View style={styles.leaderPill}>
+                        <Text style={styles.leaderPillText}>Líder</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.metaRow}>
+                      <View style={styles.metaChip}>
+                        <Ionicons name="people-outline" size={13} color={Colors.textSecondary} />
+                        <Text style={styles.metaText}>
+                          {group.memberCount} {group.memberCount === 1 ? 'miembro' : 'miembros'}
+                        </Text>
+                      </View>
+                      {group.activePlanTitle ? (
+                        <View style={styles.metaChip}>
+                          <Ionicons name="layers-outline" size={13} color={Colors.textSecondary} />
+                          <Text style={styles.metaText} numberOfLines={1}>
+                            {group.activePlanTitle}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    {/* Código de invitación */}
+                    <View style={styles.inviteInlineBox}>
+                      <View>
+                        <Text style={styles.inviteMiniLabel}>Código</Text>
+                        <Text style={styles.inviteMiniCode}>{group.inviteCode}</Text>
+                      </View>
+                      <View style={styles.inviteInlineActions}>
+                        <Pressable
+                          style={styles.inlineBtn}
+                          onPress={() => void handleCopyInviteCode(group)}
+                        >
+                          <Ionicons
+                            name={isCopied ? 'checkmark-outline' : 'copy-outline'}
+                            size={14}
+                            color={Colors.primary}
+                          />
+                          <Text style={styles.inlineBtnText}>
+                            {isCopied ? 'Copiado' : 'Copiar'}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          style={styles.inlineBtn}
+                          onPress={() => void handleShareInvite(group)}
+                        >
+                          <Ionicons name="share-social-outline" size={14} color={Colors.primary} />
+                          <Text style={styles.inlineBtnText}>Compartir</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+
+                    <View style={styles.groupFooterActions}>
+                      <Pressable
+                        style={styles.summaryBtn}
+                        onPress={() => setSummaryGroup(group)}
+                      >
+                        <Ionicons name="stats-chart-outline" size={15} color="#FFFFFF" />
+                        <Text style={styles.summaryBtnText}>Ver resumen pastoral</Text>
+                      </Pressable>
+                      <Pressable
+                        style={styles.trashBtn}
+                        onPress={() => handleConfirmDeleteGroup(group)}
+                        disabled={deletingGroupId === group.id}
+                      >
+                        {deletingGroupId === group.id ? (
+                          <ActivityIndicator size="small" color={Colors.danger} />
+                        ) : (
+                          <Ionicons name="trash-outline" size={16} color={Colors.danger} />
+                        )}
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {/* Grupos a los que pertenezco */}
+          {memberGroups.length > 0 ? (
+            <View style={styles.groupBucket}>
+              <Text style={styles.bucketTitle}>
+                Mis grupos ({memberGroups.length})
+              </Text>
+              {memberGroups.map((group) => (
+                <View key={group.id} style={styles.groupItemCard}>
+                  <View style={styles.groupItemTop}>
+                    <View style={styles.groupItemInfo}>
+                      <Text style={styles.groupName}>{group.name}</Text>
+                      {group.description ? (
+                        <Text style={styles.groupDesc} numberOfLines={2}>
+                          {group.description}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.memberPill}>
+                      <Text style={styles.memberPillText}>Miembro</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.metaRow}>
+                    <View style={styles.metaChip}>
+                      <Ionicons name="person-outline" size={13} color={Colors.textSecondary} />
+                      <Text style={styles.metaText}>Líder: {group.leaderName}</Text>
+                    </View>
+                    <View style={styles.metaChip}>
+                      <Ionicons name="people-outline" size={13} color={Colors.textSecondary} />
+                      <Text style={styles.metaText}>
+                        {group.memberCount} {group.memberCount === 1 ? 'miembro' : 'miembros'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {group.activePlanTitle ? (
+                    <View style={styles.planSuggestRow}>
+                      <Ionicons name="book-outline" size={13} color={Colors.primary} />
+                      <Text style={styles.planSuggestText}>
+                        Plan sugerido: {group.activePlanTitle}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <Pressable
+                    style={styles.leaveBtn}
+                    onPress={() => handleConfirmLeave(group)}
+                    disabled={leavingGroupId === group.id}
+                  >
+                    {leavingGroupId === group.id ? (
+                      <ActivityIndicator size="small" color={Colors.danger} />
+                    ) : (
+                      <>
+                        <Ionicons name="exit-outline" size={15} color={Colors.danger} />
+                        <Text style={styles.leaveBtnText}>Salir del grupo</Text>
+                      </>
+                    )}
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      )}
+
+      {/* Modales para Líder/Admin */}
+      <CreateGroupModal
+        visible={createModalVisible}
+        leaderId={userId}
+        onClose={() => setCreateModalVisible(false)}
+        onCreated={() => {
+          void loadGroups();
+        }}
+      />
+
+      <GroupSummaryModal
+        visible={Boolean(summaryGroup)}
+        group={summaryGroup}
+        onClose={() => setSummaryGroup(null)}
+        onGroupUpdated={() => {
+          void loadGroups();
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.surface,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 14,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { fontSize: 17, fontWeight: '700', color: Colors.textPrimary },
+  createBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  createBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  privacyBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: 10,
+    padding: 10,
+  },
+  privacyText: { flex: 1, fontSize: 12, color: Colors.primary, lineHeight: 17 },
+  joinSection: { gap: 8 },
+  subLabel: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
+  joinRow: { flexDirection: 'row', gap: 8 },
+  codeInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    backgroundColor: Colors.background,
+    color: Colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+  },
+  joinBtn: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 90,
+  },
+  joinBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  btnDisabled: { opacity: 0.55 },
+  feedbackBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+  },
+  feedbackSuccess: { backgroundColor: '#EDF7F2', borderColor: '#C5E6D6' },
+  feedbackError: { backgroundColor: '#FDF2F2', borderColor: '#F3D0D0' },
+  feedbackText: { flex: 1, fontSize: 12, lineHeight: 17 },
+  feedbackTextSuccess: { color: Colors.success },
+  feedbackTextError: { color: Colors.danger },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+  },
+  mutedText: { fontSize: 13, color: Colors.textSecondary },
+  errorStateBox: {
+    backgroundColor: '#FDF2F2',
+    borderWidth: 1,
+    borderColor: '#F3D0D0',
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
+  },
+  errorStateText: { fontSize: 13, color: Colors.danger, lineHeight: 18 },
+  retryBtn: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: Colors.danger,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  retryBtnText: { fontSize: 12, fontWeight: '700', color: Colors.danger },
+  emptyBox: {
+    backgroundColor: Colors.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 14,
+    gap: 4,
+  },
+  emptyTitle: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
+  emptyHint: { fontSize: 13, color: Colors.textSecondary, lineHeight: 19 },
+  groupsList: { gap: 16 },
+  groupBucket: { gap: 10 },
+  bucketTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  groupItemCard: {
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+  },
+  groupItemTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  groupItemInfo: { flex: 1, gap: 3 },
+  groupName: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
+  groupDesc: { fontSize: 13, color: Colors.textSecondary, lineHeight: 18 },
+  leaderPill: {
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  leaderPillText: { fontSize: 11, fontWeight: '700', color: Colors.primary },
+  memberPill: {
+    backgroundColor: Colors.surfaceMuted,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  memberPillText: { fontSize: 11, fontWeight: '700', color: Colors.textSecondary },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  metaChip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontSize: 12, color: Colors.textSecondary },
+  inviteInlineBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  inviteMiniLabel: { fontSize: 10, fontWeight: '600', color: Colors.textSecondary },
+  inviteMiniCode: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.primary,
+    letterSpacing: 2,
+  },
+  inviteInlineActions: { flexDirection: 'row', gap: 6 },
+  inlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.background,
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  inlineBtnText: { fontSize: 12, fontWeight: '600', color: Colors.primary },
+  groupFooterActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  summaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary,
+    borderRadius: 10,
+    paddingVertical: 10,
+  },
+  summaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  trashBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#EBC8C8',
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planSuggestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.primaryLight,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  planSuggestText: { fontSize: 12, fontWeight: '600', color: Colors.primary },
+  leaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#EBC8C8',
+    backgroundColor: Colors.surface,
+    borderRadius: 10,
+    paddingVertical: 9,
+  },
+  leaveBtnText: { fontSize: 13, fontWeight: '600', color: Colors.danger },
+});

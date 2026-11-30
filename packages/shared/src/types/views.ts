@@ -181,9 +181,13 @@ export type BibleSection =
   | 'Epístolas Generales'
   | 'Profecía NT';
 
+export type PastoralMemberStatus = 'active' | 'moderate' | 'inactive' | 'new_member';
+
 export interface MemberPastoralSummary {
   userId: string;
   fullName: string;
+  email?: string | null;
+  joinedAt?: string | null;
   chaptersLast7Days: number;
   chaptersLast30Days: number;
   activeDaysLast7Days: number;
@@ -192,6 +196,53 @@ export interface MemberPastoralSummary {
   activePlanTitle: string | null;
   usesFreeReading: boolean;
   needsFollowUp: boolean;
+  status: PastoralMemberStatus;
+}
+
+export interface GroupWithMeta {
+  id: string;
+  name: string;
+  description: string | null;
+  leaderId: string;
+  leaderName: string;
+  inviteCode: string;
+  activePlanId: string | null;
+  activePlanTitle: string | null;
+  memberCount: number;
+  isLeader: boolean;
+  joinedAt: string | null;
+  createdAt: string;
+}
+
+export interface PastoralGroupMetrics {
+  groupId: string;
+  groupName: string;
+  inviteCode: string;
+  leaderName: string;
+  activePlanTitle: string | null;
+  totalMembers: number;
+  activeMembersLast7Days: number;
+  inactiveMembersCount: number;
+  totalChaptersLast7Days: number;
+  totalChaptersLast30Days: number;
+  averageActiveDaysLast7Days: number;
+  members: MemberPastoralSummary[];
+}
+
+export interface PastoralFollowUpAlert {
+  groupId: string;
+  groupName: string;
+  member: MemberPastoralSummary;
+}
+
+export interface PastoralDashboardOverview {
+  totalGroups: number;
+  totalUniqueMembers: number;
+  activeMembersLast7Days: number;
+  totalChaptersLast7Days: number;
+  totalChaptersLast30Days: number;
+  membersNeedingFollowUpCount: number;
+  followUpAlerts: PastoralFollowUpAlert[];
 }
 
 export interface PlanDayWithPortions extends PlanDay {

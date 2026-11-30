@@ -7,3 +7,4 @@ export * from './utils/bible';
 export * from './utils/plans';
 export * from './utils/calendar';
 export * from './utils/canon';
+export * from './utils/pastoral';
