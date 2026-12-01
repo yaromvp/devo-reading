@@ -45,7 +45,9 @@ import {
   type SoapFeedback,
 } from '@/components/daily/SoapJournalCard';
 import { TodayReadingsList } from '@/components/daily/TodayReadingsList';
+import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
+import { useOffline } from '@/context/OfflineContext';
 import {
   completePlanChapter,
   fetchActivePlansWithCurrentDay,
@@ -115,6 +117,7 @@ function parsePositiveInt(value: string): number | null {
  */
 export default function DailyScreen() {
   const { user, profile } = useAuth();
+  const { pendingEntityIds, syncVersion } = useOffline();
   const router = useRouter();
   const params = useLocalSearchParams<{ mode?: string; planId?: string }>();
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -256,6 +259,12 @@ export default function DailyScreen() {
     }, [loadDailyData])
   );
 
+  useEffect(() => {
+    if (syncVersion > 0) {
+      void loadDailyData(false, true);
+    }
+  }, [loadDailyData, syncVersion]);
+
   const readChaptersForSelectedBook = useMemo(() => {
     const set = new Set<number>();
     for (const log of todayLogs) {
@@ -325,7 +334,7 @@ export default function DailyScreen() {
     setPlanFeedback(null);
 
     if (existingLog) {
-      const { error } = await uncompletePlanChapter(userId, existingLog.id);
+      const { error, queuedOffline } = await uncompletePlanChapter(userId, existingLog.id, existingLog);
       setBusyPlanChapterKey(null);
 
       if (error) {
@@ -345,6 +354,12 @@ export default function DailyScreen() {
           return { ...entry, completedLogsByKey: nextMap };
         })
       );
+      if (queuedOffline) {
+        setPlanFeedback({
+          type: 'info',
+          text: `${item.label} desmarcado sin conexión. Se sincronizará al reconectar.`,
+        });
+      }
       return;
     }
 
@@ -440,7 +455,9 @@ export default function DailyScreen() {
       );
       setPlanFeedback({
         type: 'success',
-        text: `${item.label} marcado como leído.`,
+        text: result.queuedOffline
+          ? `${item.label} guardado sin conexión. Se sincronizará automáticamente al reconectar.`
+          : `${item.label} marcado como leído.`,
       });
     }
   }
@@ -685,12 +702,15 @@ export default function DailyScreen() {
 
     const addedChapters = result.data.map((row) => row.chapter);
     const addedSummary = formatChapterNumbersSummary(addedChapters);
+    const offlineSuffix = result.queuedOffline
+      ? ' (guardado sin conexión · se sincronizará al reconectar)'
+      : '';
 
     if (result.skippedChapters.length > 0) {
       const skippedSummary = formatChapterNumbersSummary(result.skippedChapters);
       setReadingFeedback({
         type: 'success',
-        text: `Se registró ${selectedBook.name} ${addedSummary}. (${selectedBook.shortName} ${skippedSummary} ya estaba registrado hoy.)`,
+        text: `Se registró ${selectedBook.name} ${addedSummary}${offlineSuffix}. (${selectedBook.shortName} ${skippedSummary} ya estaba registrado hoy.)`,
       });
     } else if (result.data.length === 1) {
       const loggedRow = result.data[0];
@@ -706,29 +726,29 @@ export default function DailyScreen() {
         if (coverage?.isComplete) {
           setReadingFeedback({
             type: 'success',
-            text: `¡${label} registrado! Completaste todos los versículos de ${selectedBook.name} ${loggedRow.chapter} (${coverage.totalVerses}/${coverage.totalVerses}) y ya cuenta en Biblia 66.`,
+            text: `¡${label} registrado${offlineSuffix}! Completaste todos los versículos de ${selectedBook.name} ${loggedRow.chapter} (${coverage.totalVerses}/${coverage.totalVerses}) y ya cuenta en Biblia 66.`,
           });
         } else if (coverage) {
           setReadingFeedback({
             type: 'success',
-            text: `${label} marcado hoy (${coverage.coveredVersesCount}/${coverage.totalVerses} versículos · faltan v. ${coverage.missingRangesSummary}).`,
+            text: `${label} marcado hoy${offlineSuffix} (${coverage.coveredVersesCount}/${coverage.totalVerses} versículos · faltan v. ${coverage.missingRangesSummary}).`,
           });
         } else {
           setReadingFeedback({
             type: 'success',
-            text: `${label} marcado como leído hoy.`,
+            text: `${label} marcado como leído hoy${offlineSuffix}.`,
           });
         }
       } else {
         setReadingFeedback({
           type: 'success',
-          text: `${label} marcado como leído hoy.`,
+          text: `${label} marcado como leído hoy${offlineSuffix}.`,
         });
       }
     } else {
       setReadingFeedback({
         type: 'success',
-        text: `${selectedBook.name} ${addedSummary} marcados como leídos hoy (${addedChapters.length} capítulos).`,
+        text: `${selectedBook.name} ${addedSummary} marcados como leídos hoy (${addedChapters.length} capítulos)${offlineSuffix}.`,
       });
     }
 
@@ -745,7 +765,7 @@ export default function DailyScreen() {
     setDeletingLogId(log.id);
     setReadingFeedback(null);
 
-    const { error } = await deleteDailyLog(userId, log.id);
+    const { error, queuedOffline } = await deleteDailyLog(userId, log.id, log);
 
     if (error) {
       setDeletingLogId(null);
@@ -759,6 +779,24 @@ export default function DailyScreen() {
     setTodayLogs((prev) => prev.filter((item) => item.id !== log.id));
 
     if (!log.is_free_reading && log.plan_id && log.plan_portion_id) {
+      if (queuedOffline) {
+        const key = buildPlanChapterKey(log.plan_portion_id, log.chapter);
+        setActivePlans((prev) =>
+          prev.map((entry) => {
+            if (entry.plan.id !== log.plan_id || !entry.completedLogsByKey[key]) return entry;
+            const nextMap = { ...entry.completedLogsByKey };
+            delete nextMap[key];
+            return { ...entry, completedLogsByKey: nextMap };
+          })
+        );
+        setDeletingLogId(null);
+        setReadingFeedback({
+          type: 'info',
+          text: 'Lectura desmarcada sin conexión. Se sincronizará al reconectar.',
+        });
+        return;
+      }
+
       const reconcileRes = await reconcileEnrollmentAfterPlanLogRemoval(userId, log);
       setDeletingLogId(null);
 
@@ -904,7 +942,7 @@ export default function DailyScreen() {
     setSavingSoap(true);
 
     if (editingNote) {
-      const { data, error } = await updateDevotionalNote(userId, editingNote.id, {
+      const { data, error, queuedOffline } = await updateDevotionalNote(userId, editingNote.id, {
         book_code: linkedBook ? linkedBook.code : null,
         chapter: linkedBook ? finalChapter : null,
         scripture: trimmedScripture,
@@ -936,12 +974,14 @@ export default function DailyScreen() {
       resetSoapForm();
       setSoapFeedback({
         type: 'success',
-        text: 'Tu reflexión SOAP se actualizó correctamente.',
+        text: queuedOffline
+          ? 'Tu reflexión SOAP se actualizó sin conexión y se sincronizará al reconectar.'
+          : 'Tu reflexión SOAP se actualizó correctamente.',
       });
       return;
     }
 
-    const { data, error } = await saveDevotionalNote({
+    const { data, error, queuedOffline } = await saveDevotionalNote({
       user_id: userId,
       note_date: getLocalDateString(),
       book_code: linkedBook ? linkedBook.code : null,
@@ -968,7 +1008,9 @@ export default function DailyScreen() {
     resetSoapForm();
     setSoapFeedback({
       type: 'success',
-      text: 'Tu reflexión SOAP quedó guardada de forma privada.',
+      text: queuedOffline
+        ? 'Tu reflexión SOAP quedó guardada sin conexión. Se sincronizará automáticamente al reconectar.'
+        : 'Tu reflexión SOAP quedó guardada de forma privada.',
     });
   }
 
@@ -1016,6 +1058,24 @@ export default function DailyScreen() {
     }
   }
 
+  function handleCreatePrayerFromSoap() {
+    const passageLabel = linkedBook
+      ? linkedChapter.trim()
+        ? `${linkedBook.name} ${linkedChapter.trim()}`
+        : linkedBook.name
+      : `${soapSuggestedBook.name} ${soapSuggestedChapter}`;
+
+    router.push({
+      pathname: '/(tabs)/prayers',
+      params: {
+        openNew: String(Date.now()),
+        prefillTitle: passageLabel ? `Oración sobre ${passageLabel}` : '',
+        prefillDetails: prayer.trim(),
+        prefillPassage: passageLabel,
+      },
+    });
+  }
+
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] ?? '';
   const greetingTitle = firstName ? `Hola, ${firstName}` : 'Tu tiempo con la Palabra';
 
@@ -1039,6 +1099,8 @@ export default function DailyScreen() {
           />
         }
       >
+        <OfflineStatusBanner />
+
         {/* Cabecera de bienvenida */}
         <View style={styles.heroRow}>
           <View style={styles.heroTextGroup}>
@@ -1140,6 +1202,7 @@ export default function DailyScreen() {
           logs={todayLogs}
           loading={loadingData}
           deletingId={deletingLogId}
+          pendingIds={pendingEntityIds}
           onRemoveLog={(log) => void handleRemoveLog(log)}
           onUseForSoap={handleUseLogForSoap}
         />
@@ -1198,6 +1261,7 @@ export default function DailyScreen() {
             onToggleFavorite={() => setIsFavorite((prev) => !prev)}
             onCancelEdit={handleCancelEditNote}
             onSubmit={() => void handleSaveSoap()}
+            onCreatePrayerFromSoap={handleCreatePrayerFromSoap}
           />
         </View>
 
@@ -1207,6 +1271,7 @@ export default function DailyScreen() {
           loading={loadingData}
           editingNoteId={editingNote?.id ?? null}
           busyNoteId={busyNoteId}
+          pendingIds={pendingEntityIds}
           onEditNote={handleStartEditNote}
           onToggleFavorite={(note) => void handleToggleRecentFavorite(note)}
           onDeleteNote={(note) => void handleDeleteRecentNote(note)}

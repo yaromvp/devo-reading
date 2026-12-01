@@ -47,6 +47,7 @@ interface SoapJournalCardProps {
   onToggleFavorite: () => void;
   onCancelEdit: () => void;
   onSubmit: () => void;
+  onCreatePrayerFromSoap?: () => void;
 }
 
 function formatShortDate(dateIso: string): string {
@@ -81,6 +82,7 @@ export function SoapJournalCard({
   onToggleFavorite,
   onCancelEdit,
   onSubmit,
+  onCreatePrayerFromSoap,
 }: SoapJournalCardProps) {
   const [customTagInput, setCustomTagInput] = useState('');
 
@@ -286,6 +288,19 @@ export function SoapJournalCard({
           placeholderTextColor={Colors.textSecondary}
           editable={!saving}
         />
+        {onCreatePrayerFromSoap ? (
+          <Pressable
+            style={styles.prayerShortcutBtn}
+            onPress={onCreatePrayerFromSoap}
+            disabled={saving}
+            hitSlop={6}
+          >
+            <Ionicons name="heart-outline" size={14} color={Colors.primary} />
+            <Text style={styles.prayerShortcutText}>
+              Llevar al Cuaderno de Oración
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {/* Etiquetas temáticas */}
@@ -594,6 +609,22 @@ const styles = StyleSheet.create({
   textArea: {
     minHeight: 92,
     textAlignVertical: 'top',
+  },
+  prayerShortcutBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: Colors.primaryLight,
+    marginTop: 2,
+  },
+  prayerShortcutText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   tagsSection: {
     gap: 10,

@@ -18,7 +18,7 @@ Este documento es la **fuente única de verdad** del proyecto. Cada módulo (`M0
 | **M05** | Vista Anual: Matriz Canónica de los 66 Libros + Estadísticas | `feat/m05-yearly-canon` | M02 | ✅ Completado |
 | **M06** | Grupos de Discipulado (Móvil) y Dashboard Pastoral (Web Admin) | `feat/m06-pastoral-groups` | M01, M02 | ✅ Completado |
 | **M07** | CMS de Planes en Panel Admin Web (Crear y Publicar Planes) | `feat/m07-admin-plans-cms` | M03, M06 | ✅ Completado |
-| **M08** | Cuaderno de Oración, Recordatorios y Sincronización Offline | `feat/m08-prayer-offline` | M02, M04 | ⏳ Pendiente |
+| **M08** | Cuaderno de Oración, Recordatorios y Sincronización Offline | `feat/m08-prayer-offline` | M02, M04 | ✅ Completado |
 | **M09** | Lector de Texto Bíblico Integrado y Exportación de Devocionales | `feat/m09-bible-reader` | M02, M05 | ⏳ Pendiente |
 
 ---

@@ -17,6 +17,7 @@ import {
 } from '@reading-devo/shared';
 import { CategoryFilterBar } from '@/components/plans/CategoryFilterBar';
 import { PlanCard } from '@/components/plans/PlanCard';
+import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
 import {
   enrollInPlan,
@@ -237,6 +238,8 @@ export default function PlansScreen() {
         />
       }
     >
+      <OfflineStatusBanner />
+
       <View style={styles.headerBlock}>
         <Text style={styles.heading}>Catálogo de Planes</Text>
         <Text style={styles.subtitle}>

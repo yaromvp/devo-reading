@@ -32,7 +32,9 @@ import {
 } from '@/components/yearly/CanonFilterBar';
 import { CanonSectionGroup } from '@/components/yearly/CanonSectionGroup';
 import { CanonStatsHeaderCard } from '@/components/yearly/CanonStatsHeaderCard';
+import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
+import { useOffline } from '@/context/OfflineContext';
 import {
   fetchAllUserCanonLogs,
   markCanonChaptersRead,
@@ -55,6 +57,7 @@ function matchesBookStatus(book: BookProgress, status: CanonBookFilterStatus): b
  */
 export default function YearlyCanonScreen() {
   const { user } = useAuth();
+  const { syncVersion } = useOffline();
   const userId = user?.id ?? null;
 
   const [todayIso, setTodayIso] = useState<string>(() => getLocalDateString());
@@ -136,6 +139,13 @@ export default function YearlyCanonScreen() {
       }
     }, [loadCanonData])
   );
+
+  // Recarga silenciosa al completar sincronización offline
+  useEffect(() => {
+    if (syncVersion > 0 && hasLoadedOnceRef.current) {
+      void loadCanonData(false, true);
+    }
+  }, [loadCanonData, syncVersion]);
 
   const scopedLogs = useMemo(
     () => filterLogsByCanonScope(allLogs, scope, currentYear),
@@ -232,7 +242,7 @@ export default function YearlyCanonScreen() {
     setModalFeedback(null);
 
     const logDate = getLocalDateString();
-    const { data, error } = await markCanonChaptersRead({
+    const { data, error, queuedOffline } = await markCanonChaptersRead({
       userId,
       bookCode: book.code,
       chapters: [chapter],
@@ -253,7 +263,9 @@ export default function YearlyCanonScreen() {
       setAllLogs((prev) => [...data, ...prev]);
       setModalFeedback({
         type: 'success',
-        text: `${book.name} ${chapter} marcado como leído hoy.`,
+        text: queuedOffline
+          ? `${book.name} ${chapter} guardado sin conexión. Se sincronizará al reconectar.`
+          : `${book.name} ${chapter} marcado como leído hoy.`,
       });
     } else {
       setModalFeedback({
@@ -274,7 +286,7 @@ export default function YearlyCanonScreen() {
     setBusyChapter(chapter);
     setModalFeedback(null);
 
-    const { error } = await unmarkCanonChapterLogs(userId, logIds);
+    const { error, queuedOffline } = await unmarkCanonChapterLogs(userId, logIds);
 
     setBusyChapter(null);
 
@@ -290,7 +302,9 @@ export default function YearlyCanonScreen() {
     setAllLogs((prev) => prev.filter((log) => !removedSet.has(log.id)));
     setModalFeedback({
       type: 'info',
-      text: `${label} se desmarcó correctamente.`,
+      text: queuedOffline
+        ? `${label} desmarcado sin conexión. Se sincronizará al reconectar.`
+        : `${label} se desmarcó correctamente.`,
     });
   }
 
@@ -300,7 +314,7 @@ export default function YearlyCanonScreen() {
     setModalFeedback(null);
 
     const logDate = getLocalDateString();
-    const { data, error } = await markCanonChaptersRead({
+    const { data, error, queuedOffline } = await markCanonChaptersRead({
       userId,
       bookCode: book.code,
       chapters,
@@ -319,12 +333,13 @@ export default function YearlyCanonScreen() {
 
     if (data.length > 0) {
       setAllLogs((prev) => [...data, ...prev]);
+      const offlineSuffix = queuedOffline ? ' (guardado sin conexión · se sincronizará al reconectar)' : '';
       setModalFeedback({
         type: 'success',
         text:
           data.length === 1
-            ? `¡${book.name} completado! Se registró el capítulo faltante.`
-            : `¡${book.name} completado! Se registraron ${data.length} capítulos.`,
+            ? `¡${book.name} completado! Se registró el capítulo faltante${offlineSuffix}.`
+            : `¡${book.name} completado! Se registraron ${data.length} capítulos${offlineSuffix}.`,
       });
     } else {
       void loadCanonData(false, true);
@@ -344,6 +359,8 @@ export default function YearlyCanonScreen() {
           />
         }
       >
+        <OfflineStatusBanner />
+
         {errorMessage ? (
           <View style={styles.errorBanner}>
             <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />

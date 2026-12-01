@@ -14,6 +14,7 @@ interface TodayReadingsListProps {
   logs: DailyLog[];
   loading: boolean;
   deletingId: string | null;
+  pendingIds?: ReadonlySet<string>;
   onRemoveLog: (log: DailyLog) => void;
   onUseForSoap?: (
     bookCode: string,
@@ -34,6 +35,7 @@ export function TodayReadingsList({
   logs,
   loading,
   deletingId,
+  pendingIds,
   onRemoveLog,
   onUseForSoap,
 }: TodayReadingsListProps) {
@@ -150,6 +152,13 @@ export function TodayReadingsList({
                           <View style={styles.planMiniBadge}>
                             <Text style={styles.planMiniBadgeText}>Plan</Text>
                           </View>
+                        ) : null}
+                        {pendingIds?.has(log.id) ? (
+                          <Ionicons
+                            name="cloud-offline-outline"
+                            size={13}
+                            color="#8A5A12"
+                          />
                         ) : null}
                       </Pressable>
                       <Pressable

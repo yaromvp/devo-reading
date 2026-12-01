@@ -1,69 +1,111 @@
 import {
   BIBLE_BOOK_MAP,
+  applyPendingDailyLogMutations,
   getLocalDateString,
   type DailyLog,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
+import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
+import {
+  mergeCachedDailyLogs,
+  readCachedDailyLogs,
+  removeCachedDailyLogsByIds,
+  writeCachedDailyLogs,
+} from '../offline/offlineCache';
+import { enqueueOfflineMutation, readOfflineQueue } from '../offline/offlineQueue';
+import { generateUuidV4 } from '../offline/uuid';
 
 const LOGS_PAGE_SIZE = 1000;
 const MAX_PAGINATION_PAGES = 25; // hasta 25,000 registros de lectura
 
 export interface FetchCanonLogsResult {
   logs: DailyLog[];
+  fromCache?: boolean;
   error: string | null;
 }
 
 export interface MarkCanonChaptersResult {
   data: DailyLog[];
+  queuedOffline?: boolean;
   error: string | null;
 }
 
 /**
- * Carga el historial completo de `daily_logs` del usuario paginando en bloques de 1,000 filas
- * para evitar el límite por defecto de PostgREST (la Biblia completa tiene 1,189 capítulos).
- * Integra lecturas de planes y lecturas libres; nunca consulta notas privadas.
+ * Carga el historial completo de `daily_logs` del usuario paginando en bloques de 1,000 filas.
+ * Online: actualiza la caché local y superpone mutaciones pendientes.
+ * Offline: devuelve la caché local con todas las lecturas registradas sin conexión.
  */
 export async function fetchAllUserCanonLogs(userId: string): Promise<FetchCanonLogsResult> {
-  const collected: DailyLog[] = [];
-  const seenIds = new Set<string>();
+  const queue = await readOfflineQueue(userId);
 
-  for (let page = 0; page < MAX_PAGINATION_PAGES; page++) {
-    const from = page * LOGS_PAGE_SIZE;
-    const to = from + LOGS_PAGE_SIZE - 1;
+  const readFromCache = async (): Promise<FetchCanonLogsResult> => {
+    const cached = await readCachedDailyLogs(userId);
+    return {
+      logs: applyPendingDailyLogMutations(cached, queue),
+      fromCache: true,
+      error: null,
+    };
+  };
 
-    const { data, error } = await supabase
-      .from('daily_logs')
-      .select('*')
-      .eq('user_id', userId)
-      .order('log_date', { ascending: false })
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(from, to)
-      .returns<DailyLog[]>();
+  if (!getGlobalOnlineState()) {
+    return readFromCache();
+  }
 
-    if (error) {
-      return { logs: [], error: error.message };
-    }
+  try {
+    const collected: DailyLog[] = [];
+    const seenIds = new Set<string>();
 
-    const batch = data ?? [];
-    for (const row of batch) {
-      if (!seenIds.has(row.id)) {
-        seenIds.add(row.id);
-        collected.push(row);
+    for (let page = 0; page < MAX_PAGINATION_PAGES; page++) {
+      const from = page * LOGS_PAGE_SIZE;
+      const to = from + LOGS_PAGE_SIZE - 1;
+
+      const { data, error } = await supabase
+        .from('daily_logs')
+        .select('*')
+        .eq('user_id', userId)
+        .order('log_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to)
+        .returns<DailyLog[]>();
+
+      if (error) {
+        if (isLikelyNetworkError(error)) {
+          return readFromCache();
+        }
+        return { logs: [], error: error.message };
+      }
+
+      const batch = data ?? [];
+      for (const row of batch) {
+        if (!seenIds.has(row.id)) {
+          seenIds.add(row.id);
+          collected.push(row);
+        }
+      }
+
+      if (batch.length < LOGS_PAGE_SIZE) {
+        break;
       }
     }
 
-    if (batch.length < LOGS_PAGE_SIZE) {
-      break;
+    const overlaid = applyPendingDailyLogMutations(collected, queue);
+    await writeCachedDailyLogs(userId, overlaid);
+    return { logs: overlaid, fromCache: false, error: null };
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return readFromCache();
     }
+    return {
+      logs: [],
+      error: err instanceof Error ? err.message : 'No se pudo cargar tu progreso bíblico.',
+    };
   }
-
-  return { logs: collected, error: null };
 }
 
 /**
  * Marca uno o varios capítulos de un libro desde la Matriz Canónica como Lectura Libre
- * (`is_free_reading = true`), omitiendo duplicados en la misma fecha.
+ * (`is_free_reading = true`), omitiendo duplicados en la misma fecha y soportando modo offline.
  */
 export async function markCanonChaptersRead(params: {
   userId: string;
@@ -86,73 +128,190 @@ export async function markCanonChaptersRead(params: {
 
   const logDate = params.logDate ?? getLocalDateString();
 
-  // Evita duplicar capítulos completos ya registrados en la misma fecha
-  // (las lecturas parciales por versículos no impiden marcar el capítulo completo)
-  const { data: existingToday, error: existingError } = await supabase
-    .from('daily_logs')
-    .select('chapter')
-    .eq('user_id', params.userId)
-    .eq('book_code', params.bookCode)
-    .eq('log_date', logDate)
-    .is('start_verse', null)
-    .returns<Array<{ chapter: number }>>();
+  const saveOffline = async (): Promise<MarkCanonChaptersResult> => {
+    const [cached, queue] = await Promise.all([
+      readCachedDailyLogs(params.userId),
+      readOfflineQueue(params.userId),
+    ]);
+    const localLogs = applyPendingDailyLogMutations(cached, queue);
+    const alreadyLoggedToday = new Set(
+      localLogs
+        .filter(
+          (row) =>
+            row.book_code === params.bookCode &&
+            row.log_date === logDate &&
+            row.start_verse == null
+        )
+        .map((row) => row.chapter)
+    );
 
-  if (existingError) {
-    return { data: [], error: existingError.message };
-  }
+    const chaptersToInsert = validChapters.filter((ch) => !alreadyLoggedToday.has(ch));
+    if (chaptersToInsert.length === 0) {
+      return { data: [], queuedOffline: true, error: null };
+    }
 
-  const alreadyLoggedToday = new Set((existingToday ?? []).map((row) => row.chapter));
-  const chaptersToInsert = validChapters.filter((ch) => !alreadyLoggedToday.has(ch));
+    const nowIso = new Date().toISOString();
+    const created: DailyLog[] = chaptersToInsert.map((chapter) => ({
+      id: generateUuidV4(),
+      user_id: params.userId,
+      book_code: params.bookCode,
+      chapter,
+      start_verse: null,
+      end_verse: null,
+      log_date: logDate,
+      is_free_reading: true,
+      plan_id: null,
+      plan_portion_id: null,
+      created_at: nowIso,
+    }));
 
-  if (chaptersToInsert.length === 0) {
-    return { data: [], error: null };
-  }
+    await mergeCachedDailyLogs(params.userId, created);
+    for (const log of created) {
+      await enqueueOfflineMutation(params.userId, log.id, {
+        type: 'DAILY_LOG_CREATE_FREE',
+        payload: { log },
+      });
+    }
 
-  const rows = chaptersToInsert.map((chapter) => ({
-    user_id: params.userId,
-    book_code: params.bookCode,
-    chapter,
-    start_verse: null,
-    end_verse: null,
-    log_date: logDate,
-    is_free_reading: true,
-    plan_id: null,
-    plan_portion_id: null,
-  }));
-
-  const { data: inserted, error: insertError } = await supabase
-    .from('daily_logs')
-    .insert(rows)
-    .select('*')
-    .returns<DailyLog[]>();
-
-  if (insertError) {
-    return { data: [], error: insertError.message };
-  }
-
-  return {
-    data: inserted ?? [],
-    error: null,
+    return { data: created, queuedOffline: true, error: null };
   };
+
+  if (!getGlobalOnlineState()) {
+    return saveOffline();
+  }
+
+  try {
+    const { data: existingToday, error: existingError } = await supabase
+      .from('daily_logs')
+      .select('chapter')
+      .eq('user_id', params.userId)
+      .eq('book_code', params.bookCode)
+      .eq('log_date', logDate)
+      .is('start_verse', null)
+      .returns<Array<{ chapter: number }>>();
+
+    if (existingError) {
+      if (isLikelyNetworkError(existingError)) {
+        return saveOffline();
+      }
+      return { data: [], error: existingError.message };
+    }
+
+    const alreadyLoggedToday = new Set((existingToday ?? []).map((row) => row.chapter));
+    const chaptersToInsert = validChapters.filter((ch) => !alreadyLoggedToday.has(ch));
+
+    if (chaptersToInsert.length === 0) {
+      return { data: [], queuedOffline: false, error: null };
+    }
+
+    const rows = chaptersToInsert.map((chapter) => ({
+      id: generateUuidV4(),
+      user_id: params.userId,
+      book_code: params.bookCode,
+      chapter,
+      start_verse: null,
+      end_verse: null,
+      log_date: logDate,
+      is_free_reading: true,
+      plan_id: null,
+      plan_portion_id: null,
+    }));
+
+    const { data: inserted, error: insertError } = await supabase
+      .from('daily_logs')
+      .insert(rows)
+      .select('*')
+      .returns<DailyLog[]>();
+
+    if (insertError) {
+      if (isLikelyNetworkError(insertError)) {
+        return saveOffline();
+      }
+      return { data: [], error: insertError.message };
+    }
+
+    const saved = inserted ?? [];
+    await mergeCachedDailyLogs(params.userId, saved);
+
+    return {
+      data: saved,
+      queuedOffline: false,
+      error: null,
+    };
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return saveOffline();
+    }
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : 'No se pudieron registrar los capítulos.',
+    };
+  }
 }
 
 /**
- * Elimina los registros (`daily_logs`) seleccionados para desmarcar un capítulo del canon.
+ * Elimina los registros (`daily_logs`) seleccionados para desmarcar un capítulo del canon
+ * (con soporte offline completo).
  */
 export async function unmarkCanonChapterLogs(
   userId: string,
   logIds: string[]
-): Promise<{ error: string | null }> {
+): Promise<{ queuedOffline?: boolean; error: string | null }> {
   const uniqueIds = Array.from(new Set(logIds)).filter(Boolean);
   if (uniqueIds.length === 0) {
     return { error: null };
   }
 
-  const { error } = await supabase
-    .from('daily_logs')
-    .delete()
-    .eq('user_id', userId)
-    .in('id', uniqueIds);
+  const removeOffline = async () => {
+    const cached = await readCachedDailyLogs(userId);
+    const byId = new Map(cached.map((log) => [log.id, log]));
 
-  return { error: error ? error.message : null };
+    await removeCachedDailyLogsByIds(userId, uniqueIds);
+    for (const id of uniqueIds) {
+      const log = byId.get(id);
+      await enqueueOfflineMutation(userId, id, {
+        type: 'DAILY_LOG_DELETE',
+        payload: {
+          logId: id,
+          planId: log?.plan_id ?? null,
+          planPortionId: log?.plan_portion_id ?? null,
+          bookCode: log?.book_code,
+          chapter: log?.chapter,
+          logDate: log?.log_date,
+          isFreeReading: log?.is_free_reading,
+        },
+      });
+    }
+    return { queuedOffline: true, error: null };
+  };
+
+  if (!getGlobalOnlineState()) {
+    return removeOffline();
+  }
+
+  try {
+    const { error } = await supabase
+      .from('daily_logs')
+      .delete()
+      .eq('user_id', userId)
+      .in('id', uniqueIds);
+
+    if (error) {
+      if (isLikelyNetworkError(error)) {
+        return removeOffline();
+      }
+      return { queuedOffline: false, error: error.message };
+    }
+
+    await removeCachedDailyLogsByIds(userId, uniqueIds);
+    return { queuedOffline: false, error: null };
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return removeOffline();
+    }
+    return {
+      queuedOffline: false,
+      error: err instanceof Error ? err.message : 'No se pudo desmarcar el capítulo.',
+    };
+  }
 }

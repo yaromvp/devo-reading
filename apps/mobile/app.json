@@ -14,7 +14,13 @@
       "package": "com.readingdevo.app"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#2C4A3E"
+        }
+      ]
     ]
   }
 }

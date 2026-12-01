@@ -37,7 +37,9 @@ import {
 import { MonthlyHeatmapCard } from '@/components/calendar/MonthlyHeatmapCard';
 import { MonthlyStatsCard } from '@/components/calendar/MonthlyStatsCard';
 import { WeeklyStripCard } from '@/components/calendar/WeeklyStripCard';
+import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
+import { useOffline } from '@/context/OfflineContext';
 import {
   fetchCalendarRangeData,
   fetchGraceCatchUpPlans,
@@ -59,6 +61,7 @@ import { Colors } from '@/theme/colors';
  */
 export default function CalendarScreen() {
   const { user } = useAuth();
+  const { syncVersion } = useOffline();
   const router = useRouter();
   const userId = user?.id ?? null;
 
@@ -203,6 +206,13 @@ export default function CalendarScreen() {
       }
     }, [loadCalendarData])
   );
+
+  // Recarga silenciosa tras sincronizar cola offline
+  useEffect(() => {
+    if (syncVersion > 0 && hasLoadedOnceRef.current) {
+      void loadCalendarData(false, true);
+    }
+  }, [loadCalendarData, syncVersion]);
 
   const summariesByDate = useMemo(
     () =>
@@ -490,6 +500,8 @@ export default function CalendarScreen() {
           />
         }
       >
+        <OfflineStatusBanner />
+
         {/* Selector Semanal / Mensual */}
         <View style={styles.segment}>
           <Pressable
