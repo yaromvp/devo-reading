@@ -12,12 +12,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import type { UserRole } from '@reading-devo/shared';
 import { DiscipleshipGroupsSection } from '@/components/groups/DiscipleshipGroupsSection';
+import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import { OfflineSyncCard } from '@/components/offline/OfflineSyncCard';
+import { DailyReminderCard } from '@/components/profile/DailyReminderCard';
 import { useAuth } from '@/context/AuthContext';
-import {
-  BIBLE_TRANSLATIONS,
-  isValidReminderTime,
-  normalizeReminderTime,
-} from '@/services/profileService';
+import { useOffline } from '@/context/OfflineContext';
+import { BIBLE_TRANSLATIONS } from '@/services/profileService';
 import { Colors } from '@/theme/colors';
 import { confirmAction, showAlertMessage } from '@/utils/confirmDialog';
 
@@ -38,10 +38,10 @@ function getInitials(name?: string | null, email?: string | null): string {
 
 export default function ProfileScreen() {
   const { user, profile, profileLoading, refreshProfile, updateProfile, signOut } = useAuth();
+  const { pendingCount, failedCount } = useOffline();
 
   const [fullName, setFullName] = useState('');
   const [preferredTranslation, setPreferredTranslation] = useState<string>('RVR1960');
-  const [reminderTime, setReminderTime] = useState('');
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -61,18 +61,15 @@ export default function ProfileScreen() {
     if (!profile) return;
     setFullName(profile.full_name ?? '');
     setPreferredTranslation(profile.preferred_translation || 'RVR1960');
-    setReminderTime(normalizeReminderTime(profile.daily_reminder_time));
   }, [profile]);
 
   const hasChanges = useMemo(() => {
     if (!profile) return false;
-    const currentReminder = normalizeReminderTime(profile.daily_reminder_time);
     return (
       fullName.trim() !== (profile.full_name ?? '').trim() ||
-      preferredTranslation !== (profile.preferred_translation || 'RVR1960') ||
-      reminderTime.trim() !== currentReminder
+      preferredTranslation !== (profile.preferred_translation || 'RVR1960')
     );
-  }, [fullName, preferredTranslation, profile, reminderTime]);
+  }, [fullName, preferredTranslation, profile]);
 
   async function handleSaveProfile() {
     if (!profile) return;
@@ -83,21 +80,11 @@ export default function ProfileScreen() {
       return;
     }
 
-    const trimmedTime = reminderTime.trim();
-    if (!isValidReminderTime(trimmedTime)) {
-      setFeedback({
-        type: 'error',
-        text: 'Usa el formato 24h HH:MM para el recordatorio (por ejemplo, 07:00).',
-      });
-      return;
-    }
-
     setFeedback(null);
     setSaving(true);
-    const { error } = await updateProfile({
+    const { error, queuedOffline } = await updateProfile({
       full_name: trimmedName,
       preferred_translation: preferredTranslation,
-      daily_reminder_time: trimmedTime === '' ? null : trimmedTime,
     });
     setSaving(false);
 
@@ -106,13 +93,24 @@ export default function ProfileScreen() {
       return;
     }
 
-    setFeedback({ type: 'success', text: 'Tus cambios se guardaron correctamente.' });
+    setFeedback({
+      type: 'success',
+      text: queuedOffline
+        ? 'Cambios guardados sin conexión. Se sincronizarán al reconectar.'
+        : 'Tus cambios se guardaron correctamente.',
+    });
   }
 
   function handleConfirmSignOut() {
+    const unsyncedTotal = pendingCount + failedCount;
+    const message =
+      unsyncedTotal > 0
+        ? `Tienes ${unsyncedTotal} ${unsyncedTotal === 1 ? 'cambio pendiente' : 'cambios pendientes'} sin sincronizar en este dispositivo. Si cierras sesión ahora se perderán esos datos locales. ¿Deseas cerrar sesión de todas formas?`
+        : '¿Deseas cerrar tu sesión en este dispositivo?';
+
     confirmAction({
       title: 'Cerrar sesión',
-      message: '¿Deseas cerrar tu sesión en este dispositivo?',
+      message,
       confirmLabel: 'Cerrar sesión',
       destructive: true,
       onConfirm: async () => {
@@ -144,6 +142,8 @@ export default function ProfileScreen() {
         />
       }
     >
+      <OfflineStatusBanner />
+
       {/* Resumen del Usuario */}
       <View style={styles.headerCard}>
         <View style={styles.avatar}>
@@ -240,40 +240,6 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            <View style={styles.fieldGroup}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>Recordatorio diario (opcional)</Text>
-                {reminderTime.trim() !== '' ? (
-                  <Pressable
-                    onPress={() => {
-                      setReminderTime('');
-                      if (feedback) setFeedback(null);
-                    }}
-                    disabled={saving}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.clearLink}>Quitar</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-              <TextInput
-                style={styles.input}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                placeholder="Ej. 07:00"
-                placeholderTextColor={Colors.textSecondary}
-                value={reminderTime}
-                onChangeText={(text) => {
-                  setReminderTime(text);
-                  if (feedback) setFeedback(null);
-                }}
-                editable={!saving && Boolean(profile)}
-              />
-              <Text style={styles.helperText}>
-                Formato 24 horas (HH:MM). Tu horario quedará guardado para las notificaciones locales.
-              </Text>
-            </View>
-
             {feedback ? (
               <View
                 style={[
@@ -318,6 +284,16 @@ export default function ProfileScreen() {
         )}
       </View>
 
+      {/* Recordatorio Diario con expo-notifications (M08) */}
+      <DailyReminderCard
+        savedReminderTime={profile?.daily_reminder_time}
+        disabled={!profile}
+        onSaveReminderTime={(nextTime) => updateProfile({ daily_reminder_time: nextTime })}
+      />
+
+      {/* Estado de Sincronización y Modo Offline (M08) */}
+      <OfflineSyncCard />
+
       {/* Grupos de Discipulado (M06) */}
       {user ? (
         <DiscipleshipGroupsSection
@@ -348,7 +324,7 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
+  content: { padding: 16, gap: 16, paddingBottom: 36 },
   headerCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -403,13 +379,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 14, color: Colors.textSecondary, lineHeight: 20 },
   missingProfileBox: { gap: 12 },
   fieldGroup: { gap: 6 },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   label: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
-  clearLink: { fontSize: 13, fontWeight: '600', color: Colors.primary },
   input: {
     borderWidth: 1,
     borderColor: Colors.border,
@@ -420,7 +390,6 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontSize: 15,
   },
-  helperText: { fontSize: 12, color: Colors.textSecondary, lineHeight: 17 },
   chipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

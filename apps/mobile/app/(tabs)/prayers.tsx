@@ -1,0 +1,732 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import {
+  calculatePrayerStats,
+  filterAndSortPrayers,
+  type PrayerFilterStatus,
+  type PrayerRequest,
+} from '@reading-devo/shared';
+import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import { AnswerPrayerModal } from '@/components/prayer/AnswerPrayerModal';
+import { PrayerCard } from '@/components/prayer/PrayerCard';
+import {
+  PrayerFormModal,
+  type PrayerFormSubmitValues,
+} from '@/components/prayer/PrayerFormModal';
+import { useAuth } from '@/context/AuthContext';
+import { useOffline } from '@/context/OfflineContext';
+import {
+  createPrayerRequest,
+  deletePrayerRequest,
+  fetchPrayerRequests,
+  markPrayerAnswered,
+  reopenPrayerRequest,
+  updatePrayerRequest,
+} from '@/services/prayerService';
+import { Colors } from '@/theme/colors';
+
+interface PrayerFeedback {
+  type: 'success' | 'info' | 'error';
+  text: string;
+}
+
+/**
+ * Pestaña Oración (M08):
+ * Cuaderno de peticiones de oración 100% privado (`prayer_requests`) con soporte offline,
+ * vinculación a pasajes bíblicos y registro de oraciones contestadas con fecha y testimonio.
+ */
+export default function PrayersTabScreen() {
+  const { user } = useAuth();
+  const { pendingEntityIds, syncVersion } = useOffline();
+  const params = useLocalSearchParams<{
+    openNew?: string;
+    prefillTitle?: string;
+    prefillDetails?: string;
+    prefillPassage?: string;
+  }>();
+
+  const userId = user?.id ?? null;
+
+  const [prayers, setPrayers] = useState<PrayerRequest[]>([]);
+  const [filter, setFilter] = useState<PrayerFilterStatus>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [savingForm, setSavingForm] = useState(false);
+  const [savingAnswer, setSavingAnswer] = useState(false);
+  const [busyPrayerId, setBusyPrayerId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<PrayerFeedback | null>(null);
+
+  // Modales
+  const [formVisible, setFormVisible] = useState(false);
+  const [editingPrayer, setEditingPrayer] = useState<PrayerRequest | null>(null);
+  const [prefillData, setPrefillData] = useState<{
+    title?: string;
+    details?: string;
+    linkedPassage?: string;
+  } | null>(null);
+  const [answeringPrayer, setAnsweringPrayer] = useState<PrayerRequest | null>(null);
+
+  const hasLoadedOnceRef = useRef(false);
+  const consumedPrefillKeyRef = useRef<string | null>(null);
+
+  const loadPrayers = useCallback(
+    async (isRefresh = false, silent = false) => {
+      if (!userId) {
+        setPrayers([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
+      if (isRefresh) {
+        setRefreshing(true);
+      } else if (!silent) {
+        setLoading(true);
+      }
+
+      try {
+        const res = await fetchPrayerRequests(userId);
+        if (res.error) {
+          setFeedback({
+            type: 'error',
+            text: `No se pudo cargar tu cuaderno de oración: ${res.error}`,
+          });
+        } else {
+          setPrayers(res.data);
+        }
+      } finally {
+        hasLoadedOnceRef.current = true;
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [userId]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPrayers(false, hasLoadedOnceRef.current);
+    }, [loadPrayers])
+  );
+
+  // Refrescar silenciosamente tras una sincronización offline
+  useEffect(() => {
+    if (syncVersion > 0) {
+      void loadPrayers(false, true);
+    }
+  }, [loadPrayers, syncVersion]);
+
+  // Abrir modal precargado si se llegó desde "Llevar al Cuaderno de Oración" en SOAP
+  useEffect(() => {
+    const openNew = Array.isArray(params.openNew) ? params.openNew[0] : params.openNew;
+    if (!openNew) return;
+
+    const prefillTitle = Array.isArray(params.prefillTitle)
+      ? params.prefillTitle[0]
+      : params.prefillTitle;
+    const prefillDetails = Array.isArray(params.prefillDetails)
+      ? params.prefillDetails[0]
+      : params.prefillDetails;
+    const prefillPassage = Array.isArray(params.prefillPassage)
+      ? params.prefillPassage[0]
+      : params.prefillPassage;
+
+    const key = `${openNew}|${prefillTitle ?? ''}|${prefillDetails ?? ''}|${prefillPassage ?? ''}`;
+    if (consumedPrefillKeyRef.current === key) return;
+    consumedPrefillKeyRef.current = key;
+
+    setEditingPrayer(null);
+    setPrefillData({
+      title: prefillTitle ?? '',
+      details: prefillDetails ?? '',
+      linkedPassage: prefillPassage ?? '',
+    });
+    setFormVisible(true);
+  }, [params.openNew, params.prefillDetails, params.prefillPassage, params.prefillTitle]);
+
+  const stats = useMemo(() => calculatePrayerStats(prayers), [prayers]);
+  const visiblePrayers = useMemo(
+    () => filterAndSortPrayers(prayers, filter, searchQuery),
+    [filter, prayers, searchQuery]
+  );
+
+  function handleOpenNew() {
+    setEditingPrayer(null);
+    setPrefillData(null);
+    setFeedback(null);
+    setFormVisible(true);
+  }
+
+  function handleOpenEdit(prayer: PrayerRequest) {
+    setEditingPrayer(prayer);
+    setPrefillData(null);
+    setFeedback(null);
+    setFormVisible(true);
+  }
+
+  async function handleSubmitForm(values: PrayerFormSubmitValues) {
+    if (!userId) return;
+    setSavingForm(true);
+    setFeedback(null);
+
+    if (editingPrayer) {
+      const res = await updatePrayerRequest(userId, editingPrayer.id, {
+        title: values.title,
+        details: values.details || null,
+        linked_passage: values.linkedPassage || null,
+      });
+      setSavingForm(false);
+
+      if (res.error || !res.data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo actualizar la petición: ${res.error ?? 'Error desconocido'}`,
+        });
+        return;
+      }
+
+      const updated = res.data;
+      setPrayers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setFormVisible(false);
+      setEditingPrayer(null);
+      setFeedback({
+        type: 'success',
+        text: res.queuedOffline
+          ? 'Petición actualizada sin conexión. Se sincronizará al reconectar.'
+          : 'Petición actualizada correctamente.',
+      });
+      return;
+    }
+
+    const res = await createPrayerRequest({
+      userId,
+      title: values.title,
+      details: values.details || null,
+      linkedPassage: values.linkedPassage || null,
+    });
+    setSavingForm(false);
+
+    if (res.error || !res.data) {
+      setFeedback({
+        type: 'error',
+        text: `No se pudo guardar la petición: ${res.error ?? 'Error desconocido'}`,
+      });
+      return;
+    }
+
+    const created = res.data;
+    setPrayers((prev) => [created, ...prev]);
+    setFormVisible(false);
+    setPrefillData(null);
+    setFeedback({
+      type: 'success',
+      text: res.queuedOffline
+        ? 'Petición guardada sin conexión. Se sincronizará automáticamente al volver a tener internet.'
+        : 'Tu petición quedó guardada en tu cuaderno privado.',
+    });
+  }
+
+  async function handleConfirmAnswered(params: { answeredAtIso: string; testimony: string }) {
+    if (!userId || !answeringPrayer) return;
+    setSavingAnswer(true);
+    setFeedback(null);
+
+    const res = await markPrayerAnswered(userId, answeringPrayer.id, {
+      answeredAtIso: params.answeredAtIso,
+      testimony: params.testimony || null,
+    });
+    setSavingAnswer(false);
+
+    if (res.error || !res.data) {
+      setFeedback({
+        type: 'error',
+        text: `No se pudo guardar el testimonio: ${res.error ?? 'Error desconocido'}`,
+      });
+      return;
+    }
+
+    const updated = res.data;
+    setPrayers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setAnsweringPrayer(null);
+    setFeedback({
+      type: 'success',
+      text: res.queuedOffline
+        ? '¡Testimonio guardado sin conexión! Se sincronizará al reconectar.'
+        : '¡Gloria a Dios! Tu oración contestada y testimonio quedaron guardados.',
+    });
+  }
+
+  async function handleReopenPrayer(prayer: PrayerRequest) {
+    if (!userId) return;
+    setBusyPrayerId(prayer.id);
+    setFeedback(null);
+
+    const res = await reopenPrayerRequest(userId, prayer.id);
+    setBusyPrayerId(null);
+
+    if (res.error || !res.data) {
+      setFeedback({
+        type: 'error',
+        text: `No se pudo reabrir la petición: ${res.error ?? 'Error desconocido'}`,
+      });
+      return;
+    }
+
+    const updated = res.data;
+    setPrayers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setFeedback({
+      type: 'info',
+      text: res.queuedOffline
+        ? 'Petición movida a activas (pendiente de sincronizar).'
+        : 'Petición devuelta a tus peticiones activas.',
+    });
+  }
+
+  async function handleDeletePrayer(prayer: PrayerRequest) {
+    if (!userId) return;
+    setBusyPrayerId(prayer.id);
+    setFeedback(null);
+
+    const res = await deletePrayerRequest(userId, prayer.id);
+    setBusyPrayerId(null);
+
+    if (res.error) {
+      setFeedback({
+        type: 'error',
+        text: `No se pudo eliminar la petición: ${res.error}`,
+      });
+      return;
+    }
+
+    setPrayers((prev) => prev.filter((item) => item.id !== prayer.id));
+    setFeedback({
+      type: 'info',
+      text: res.queuedOffline
+        ? 'Petición eliminada localmente (se sincronizará al reconectar).'
+        : 'Petición eliminada de tu cuaderno.',
+    });
+  }
+
+  return (
+    <>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadPrayers(true, false)}
+            tintColor={Colors.primary}
+            colors={[Colors.primary]}
+          />
+        }
+      >
+        <OfflineStatusBanner />
+
+        {/* Cabecera + Estadísticas rápidas */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTop}>
+            <View style={styles.heroTitleBlock}>
+              <Text style={styles.heroTitle}>Cuaderno de Oración</Text>
+              <View style={styles.privacyRow}>
+                <Ionicons name="lock-closed-outline" size={13} color={Colors.textSecondary} />
+                <Text style={styles.privacyHint}>
+                  100% privado — solo tú ves tus peticiones y testimonios.
+                </Text>
+              </View>
+            </View>
+            <Pressable style={styles.newBtn} onPress={handleOpenNew}>
+              <Ionicons name="add" size={18} color="#FFFFFF" />
+              <Text style={styles.newBtnText}>Nueva</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statNumber}>{stats.active}</Text>
+              <Text style={styles.statLabel}>En oración</Text>
+            </View>
+            <View style={[styles.statBox, styles.statBoxAnswered]}>
+              <Text style={[styles.statNumber, styles.statNumberAnswered]}>{stats.answered}</Text>
+              <Text style={styles.statLabel}>Contestadas</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statNumber}>{stats.total}</Text>
+              <Text style={styles.statLabel}>Total</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Búsqueda y Filtros */}
+        <View style={styles.controlsBlock}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search-outline" size={17} color={Colors.textSecondary} />
+            <TextInput
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Buscar por motivo, pasaje o testimonio..."
+              placeholderTextColor={Colors.textSecondary}
+            />
+            {searchQuery.trim() !== '' ? (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={17} color={Colors.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.segment}>
+            {(
+              [
+                { id: 'all', label: `Todas (${stats.total})` },
+                { id: 'active', label: `Activas (${stats.active})` },
+                { id: 'answered', label: `Contestadas (${stats.answered})` },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <Pressable
+                  key={tab.id}
+                  style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                  onPress={() => setFilter(tab.id)}
+                >
+                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Feedback */}
+        {feedback ? (
+          <View
+            style={[
+              styles.feedbackBox,
+              feedback.type === 'success'
+                ? styles.feedbackSuccess
+                : feedback.type === 'info'
+                  ? styles.feedbackInfo
+                  : styles.feedbackError,
+            ]}
+          >
+            <Ionicons
+              name={
+                feedback.type === 'success'
+                  ? 'checkmark-circle-outline'
+                  : feedback.type === 'info'
+                    ? 'information-circle-outline'
+                    : 'alert-circle-outline'
+              }
+              size={18}
+              color={
+                feedback.type === 'success'
+                  ? Colors.success
+                  : feedback.type === 'info'
+                    ? Colors.grace
+                    : Colors.danger
+              }
+            />
+            <Text
+              style={[
+                styles.feedbackText,
+                feedback.type === 'success'
+                  ? styles.feedbackTextSuccess
+                  : feedback.type === 'info'
+                    ? styles.feedbackTextInfo
+                    : styles.feedbackTextError,
+              ]}
+            >
+              {feedback.text}
+            </Text>
+            <Pressable onPress={() => setFeedback(null)} hitSlop={8}>
+              <Ionicons name="close" size={16} color={Colors.textSecondary} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        {/* Listado */}
+        {loading && !hasLoadedOnceRef.current ? (
+          <View style={styles.stateCard}>
+            <ActivityIndicator size="large" color={Colors.primary} />
+            <Text style={styles.stateText}>Cargando tu cuaderno de oración...</Text>
+          </View>
+        ) : visiblePrayers.length === 0 ? (
+          <View style={styles.stateCard}>
+            <Ionicons
+              name={filter === 'answered' ? 'sparkles-outline' : 'heart-outline'}
+              size={30}
+              color={Colors.primary}
+            />
+            <Text style={styles.emptyTitle}>
+              {searchQuery.trim()
+                ? 'Sin coincidencias en tu búsqueda'
+                : filter === 'answered'
+                  ? 'Aún no has marcado oraciones contestadas'
+                  : filter === 'active'
+                    ? 'No tienes peticiones activas'
+                    : 'Tu cuaderno de oración está listo'}
+            </Text>
+            <Text style={styles.stateText}>
+              {searchQuery.trim()
+                ? 'Prueba con otra palabra clave o limpia el filtro de búsqueda.'
+                : filter === 'answered'
+                  ? 'Cuando Dios responda una petición, márcala como contestada para guardar tu testimonio.'
+                  : 'Anota tus motivos de oración, vincúlalos a promesas bíblicas y registra cómo Dios responde con el tiempo.'}
+            </Text>
+            {searchQuery.trim() ? (
+              <Pressable style={styles.emptyActionBtn} onPress={() => setSearchQuery('')}>
+                <Text style={styles.emptyActionBtnText}>Limpiar búsqueda</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.emptyActionBtn} onPress={handleOpenNew}>
+                <Ionicons name="add" size={16} color={Colors.primary} />
+                <Text style={styles.emptyActionBtnText}>Agregar primera petición</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : (
+          <View style={styles.listGap}>
+            {visiblePrayers.map((prayer) => (
+              <PrayerCard
+                key={prayer.id}
+                prayer={prayer}
+                isPendingSync={pendingEntityIds.has(prayer.id)}
+                busy={busyPrayerId === prayer.id}
+                onEdit={handleOpenEdit}
+                onMarkAnswered={setAnsweringPrayer}
+                onReopen={(p) => void handleReopenPrayer(p)}
+                onDelete={(p) => void handleDeletePrayer(p)}
+              />
+            ))}
+          </View>
+        )}
+      </ScrollView>
+
+      <PrayerFormModal
+        visible={formVisible}
+        editingPrayer={editingPrayer}
+        initialPrefill={prefillData}
+        saving={savingForm}
+        onClose={() => {
+          if (savingForm) return;
+          setFormVisible(false);
+          setEditingPrayer(null);
+        }}
+        onSubmit={handleSubmitForm}
+      />
+
+      <AnswerPrayerModal
+        visible={answeringPrayer !== null}
+        prayer={answeringPrayer}
+        saving={savingAnswer}
+        onClose={() => {
+          if (savingAnswer) return;
+          setAnsweringPrayer(null);
+        }}
+        onConfirm={handleConfirmAnswered}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  content: {
+    padding: 16,
+    paddingBottom: 36,
+    gap: 14,
+  },
+  heroCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 16,
+    gap: 14,
+  },
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  heroTitleBlock: {
+    flex: 1,
+    gap: 4,
+  },
+  heroTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  privacyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  privacyHint: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    flex: 1,
+  },
+  newBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 11,
+  },
+  newBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  statBox: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statBoxAnswered: {
+    backgroundColor: '#EDF7F2',
+    borderColor: '#C5E6D6',
+  },
+  statNumber: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  statNumberAnswered: {
+    color: Colors.success,
+  },
+  statLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  controlsBlock: {
+    gap: 10,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: Colors.surfaceMuted,
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: Colors.primary,
+  },
+  segmentText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  segmentTextActive: {
+    color: '#FFFFFF',
+  },
+  feedbackBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+  },
+  feedbackSuccess: { backgroundColor: '#EDF7F2', borderColor: '#C5E6D6' },
+  feedbackInfo: { backgroundColor: Colors.graceLight, borderColor: '#BBDCE4' },
+  feedbackError: { backgroundColor: '#FDF2F2', borderColor: '#F3D0D0' },
+  feedbackText: { flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  feedbackTextSuccess: { color: Colors.success },
+  feedbackTextInfo: { color: Colors.grace },
+  feedbackTextError: { color: Colors.danger },
+  listGap: {
+    gap: 12,
+  },
+  stateCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 26,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    textAlign: 'center',
+  },
+  stateText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  emptyActionBtn: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: Colors.primaryLight,
+  },
+  emptyActionBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+});

@@ -16,9 +16,18 @@ import {
   updateUserProfile,
   type UpdateProfilePayload,
 } from '../services/profileService';
+import { cancelDailyReadingReminders } from '../services/notificationService';
+import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
+import {
+  clearUserOfflineData,
+  readCachedProfile,
+  writeCachedProfile,
+} from '../offline/offlineCache';
+import { enqueueOfflineMutation } from '../offline/offlineQueue';
 
 export interface AuthActionResult {
   error: string | null;
+  queuedOffline?: boolean;
 }
 
 export interface SignUpResult extends AuthActionResult {
@@ -133,26 +142,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
 
-  const loadProfile = useCallback(async (userId: string) => {
+  const loadProfile = useCallback(async (targetUserId: string) => {
     setProfileLoading(true);
     try {
-      let { data, error } = await fetchUserProfile(userId);
+      const cached = await readCachedProfile(targetUserId);
+      if (cached) {
+        setProfile((prev) => prev ?? cached);
+      }
+
+      if (!getGlobalOnlineState()) {
+        if (cached) {
+          setProfile(cached);
+        }
+        return;
+      }
+
+      let { data, error } = await fetchUserProfile(targetUserId);
 
       // Reintento breve por si el trigger handle_new_user acaba de crear el perfil
       if (!data && !error) {
         await new Promise((resolve) => setTimeout(resolve, 400));
-        const retry = await fetchUserProfile(userId);
+        const retry = await fetchUserProfile(targetUserId);
         data = retry.data;
         error = retry.error;
       }
 
       if (error) {
         console.warn('[AuthContext] Error al cargar perfil:', error.message);
-        setProfile(null);
+        if (isLikelyNetworkError(error) && cached) {
+          setProfile(cached);
+          return;
+        }
+        if (!cached) {
+          setProfile(null);
+        }
         return;
       }
 
-      setProfile(data ?? null);
+      if (data) {
+        await writeCachedProfile(targetUserId, data);
+        setProfile(data);
+      } else if (!cached) {
+        setProfile(null);
+      }
     } finally {
       setProfileLoading(false);
     }
@@ -219,6 +251,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const run = async () => {
       setProfileLoading(true);
       try {
+        const cached = await readCachedProfile(userId);
+        if (!cancelled && cached) {
+          setProfile(cached);
+        }
+
+        if (!getGlobalOnlineState()) {
+          return;
+        }
+
         let { data, error } = await fetchUserProfile(userId);
         if (!data && !error && !cancelled) {
           await new Promise((resolve) => setTimeout(resolve, 400));
@@ -229,10 +270,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (error) {
           console.warn('[AuthContext] Error al cargar perfil:', error.message);
-          setProfile(null);
+          if (isLikelyNetworkError(error) && cached) {
+            setProfile(cached);
+            return;
+          }
+          if (!cached) {
+            setProfile(null);
+          }
           return;
         }
-        setProfile(data ?? null);
+        if (data) {
+          await writeCachedProfile(userId, data);
+          setProfile(data);
+        } else if (!cached) {
+          setProfile(null);
+        }
       } finally {
         if (!cancelled) {
           setProfileLoading(false);
@@ -301,7 +353,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
+    const signingOutUserId = session?.user?.id ?? null;
     try {
+      await cancelDailyReadingReminders();
+      if (signingOutUserId) {
+        await clearUserOfflineData(signingOutUserId);
+      }
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) {
         console.warn('[AuthContext] Aviso al cerrar sesión:', error.message);
@@ -314,7 +371,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfileLoading(false);
     }
     return { error: null };
-  }, []);
+  }, [session?.user?.id]);
 
   const refreshProfile = useCallback(async () => {
     if (!userId) return;
@@ -327,17 +384,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: 'No hay una sesión activa.' };
       }
 
-      const { data, error } = await updateUserProfile(userId, updates);
-      if (error) {
-        return { error: error.message };
+      const applyOfflineUpdate = async (): Promise<AuthActionResult> => {
+        const baseProfile = profile ?? (await readCachedProfile(userId));
+        if (baseProfile) {
+          const optimistic: UserProfile = {
+            ...baseProfile,
+            ...(updates.full_name !== undefined ? { full_name: updates.full_name.trim() } : {}),
+            ...(updates.preferred_translation !== undefined
+              ? { preferred_translation: updates.preferred_translation.trim() }
+              : {}),
+            ...(updates.daily_reminder_time !== undefined
+              ? {
+                  daily_reminder_time:
+                    updates.daily_reminder_time && updates.daily_reminder_time.trim() !== ''
+                      ? updates.daily_reminder_time.trim()
+                      : null,
+                }
+              : {}),
+          };
+          setProfile(optimistic);
+          await writeCachedProfile(userId, optimistic);
+        }
+
+        await enqueueOfflineMutation(userId, userId, {
+          type: 'PROFILE_UPDATE',
+          payload: updates,
+        });
+        return { error: null, queuedOffline: true };
+      };
+
+      if (!getGlobalOnlineState()) {
+        return applyOfflineUpdate();
       }
 
-      if (data) {
-        setProfile(data);
+      try {
+        const { data, error } = await updateUserProfile(userId, updates);
+        if (error) {
+          if (isLikelyNetworkError(error)) {
+            return applyOfflineUpdate();
+          }
+          return { error: error.message };
+        }
+
+        if (data) {
+          await writeCachedProfile(userId, data);
+          setProfile(data);
+        }
+        return { error: null, queuedOffline: false };
+      } catch (err) {
+        if (isLikelyNetworkError(err)) {
+          return applyOfflineUpdate();
+        }
+        return {
+          error: err instanceof Error ? err.message : 'No se pudo actualizar el perfil.',
+        };
       }
-      return { error: null };
     },
-    [userId]
+    [profile, userId]
   );
 
   const value = useMemo<AuthContextValue>(

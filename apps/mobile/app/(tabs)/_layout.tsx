@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { ProfileHeaderButton } from '@/components/profile/ProfileHeaderButton';
 import { Colors } from '@/theme/colors';
 
 export default function TabsLayout() {
@@ -8,6 +9,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerStyle: { backgroundColor: Colors.background },
         headerTitleStyle: { color: Colors.textPrimary, fontWeight: '700' },
+        headerRight: () => <ProfileHeaderButton />,
         tabBarActiveTintColor: Colors.primary,
         tabBarInactiveTintColor: Colors.textSecondary,
         tabBarStyle: { backgroundColor: Colors.surface, borderTopColor: Colors.border },
@@ -18,7 +20,11 @@ export default function TabsLayout() {
         options={{
           title: 'Hoy',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="sunny-outline" size={size} color={color ? String(color) : Colors.textSecondary} />
+            <Ionicons
+              name="sunny-outline"
+              size={size}
+              color={color ? String(color) : Colors.textSecondary}
+            />
           ),
         }}
       />
@@ -27,7 +33,11 @@ export default function TabsLayout() {
         options={{
           title: 'Calendario',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="calendar-outline" size={size} color={color ? String(color) : Colors.textSecondary} />
+            <Ionicons
+              name="calendar-outline"
+              size={size}
+              color={color ? String(color) : Colors.textSecondary}
+            />
           ),
         }}
       />
@@ -36,7 +46,11 @@ export default function TabsLayout() {
         options={{
           title: 'Planes',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="layers-outline" size={size} color={color ? String(color) : Colors.textSecondary} />
+            <Ionicons
+              name="layers-outline"
+              size={size}
+              color={color ? String(color) : Colors.textSecondary}
+            />
           ),
         }}
       />
@@ -45,16 +59,24 @@ export default function TabsLayout() {
         options={{
           title: 'Biblia 66',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="book-outline" size={size} color={color ? String(color) : Colors.textSecondary} />
+            <Ionicons
+              name="book-outline"
+              size={size}
+              color={color ? String(color) : Colors.textSecondary}
+            />
           ),
         }}
       />
       <Tabs.Screen
-        name="profile"
+        name="prayers"
         options={{
-          title: 'Perfil',
+          title: 'Oración',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-circle-outline" size={size} color={color ? String(color) : Colors.textSecondary} />
+            <Ionicons
+              name="heart-outline"
+              size={size}
+              color={color ? String(color) : Colors.textSecondary}
+            />
           ),
         }}
       />

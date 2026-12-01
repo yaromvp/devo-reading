@@ -1,13 +1,15 @@
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatPassageLabel, type DevotionalNote } from '@reading-devo/shared';
 import { Colors } from '@/theme/colors';
+import { confirmAction } from '@/utils/confirmDialog';
 
 interface RecentNotesListProps {
   notes: DevotionalNote[];
   loading: boolean;
   editingNoteId: string | null;
   busyNoteId: string | null;
+  pendingIds?: ReadonlySet<string>;
   onEditNote: (note: DevotionalNote) => void;
   onToggleFavorite: (note: DevotionalNote) => void;
   onDeleteNote: (note: DevotionalNote) => void;
@@ -43,23 +45,19 @@ export function RecentNotesList({
   loading,
   editingNoteId,
   busyNoteId,
+  pendingIds,
   onEditNote,
   onToggleFavorite,
   onDeleteNote,
 }: RecentNotesListProps) {
   function confirmDelete(note: DevotionalNote) {
-    Alert.alert(
-      'Eliminar reflexión',
-      'Esta acción eliminará tu nota devocional de forma permanente. ¿Deseas continuar?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: () => onDeleteNote(note),
-        },
-      ]
-    );
+    confirmAction({
+      title: 'Eliminar reflexión',
+      message: 'Esta acción eliminará tu nota devocional de forma permanente. ¿Deseas continuar?',
+      confirmLabel: 'Eliminar',
+      destructive: true,
+      onConfirm: () => onDeleteNote(note),
+    });
   }
 
   return (
@@ -104,6 +102,12 @@ export function RecentNotesList({
                     {passage ? (
                       <View style={styles.passagePill}>
                         <Text style={styles.passagePillText}>{passage}</Text>
+                      </View>
+                    ) : null}
+                    {pendingIds?.has(note.id) ? (
+                      <View style={styles.pendingPill}>
+                        <Ionicons name="cloud-offline-outline" size={11} color="#8A5A12" />
+                        <Text style={styles.pendingPillText}>Pendiente</Text>
                       </View>
                     ) : null}
                   </View>
@@ -298,6 +302,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: Colors.primary,
+  },
+  pendingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#FEF6E7',
+    borderWidth: 1,
+    borderColor: '#F0D5A8',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  pendingPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#8A5A12',
   },
   noteActions: {
     flexDirection: 'row',

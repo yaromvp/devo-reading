@@ -9,3 +9,5 @@ export * from './utils/planCms';
 export * from './utils/calendar';
 export * from './utils/canon';
 export * from './utils/pastoral';
+export * from './utils/prayer';
+export * from './utils/offline';

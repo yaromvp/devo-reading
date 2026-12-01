@@ -1,5 +1,6 @@
 import {
   addDaysToDateString,
+  applyPendingDailyLogMutations,
   buildPlanChapterKey,
   expandPlanPortionChapters,
   getLocalDateString,
@@ -14,6 +15,16 @@ import {
   type UserReadingPlanWithPlan,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
+import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
+import {
+  mergeCachedDailyLogs,
+  readCachedActivePlans,
+  readCachedDailyLogs,
+  removeCachedDailyLogsByIds,
+  writeCachedActivePlans,
+} from '../offline/offlineCache';
+import { enqueueOfflineMutation, readOfflineQueue } from '../offline/offlineQueue';
+import { generateUuidV4 } from '../offline/uuid';
 
 export interface CompletePlanChapterParams {
   userId: string;
@@ -33,6 +44,7 @@ export interface CompletePlanChapterResult {
   advancedFromDay: number | null;
   advancedToDay: number | null;
   completedPlan: boolean;
+  queuedOffline?: boolean;
   error: string | null;
 }
 
@@ -371,27 +383,91 @@ export async function leaveUserPlan(
 /**
  * Carga todos los planes activos del usuario junto con las porciones de su `current_day`
  * y los capítulos ya registrados en `daily_logs` para ese día desde `started_at`.
+ * En modo offline responde desde caché local aplicando los logs locales pendientes.
  */
 export async function fetchActivePlansWithCurrentDay(userId: string): Promise<{
   data: ActivePlanDailyState[];
+  fromCache?: boolean;
   error: string | null;
 }> {
-  const { data: enrollments, error: enrollError } = await supabase
-    .from('user_reading_plans')
-    .select('*, reading_plans(*)')
-    .eq('user_id', userId)
-    .eq('is_active', true)
-    .is('completed_at', null)
-    .order('started_at', { ascending: false })
-    .returns<UserReadingPlanWithPlan[]>();
+  const hydrateFromCache = async (): Promise<{
+    data: ActivePlanDailyState[];
+    fromCache: boolean;
+    error: null;
+  }> => {
+    const [cachedPlans, cachedLogs, queue] = await Promise.all([
+      readCachedActivePlans(userId),
+      readCachedDailyLogs(userId),
+      readOfflineQueue(userId),
+    ]);
+    const localLogs = applyPendingDailyLogMutations(cachedLogs, queue);
+
+    const overlaid = cachedPlans.map((state) => {
+      const currentPortionIds = new Set(
+        (state.currentDayData?.plan_portions ?? []).map((p) => p.id)
+      );
+      const completedLogsByKey: Record<string, DailyLog> = {};
+      for (const log of localLogs) {
+        if (
+          !log.is_free_reading &&
+          log.plan_id === state.plan.id &&
+          log.plan_portion_id &&
+          currentPortionIds.has(log.plan_portion_id) &&
+          log.log_date >= state.enrollment.started_at
+        ) {
+          const key = buildPlanChapterKey(log.plan_portion_id, log.chapter);
+          if (!completedLogsByKey[key]) {
+            completedLogsByKey[key] = log;
+          }
+        }
+      }
+      return {
+        ...state,
+        completedLogsByKey,
+      };
+    });
+
+    return { data: overlaid, fromCache: true, error: null };
+  };
+
+  if (!getGlobalOnlineState()) {
+    return hydrateFromCache();
+  }
+
+  let enrollments: UserReadingPlanWithPlan[] | null = null;
+  let enrollError: { message: string } | null = null;
+  try {
+    const res = await supabase
+      .from('user_reading_plans')
+      .select('*, reading_plans(*)')
+      .eq('user_id', userId)
+      .eq('is_active', true)
+      .is('completed_at', null)
+      .order('started_at', { ascending: false })
+      .returns<UserReadingPlanWithPlan[]>();
+    enrollments = res.data;
+    enrollError = res.error;
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return hydrateFromCache();
+    }
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : 'No se pudieron cargar tus planes activos.',
+    };
+  }
 
   if (enrollError) {
+    if (isLikelyNetworkError(enrollError)) {
+      return hydrateFromCache();
+    }
     return { data: [], error: enrollError.message };
   }
 
   const validEnrollments = (enrollments ?? []).filter((row) => Boolean(row.reading_plans));
   if (validEnrollments.length === 0) {
-    return { data: [], error: null };
+    await writeCachedActivePlans(userId, []);
+    return { data: [], fromCache: false, error: null };
   }
 
   const dayResults = await Promise.all(
@@ -549,34 +625,131 @@ export async function fetchActivePlansWithCurrentDay(userId: string): Promise<{
     })
   );
 
-  return { data: syncedStates, error: null };
+  const queue = await readOfflineQueue(userId);
+  const overlaidStates = syncedStates.map((state) => {
+    const currentPortionIds = new Set(
+      (state.currentDayData?.plan_portions ?? []).map((p) => p.id)
+    );
+    const completedLogsByKey = { ...state.completedLogsByKey };
+    for (const item of queue) {
+      if (item.type === 'DAILY_LOG_CREATE_PLAN') {
+        const log = item.payload.log;
+        if (
+          log.plan_id === state.plan.id &&
+          log.plan_portion_id &&
+          currentPortionIds.has(log.plan_portion_id)
+        ) {
+          completedLogsByKey[buildPlanChapterKey(log.plan_portion_id, log.chapter)] = log;
+        }
+      } else if (item.type === 'DAILY_LOG_DELETE') {
+        for (const [k, existing] of Object.entries(completedLogsByKey)) {
+          if (existing.id === item.payload.logId) {
+            delete completedLogsByKey[k];
+          }
+        }
+      }
+    }
+    return {
+      ...state,
+      completedLogsByKey,
+    };
+  });
+
+  await writeCachedActivePlans(userId, overlaidStates);
+  return { data: overlaidStates, fromCache: false, error: null };
 }
 
 /**
  * Registra un capítulo de plan en `daily_logs` (`is_free_reading = false`)
  * y avanza automáticamente `current_day` (o marca el plan como completado) cuando
  * todos los capítulos del día actual han sido completados.
+ * Soporta registro sin conexión encolando la sincronización del log y avance de día.
  */
 export async function completePlanChapter(
   params: CompletePlanChapterParams
 ): Promise<CompletePlanChapterResult> {
   const logDate = params.logDate ?? getLocalDateString();
 
+  const savePlanChapterOffline = async (): Promise<CompletePlanChapterResult> => {
+    const optimisticLog: DailyLog = {
+      id: generateUuidV4(),
+      user_id: params.userId,
+      plan_id: params.plan.id,
+      plan_portion_id: params.portionId,
+      book_code: params.bookCode,
+      chapter: params.chapter,
+      start_verse: null,
+      end_verse: null,
+      log_date: logDate,
+      is_free_reading: false,
+      created_at: new Date().toISOString(),
+    };
+
+    await mergeCachedDailyLogs(params.userId, [optimisticLog]);
+    await enqueueOfflineMutation(params.userId, optimisticLog.id, {
+      type: 'DAILY_LOG_CREATE_PLAN',
+      payload: {
+        log: optimisticLog,
+        enrollmentId: params.enrollment.id,
+        planTotalDays: params.plan.total_days,
+        enrollmentCurrentDay: params.enrollment.current_day,
+        enrollmentStartedAt: params.enrollment.started_at,
+        currentDayPortions: params.currentDayPortions,
+        completedKeysBefore: params.completedKeysBefore,
+      },
+    });
+
+    return {
+      log: optimisticLog,
+      updatedEnrollment: params.enrollment,
+      advancedFromDay: null,
+      advancedToDay: null,
+      completedPlan: false,
+      queuedOffline: true,
+      error: null,
+    };
+  };
+
+  if (!getGlobalOnlineState()) {
+    return savePlanChapterOffline();
+  }
+
   // Verifica si este capítulo ya estaba registrado en la corrida actual del plan
-  const { data: existingLogs, error: existingError } = await supabase
-    .from('daily_logs')
-    .select('*')
-    .eq('user_id', params.userId)
-    .eq('plan_id', params.plan.id)
-    .eq('plan_portion_id', params.portionId)
-    .eq('chapter', params.chapter)
-    .eq('is_free_reading', false)
-    .gte('log_date', params.enrollment.started_at)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .returns<DailyLog[]>();
+  let existingLogs: DailyLog[] | null = null;
+  let existingError: { message: string } | null = null;
+  try {
+    const res = await supabase
+      .from('daily_logs')
+      .select('*')
+      .eq('user_id', params.userId)
+      .eq('plan_id', params.plan.id)
+      .eq('plan_portion_id', params.portionId)
+      .eq('chapter', params.chapter)
+      .eq('is_free_reading', false)
+      .gte('log_date', params.enrollment.started_at)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .returns<DailyLog[]>();
+    existingLogs = res.data;
+    existingError = res.error;
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return savePlanChapterOffline();
+    }
+    return {
+      log: null,
+      updatedEnrollment: null,
+      advancedFromDay: null,
+      advancedToDay: null,
+      completedPlan: false,
+      error: err instanceof Error ? err.message : 'No se pudo registrar el capítulo del plan.',
+    };
+  }
 
   if (existingError) {
+    if (isLikelyNetworkError(existingError)) {
+      return savePlanChapterOffline();
+    }
     return {
       log: null,
       updatedEnrollment: null,
@@ -590,32 +763,62 @@ export async function completePlanChapter(
   let savedLog: DailyLog | null = existingLogs?.[0] ?? null;
 
   if (!savedLog) {
-    const { data: inserted, error: insertError } = await supabase
-      .from('daily_logs')
-      .insert({
-        user_id: params.userId,
-        plan_id: params.plan.id,
-        plan_portion_id: params.portionId,
-        book_code: params.bookCode,
-        chapter: params.chapter,
-        log_date: logDate,
-        is_free_reading: false,
-      })
-      .select('*')
-      .single<DailyLog>();
+    try {
+      const { data: inserted, error: insertError } = await supabase
+        .from('daily_logs')
+        .insert({
+          id: generateUuidV4(),
+          user_id: params.userId,
+          plan_id: params.plan.id,
+          plan_portion_id: params.portionId,
+          book_code: params.bookCode,
+          chapter: params.chapter,
+          log_date: logDate,
+          is_free_reading: false,
+        })
+        .select('*')
+        .single<DailyLog>();
 
-    if (insertError || !inserted) {
+      if (insertError) {
+        if (isLikelyNetworkError(insertError)) {
+          return savePlanChapterOffline();
+        }
+        return {
+          log: null,
+          updatedEnrollment: null,
+          advancedFromDay: null,
+          advancedToDay: null,
+          completedPlan: false,
+          error: insertError.message,
+        };
+      }
+
+      if (!inserted) {
+        return {
+          log: null,
+          updatedEnrollment: null,
+          advancedFromDay: null,
+          advancedToDay: null,
+          completedPlan: false,
+          error: 'No se pudo registrar el capítulo del plan.',
+        };
+      }
+
+      savedLog = inserted;
+      await mergeCachedDailyLogs(params.userId, [savedLog]);
+    } catch (err) {
+      if (isLikelyNetworkError(err)) {
+        return savePlanChapterOffline();
+      }
       return {
         log: null,
         updatedEnrollment: null,
         advancedFromDay: null,
         advancedToDay: null,
         completedPlan: false,
-        error: insertError?.message ?? 'No se pudo registrar el capítulo del plan.',
+        error: err instanceof Error ? err.message : 'No se pudo registrar el capítulo del plan.',
       };
     }
-
-    savedLog = inserted;
   }
 
   const allDayItems = expandPlanPortionChapters(params.currentDayPortions);
@@ -744,15 +947,55 @@ export async function completePlanChapter(
 
 export async function uncompletePlanChapter(
   userId: string,
-  logId: string
-): Promise<{ error: string | null }> {
-  const { error } = await supabase
-    .from('daily_logs')
-    .delete()
-    .eq('id', logId)
-    .eq('user_id', userId);
+  logId: string,
+  meta?: Pick<DailyLog, 'plan_id' | 'plan_portion_id' | 'book_code' | 'chapter' | 'log_date' | 'is_free_reading'>
+): Promise<{ queuedOffline?: boolean; error: string | null }> {
+  const removeOffline = async () => {
+    await removeCachedDailyLogsByIds(userId, [logId]);
+    await enqueueOfflineMutation(userId, logId, {
+      type: 'DAILY_LOG_DELETE',
+      payload: {
+        logId,
+        planId: meta?.plan_id ?? null,
+        planPortionId: meta?.plan_portion_id ?? null,
+        bookCode: meta?.book_code,
+        chapter: meta?.chapter,
+        logDate: meta?.log_date,
+        isFreeReading: meta?.is_free_reading ?? false,
+      },
+    });
+    return { queuedOffline: true, error: null };
+  };
 
-  return { error: error?.message ?? null };
+  if (!getGlobalOnlineState()) {
+    return removeOffline();
+  }
+
+  try {
+    const { error } = await supabase
+      .from('daily_logs')
+      .delete()
+      .eq('id', logId)
+      .eq('user_id', userId);
+
+    if (error) {
+      if (isLikelyNetworkError(error)) {
+        return removeOffline();
+      }
+      return { queuedOffline: false, error: error.message };
+    }
+
+    await removeCachedDailyLogsByIds(userId, [logId]);
+    return { queuedOffline: false, error: null };
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return removeOffline();
+    }
+    return {
+      queuedOffline: false,
+      error: err instanceof Error ? err.message : 'No se pudo desmarcar el capítulo.',
+    };
+  }
 }
 
 /**

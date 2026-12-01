@@ -1,0 +1,305 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AppState, Platform } from 'react-native';
+import * as Network from 'expo-network';
+import { collectPendingEntityIds, type OfflineQueueItem } from '@reading-devo/shared';
+import { useAuth } from './AuthContext';
+import { setGlobalOnlineState } from '../offline/networkErrors';
+import { readLastSyncedAt } from '../offline/offlineCache';
+import {
+  discardFailedQueueItems,
+  readOfflineQueue,
+  resetFailedQueueItems,
+  subscribeQueueChanges,
+} from '../offline/offlineQueue';
+import { syncUserQueue, type SyncRunResult } from '../offline/syncEngine';
+
+interface OfflineContextValue {
+  isOnline: boolean;
+  isSyncing: boolean;
+  queue: OfflineQueueItem[];
+  pendingCount: number;
+  failedCount: number;
+  pendingEntityIds: ReadonlySet<string>;
+  lastSyncedAt: string | null;
+  lastSyncMessage: string | null;
+  syncError: string | null;
+  syncVersion: number;
+  triggerSync: (options?: { silent?: boolean }) => Promise<SyncRunResult | null>;
+  retryFailedItems: () => Promise<void>;
+  discardFailedItems: () => Promise<void>;
+}
+
+const OfflineContext = createContext<OfflineContextValue | undefined>(undefined);
+
+function computeIsOnline(state: Network.NetworkState): boolean {
+  if (state.isConnected === false) return false;
+  if (state.isInternetReachable === false) return false;
+  return true;
+}
+
+export function OfflineProvider({ children }: { children: ReactNode }) {
+  const { user, refreshProfile } = useAuth();
+  const userId = user?.id ?? null;
+
+  const [isOnline, setIsOnline] = useState<boolean>(() => {
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      return navigator.onLine;
+    }
+    return true;
+  });
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [queue, setQueue] = useState<OfflineQueueItem[]>([]);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [lastSyncMessage, setLastSyncMessage] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncVersion, setSyncVersion] = useState(0);
+
+  const prevOnlineRef = useRef<boolean>(isOnline);
+  const clearBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const updateOnlineStatus = useCallback((nextOnline: boolean) => {
+    setGlobalOnlineState(nextOnline);
+    setIsOnline(nextOnline);
+  }, []);
+
+  const scheduleClearSyncMessage = useCallback(() => {
+    if (clearBannerTimerRef.current) {
+      clearTimeout(clearBannerTimerRef.current);
+    }
+    clearBannerTimerRef.current = setTimeout(() => {
+      setLastSyncMessage(null);
+    }, 3500);
+  }, []);
+
+  const triggerSync = useCallback(
+    async (options?: { silent?: boolean }): Promise<SyncRunResult | null> => {
+      if (!userId) return null;
+
+      setIsSyncing(true);
+      setSyncError(null);
+      try {
+        const result = await syncUserQueue(userId);
+        const latestQueue = await readOfflineQueue(userId);
+        setQueue(latestQueue);
+
+        const syncedAt = await readLastSyncedAt(userId);
+        setLastSyncedAt(syncedAt);
+
+        if (result.syncedCount > 0) {
+          setSyncVersion((prev) => prev + 1);
+          void refreshProfile();
+          setLastSyncMessage(
+            result.syncedCount === 1
+              ? '1 cambio sincronizado en la nube.'
+              : `${result.syncedCount} cambios sincronizados en la nube.`
+          );
+          scheduleClearSyncMessage();
+        } else if (!options?.silent && result.abortedOffline) {
+          setSyncError('Sin conexión a internet. Tus cambios permanecen guardados en este dispositivo.');
+        } else if (result.failedCount > 0 && result.lastError) {
+          setSyncError(result.lastError);
+        }
+
+        return result;
+      } finally {
+        setIsSyncing(false);
+      }
+    },
+    [refreshProfile, scheduleClearSyncMessage, userId]
+  );
+
+  // Monitoreo de conectividad (expo-network + eventos web online/offline + AppState)
+  useEffect(() => {
+    let mounted = true;
+
+    const checkNetwork = async () => {
+      try {
+        const state = await Network.getNetworkStateAsync();
+        if (!mounted) return;
+        updateOnlineStatus(computeIsOnline(state));
+      } catch {
+        // Mantener estado actual si la plataforma falla al consultar
+      }
+    };
+
+    void checkNetwork();
+
+    const networkSub = Network.addNetworkStateListener((state) => {
+      if (!mounted) return;
+      updateOnlineStatus(computeIsOnline(state));
+    });
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void checkNetwork();
+      }
+    });
+
+    let cleanupWeb: (() => void) | undefined;
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const handleOnline = () => updateOnlineStatus(true);
+      const handleOffline = () => updateOnlineStatus(false);
+      window.addEventListener('online', handleOnline);
+      window.addEventListener('offline', handleOffline);
+      cleanupWeb = () => {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      };
+    }
+
+    return () => {
+      mounted = false;
+      networkSub.remove();
+      appStateSub.remove();
+      cleanupWeb?.();
+      if (clearBannerTimerRef.current) {
+        clearTimeout(clearBannerTimerRef.current);
+      }
+    };
+  }, [updateOnlineStatus]);
+
+  // Cargar cola y última sincronización al cambiar de usuario
+  useEffect(() => {
+    if (!userId) {
+      setQueue([]);
+      setLastSyncedAt(null);
+      setLastSyncMessage(null);
+      setSyncError(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const hydrate = async () => {
+      const [storedQueue, storedSyncedAt] = await Promise.all([
+        readOfflineQueue(userId),
+        readLastSyncedAt(userId),
+      ]);
+      if (cancelled) return;
+      setQueue(storedQueue);
+      setLastSyncedAt(storedSyncedAt);
+
+      if (isOnline && storedQueue.some((item) => item.status === 'pending')) {
+        void triggerSync({ silent: true });
+      }
+    };
+
+    void hydrate();
+
+    const unsubscribe = subscribeQueueChanges((changedUserId, nextQueue) => {
+      if (changedUserId === userId) {
+        setQueue(nextQueue);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-sincronizar en cuanto vuelve la conexión
+  useEffect(() => {
+    const wasOffline = !prevOnlineRef.current;
+    prevOnlineRef.current = isOnline;
+
+    if (isOnline && userId && (wasOffline || queue.some((item) => item.status === 'pending'))) {
+      if (queue.some((item) => item.status === 'pending')) {
+        void triggerSync({ silent: true });
+      } else if (wasOffline) {
+        // Incluso sin cola pendiente, notificar a las pantallas para refrescar datos frescos
+        setSyncVersion((prev) => prev + 1);
+      }
+    }
+  }, [isOnline, userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-sincronizar al volver la app a primer plano si hay elementos pendientes
+  useEffect(() => {
+    if (!userId) return;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && isOnline && queue.some((item) => item.status === 'pending')) {
+        void triggerSync({ silent: true });
+      }
+    });
+    return () => sub.remove();
+  }, [isOnline, queue, triggerSync, userId]);
+
+  const retryFailedItems = useCallback(async () => {
+    if (!userId) return;
+    await resetFailedQueueItems(userId);
+    await triggerSync({ silent: false });
+  }, [triggerSync, userId]);
+
+  const discardFailedItems = useCallback(async () => {
+    if (!userId) return;
+    await discardFailedQueueItems(userId);
+    setSyncError(null);
+  }, [userId]);
+
+  const pendingCount = useMemo(
+    () => queue.filter((item) => item.status === 'pending').length,
+    [queue]
+  );
+
+  const failedCount = useMemo(
+    () => queue.filter((item) => item.status === 'failed').length,
+    [queue]
+  );
+
+  const pendingEntityIds = useMemo<ReadonlySet<string>>(
+    () => collectPendingEntityIds(queue),
+    [queue]
+  );
+
+  const value = useMemo<OfflineContextValue>(
+    () => ({
+      isOnline,
+      isSyncing,
+      queue,
+      pendingCount,
+      failedCount,
+      pendingEntityIds,
+      lastSyncedAt,
+      lastSyncMessage,
+      syncError,
+      syncVersion,
+      triggerSync,
+      retryFailedItems,
+      discardFailedItems,
+    }),
+    [
+      isOnline,
+      isSyncing,
+      queue,
+      pendingCount,
+      failedCount,
+      pendingEntityIds,
+      lastSyncedAt,
+      lastSyncMessage,
+      syncError,
+      syncVersion,
+      triggerSync,
+      retryFailedItems,
+      discardFailedItems,
+    ]
+  );
+
+  return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
+}
+
+export function useOffline(): OfflineContextValue {
+  const ctx = useContext(OfflineContext);
+  if (!ctx) {
+    throw new Error('useOffline debe utilizarse dentro de un OfflineProvider.');
+  }
+  return ctx;
+}
