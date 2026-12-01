@@ -17,6 +17,7 @@ import {
   type PrayerFilterStatus,
   type PrayerRequest,
 } from '@reading-devo/shared';
+import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { AnswerPrayerModal } from '@/components/prayer/AnswerPrayerModal';
 import { PrayerCard } from '@/components/prayer/PrayerCard';
@@ -47,7 +48,7 @@ interface PrayerFeedback {
  * vinculación a pasajes bíblicos y registro de oraciones contestadas con fecha y testimonio.
  */
 export default function PrayersTabScreen() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { pendingEntityIds, syncVersion } = useOffline();
   const params = useLocalSearchParams<{
     openNew?: string;
@@ -77,6 +78,7 @@ export default function PrayersTabScreen() {
     linkedPassage?: string;
   } | null>(null);
   const [answeringPrayer, setAnsweringPrayer] = useState<PrayerRequest | null>(null);
+  const [exportModalVisible, setExportModalVisible] = useState(false);
 
   const hasLoadedOnceRef = useRef(false);
   const consumedPrefillKeyRef = useRef<string | null>(null);
@@ -348,10 +350,19 @@ export default function PrayersTabScreen() {
                 </Text>
               </View>
             </View>
-            <Pressable style={styles.newBtn} onPress={handleOpenNew}>
-              <Ionicons name="add" size={18} color="#FFFFFF" />
-              <Text style={styles.newBtnText}>Nueva</Text>
-            </Pressable>
+            <View style={styles.heroActions}>
+              <Pressable
+                style={styles.exportIconBtn}
+                onPress={() => setExportModalVisible(true)}
+                accessibilityLabel="Exportar peticiones de oración"
+              >
+                <Ionicons name="share-outline" size={18} color={Colors.primary} />
+              </Pressable>
+              <Pressable style={styles.newBtn} onPress={handleOpenNew}>
+                <Ionicons name="add" size={18} color="#FFFFFF" />
+                <Text style={styles.newBtnText}>Nueva</Text>
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.statsRow}>
@@ -540,6 +551,15 @@ export default function PrayersTabScreen() {
         }}
         onConfirm={handleConfirmAnswered}
       />
+
+      <JournalExportModal
+        visible={exportModalVisible}
+        userId={userId}
+        userName={profile?.full_name || user?.email}
+        defaultIncludeSoap={false}
+        defaultIncludePrayers={true}
+        onClose={() => setExportModalVisible(false)}
+      />
     </>
   );
 }
@@ -586,6 +606,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
     flex: 1,
+  },
+  heroActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  exportIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   newBtn: {
     flexDirection: 'row',

@@ -49,6 +49,12 @@ interface ActivePlanCardProps {
   onExplorePlans: () => void;
   onSwitchToFree: () => void;
   onUseForSoap: (bookCode: string, chapter: number) => void;
+  onOpenReader?: (params: {
+    bookCode: string;
+    chapter: number;
+    planId: string;
+    planPortionId: string;
+  }) => void;
 }
 
 export function ActivePlanCard({
@@ -66,6 +72,7 @@ export function ActivePlanCard({
   onExplorePlans,
   onSwitchToFree,
   onUseForSoap,
+  onOpenReader,
 }: ActivePlanCardProps) {
   const currentState = useMemo(() => {
     if (activePlans.length === 0) return null;
@@ -341,15 +348,36 @@ export function ActivePlanCard({
                       </View>
                     </Pressable>
 
-                    <Pressable
-                      style={styles.soapLinkBtn}
-                      onPress={() => onUseForSoap(item.bookCode, item.chapter)}
-                      hitSlop={6}
-                      accessibilityLabel={`Reflexionar en SOAP sobre ${item.label}`}
-                    >
-                      <Ionicons name="create-outline" size={16} color={Colors.primary} />
-                      <Text style={styles.soapLinkText}>SOAP</Text>
-                    </Pressable>
+                    <View style={styles.rowActions}>
+                      {onOpenReader ? (
+                        <Pressable
+                          style={styles.readLinkBtn}
+                          onPress={() =>
+                            onOpenReader({
+                              bookCode: item.bookCode,
+                              chapter: item.chapter,
+                              planId: currentState.plan.id,
+                              planPortionId: item.portionId,
+                            })
+                          }
+                          hitSlop={6}
+                          accessibilityLabel={`Leer ${item.label}`}
+                        >
+                          <Ionicons name="book-outline" size={15} color={Colors.accent} />
+                          <Text style={styles.readLinkText}>Leer</Text>
+                        </Pressable>
+                      ) : null}
+
+                      <Pressable
+                        style={styles.soapLinkBtn}
+                        onPress={() => onUseForSoap(item.bookCode, item.chapter)}
+                        hitSlop={6}
+                        accessibilityLabel={`Reflexionar en SOAP sobre ${item.label}`}
+                      >
+                        <Ionicons name="create-outline" size={15} color={Colors.primary} />
+                        <Text style={styles.soapLinkText}>SOAP</Text>
+                      </Pressable>
+                    </View>
                   </View>
                 );
               })}
@@ -663,12 +691,31 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.textSecondary,
   },
+  rowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  readLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F7EBD9',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  readLinkText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#8D5828',
+  },
   soapLinkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 8,
   },

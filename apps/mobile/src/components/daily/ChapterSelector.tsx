@@ -52,6 +52,12 @@ interface ChapterSelectorProps {
   onChangeStartVerse: (value: string) => void;
   onChangeEndVerse: (value: string) => void;
   onSubmit: () => void;
+  onOpenReader?: (params: {
+    bookCode: string;
+    chapter: number;
+    startVerse?: number | null;
+    endVerse?: number | null;
+  }) => void;
 }
 
 function parsePositiveInt(value: string): number | null {
@@ -81,6 +87,7 @@ export function ChapterSelector({
   onChangeStartVerse,
   onChangeEndVerse,
   onSubmit,
+  onOpenReader,
 }: ChapterSelectorProps) {
   const [activePicker, setActivePicker] = useState<ActivePickerTarget>(null);
 
@@ -559,6 +566,28 @@ export function ChapterSelector({
             {feedback.text}
           </Text>
         </View>
+      ) : null}
+
+      {/* Botón secundario para leer directamente dentro de la app */}
+      {onOpenReader ? (
+        <Pressable
+          style={styles.readerBtn}
+          onPress={() =>
+            onOpenReader({
+              bookCode: book.code,
+              chapter: parsedStart,
+              startVerse: !isRangeMode && useVerses ? normalizedVerses.startVerse : null,
+              endVerse: !isRangeMode && useVerses ? normalizedVerses.endVerse : null,
+            })
+          }
+          disabled={saving}
+        >
+          <Ionicons name="book-outline" size={18} color={Colors.primary} />
+          <Text style={styles.readerBtnText}>
+            Leer {book.name} {parsedStart}
+            {verseSuffix} ahora
+          </Text>
+        </Pressable>
       ) : null}
 
       {/* Botón primario */}
@@ -1081,5 +1110,22 @@ const styles = StyleSheet.create({
   },
   gridCellTextSelected: {
     color: '#FFFFFF',
+  },
+  readerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.primaryLight,
+    borderWidth: 1,
+    borderColor: '#C5DCD2',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+  },
+  readerBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.primary,
   },
 });

@@ -20,7 +20,8 @@
         {
           "color": "#2C4A3E"
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

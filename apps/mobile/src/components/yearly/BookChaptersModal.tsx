@@ -52,6 +52,7 @@ interface BookChaptersModalProps {
   onMarkChapter: (book: BookProgress, chapter: number) => void;
   onUnmarkLogs: (book: BookProgress, chapter: number, logIds: string[], label: string) => void;
   onMarkRemaining: (book: BookProgress, chapters: number[]) => void;
+  onReadChapter?: (book: BookProgress, chapter: number) => void;
 }
 
 export function BookChaptersModal({
@@ -67,11 +68,14 @@ export function BookChaptersModal({
   onMarkChapter,
   onUnmarkLogs,
   onMarkRemaining,
+  onReadChapter,
 }: BookChaptersModalProps) {
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmState | null>(null);
+  const [tapMode, setTapMode] = useState<'progress' | 'read'>('progress');
 
   useEffect(() => {
     setPendingConfirm(null);
+    setTapMode('progress');
   }, [visible, book?.code]);
 
   const chaptersGrid = useMemo<BookChapterStatus[]>(() => {
@@ -91,6 +95,11 @@ export function BookChaptersModal({
 
   function handlePressChapter(item: BookChapterStatus) {
     if (!book || busyChapter !== null || markingRemaining) return;
+
+    if (tapMode === 'read' && onReadChapter) {
+      onReadChapter(book, item.chapter);
+      return;
+    }
 
     const passageLabel = `${book.name} ${item.chapter}`;
 
@@ -405,6 +414,57 @@ export function BookChaptersModal({
               </View>
             ) : null}
 
+            {/* Selector rápido de modo: Marcar progreso vs Leer capítulo */}
+            {onReadChapter ? (
+              <View style={styles.tapModeRow}>
+                <Pressable
+                  style={[
+                    styles.tapModePill,
+                    tapMode === 'progress' && styles.tapModePillActive,
+                  ]}
+                  onPress={() => setTapMode('progress')}
+                >
+                  <Ionicons
+                    name="checkmark-done-outline"
+                    size={15}
+                    color={tapMode === 'progress' ? '#FFFFFF' : Colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.tapModeText,
+                      tapMode === 'progress' && styles.tapModeTextActive,
+                    ]}
+                  >
+                    Marcar progreso
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.tapModePill,
+                    tapMode === 'read' && styles.tapModePillActive,
+                  ]}
+                  onPress={() => {
+                    setPendingConfirm(null);
+                    setTapMode('read');
+                  }}
+                >
+                  <Ionicons
+                    name="book-outline"
+                    size={15}
+                    color={tapMode === 'read' ? '#FFFFFF' : Colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.tapModeText,
+                      tapMode === 'read' && styles.tapModeTextActive,
+                    ]}
+                  >
+                    Leer capítulo
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
             {/* Leyenda */}
             <View style={styles.legendRow}>
               <LegendItem color={Colors.surface} borderColor={Colors.border} label="Pendiente" />
@@ -508,8 +568,9 @@ export function BookChaptersModal({
               </View>
 
               <Text style={styles.footerTip}>
-                Toca un capítulo pendiente para marcarlo como lectura libre de hoy, o toca un
-                capítulo leído para desmarcarlo.
+                {tapMode === 'read'
+                  ? `Toca cualquier número para abrir ese capítulo de ${book.name} en el lector bíblico.`
+                  : 'Toca un capítulo pendiente para marcarlo como lectura libre de hoy, o toca un capítulo leído para desmarcarlo.'}
               </Text>
             </ScrollView>
           </>
@@ -822,5 +883,34 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
     paddingHorizontal: 8,
+  },
+  tapModeRow: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginTop: 10,
+    backgroundColor: Colors.surfaceMuted,
+    borderRadius: 11,
+    padding: 3,
+    gap: 4,
+  },
+  tapModePill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 9,
+  },
+  tapModePillActive: {
+    backgroundColor: Colors.primary,
+  },
+  tapModeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  tapModeTextActive: {
+    color: '#FFFFFF',
   },
 });

@@ -85,6 +85,7 @@ function RootNavigator() {
             headerBackTitle: 'Planes',
           }}
         />
+        <Stack.Screen name="reader" options={{ headerShown: false }} />
       </Stack>
 
       {(loading || isRedirecting) && (
