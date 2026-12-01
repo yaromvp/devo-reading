@@ -1,5 +1,6 @@
 import type {
   DailyLog,
+  PlanCategory,
   PlanDay,
   PlanPortion,
   ReadingPlan,
@@ -262,4 +263,92 @@ export interface ActivePlanDailyState {
   plan: ReadingPlan;
   currentDayData: PlanDayWithPortions | null;
   completedLogsByKey: Record<string, DailyLog>;
+}
+
+export interface PlanPortionDraft {
+  id?: string;
+  tempId: string;
+  book_code: string;
+  start_chapter: number;
+  end_chapter: number;
+  start_verse: number | null;
+  end_verse: number | null;
+}
+
+export interface PlanDayDraft {
+  id?: string;
+  tempId: string;
+  day_number: number;
+  devotional_title: string;
+  devotional_text: string;
+  memory_verse: string;
+  portions: PlanPortionDraft[];
+}
+
+export interface PlanMetadataDraft {
+  title: string;
+  description: string;
+  category: PlanCategory;
+  cover_image_url: string;
+  is_published: boolean;
+  is_official: boolean;
+}
+
+export interface PlanCmsSummary extends ReadingPlan {
+  configured_days_count: number;
+  enrolled_users_count: number;
+  author_name: string | null;
+}
+
+export interface PlanValidationIssue {
+  level: 'error' | 'warning';
+  dayNumber?: number;
+  message: string;
+}
+
+export type PlanGeneratorPresetId =
+  | 'whole_bible'
+  | 'old_testament'
+  | 'new_testament'
+  | 'gospels'
+  | 'psalms'
+  | 'proverbs'
+  | 'pauline_epistles';
+
+export type PlanGeneratorScope =
+  | { kind: 'preset'; presetId: PlanGeneratorPresetId }
+  | { kind: 'single_book'; bookCode: string; startChapter: number; endChapter: number }
+  | { kind: 'book_range'; startBookCode: string; endBookCode: string };
+
+export type PlanGeneratorDistributionMode = 'by_days' | 'by_chapters_per_day';
+
+export type PlanGeneratorApplyMode = 'replace' | 'append' | 'combine_parallel';
+
+export interface PlanImportMeta {
+  title?: string;
+  description?: string;
+  category?: PlanCategory;
+  cover_image_url?: string;
+  is_official?: boolean;
+}
+
+export interface PlanImportParseResult {
+  days: PlanDayDraft[];
+  planMeta?: PlanImportMeta;
+  errors: string[];
+  warnings: string[];
+  stats: {
+    totalDays: number;
+    totalPortions: number;
+    totalChapters: number;
+  };
+}
+
+export interface PlanDraftStats {
+  totalDays: number;
+  totalPortions: number;
+  totalChapters: number;
+  uniqueBooksCount: number;
+  averageChaptersPerDay: number;
+  daysWithoutPortions: number;
 }

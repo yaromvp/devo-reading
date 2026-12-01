@@ -5,6 +5,7 @@ export * from './data/bibleVerseCounts';
 export * from './utils/progress';
 export * from './utils/bible';
 export * from './utils/plans';
+export * from './utils/planCms';
 export * from './utils/calendar';
 export * from './utils/canon';
 export * from './utils/pastoral';

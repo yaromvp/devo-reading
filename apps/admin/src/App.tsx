@@ -98,7 +98,6 @@ export function App() {
                 onClick={() => setActiveTab('plans')}
               >
                 <span>Catálogo de Planes</span>
-                <span className="nav-tag">M07</span>
               </button>
             ) : null}
           </nav>
