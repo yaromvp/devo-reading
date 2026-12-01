@@ -11,3 +11,5 @@ export * from './utils/canon';
 export * from './utils/pastoral';
 export * from './utils/prayer';
 export * from './utils/offline';
+export * from './utils/bibleReader';
+export * from './utils/exportJournal';

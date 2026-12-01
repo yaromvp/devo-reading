@@ -13,6 +13,7 @@ interface RecentNotesListProps {
   onEditNote: (note: DevotionalNote) => void;
   onToggleFavorite: (note: DevotionalNote) => void;
   onDeleteNote: (note: DevotionalNote) => void;
+  onOpenExport?: () => void;
 }
 
 const MONTHS_ES = [
@@ -49,6 +50,7 @@ export function RecentNotesList({
   onEditNote,
   onToggleFavorite,
   onDeleteNote,
+  onOpenExport,
 }: RecentNotesListProps) {
   function confirmDelete(note: DevotionalNote) {
     confirmAction({
@@ -67,9 +69,22 @@ export function RecentNotesList({
           <Ionicons name="time-outline" size={20} color={Colors.primary} />
           <Text style={styles.title}>Notas recientes</Text>
         </View>
-        <Text style={styles.countText}>
-          {notes.length} {notes.length === 1 ? 'nota' : 'notas'}
-        </Text>
+        <View style={styles.headerRight}>
+          <Text style={styles.countText}>
+            {notes.length} {notes.length === 1 ? 'nota' : 'notas'}
+          </Text>
+          {onOpenExport ? (
+            <Pressable
+              style={styles.exportBtn}
+              onPress={onOpenExport}
+              hitSlop={6}
+              accessibilityLabel="Exportar diario devocional"
+            >
+              <Ionicons name="share-outline" size={14} color={Colors.primary} />
+              <Text style={styles.exportBtnText}>Exportar</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {loading ? (
@@ -230,6 +245,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: Colors.textSecondary,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  exportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  exportBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   loadingBox: {
     flexDirection: 'row',

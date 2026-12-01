@@ -10,7 +10,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { UserRole } from '@reading-devo/shared';
+import {
+  ACTIVE_BIBLE_TRANSLATIONS,
+  getBibleTranslationOption,
+  type UserRole,
+} from '@reading-devo/shared';
+import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { DiscipleshipGroupsSection } from '@/components/groups/DiscipleshipGroupsSection';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { OfflineSyncCard } from '@/components/offline/OfflineSyncCard';
@@ -46,6 +51,7 @@ export default function ProfileScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [groupsRefreshSignal, setGroupsRefreshSignal] = useState(0);
+  const [exportModalVisible, setExportModalVisible] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -238,6 +244,27 @@ export default function ProfileScreen() {
                   );
                 })}
               </View>
+              {(() => {
+                const matched = getBibleTranslationOption(preferredTranslation);
+                if (matched) {
+                  return (
+                    <Text style={styles.translationHelper}>
+                      {matched.fullName}
+                      {matched.isOpenLicense ? ' · Licencia abierta' : ''}
+                    </Text>
+                  );
+                }
+                if (preferredTranslation) {
+                  return (
+                    <Text style={styles.legacyTranslationNote}>
+                      Tu traducción guardada ({preferredTranslation}) no está disponible en el
+                      lector actual. Elige una de las {ACTIVE_BIBLE_TRANSLATIONS.length}{' '}
+                      traducciones activas y guarda cambios.
+                    </Text>
+                  );
+                }
+                return null;
+              })()}
             </View>
 
             {feedback ? (
@@ -294,6 +321,31 @@ export default function ProfileScreen() {
       {/* Estado de Sincronización y Modo Offline (M08) */}
       <OfflineSyncCard />
 
+      {/* Respaldo y Exportación del Diario Espiritual (M09) */}
+      {user ? (
+        <View style={styles.card}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.exportTitleRow}>
+              <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
+              <Text style={styles.cardTitle}>Respaldo y Exportación</Text>
+            </View>
+          </View>
+          <Text style={styles.hint}>
+            Exporta tu diario devocional SOAP y tu cuaderno de oración del mes o de todo el año a
+            PDF o Markdown de forma 100% privada.
+          </Text>
+          <Pressable
+            style={styles.secondaryBtn}
+            onPress={() => setExportModalVisible(true)}
+          >
+            <View style={styles.exportBtnInner}>
+              <Ionicons name="share-outline" size={16} color={Colors.primary} />
+              <Text style={styles.secondaryBtnText}>Exportar diario (PDF / Markdown)</Text>
+            </View>
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* Grupos de Discipulado (M06) */}
       {user ? (
         <DiscipleshipGroupsSection
@@ -318,6 +370,12 @@ export default function ProfileScreen() {
           </>
         )}
       </Pressable>
+      <JournalExportModal
+        visible={exportModalVisible}
+        userId={user?.id ?? null}
+        userName={profile?.full_name || displayEmail}
+        onClose={() => setExportModalVisible(false)}
+      />
     </ScrollView>
   );
 }
@@ -409,6 +467,28 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
   chipTextSelected: { color: '#FFFFFF' },
+  translationHelper: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  legacyTranslationNote: {
+    fontSize: 12,
+    color: '#8A5A12',
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  exportTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  exportBtnInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
   feedbackBox: {
     flexDirection: 'row',
     alignItems: 'center',

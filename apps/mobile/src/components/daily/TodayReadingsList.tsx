@@ -22,6 +22,12 @@ interface TodayReadingsListProps {
     startVerse?: number | null,
     endVerse?: number | null
   ) => void;
+  onOpenReader?: (
+    bookCode: string,
+    chapter: number,
+    startVerse?: number | null,
+    endVerse?: number | null
+  ) => void;
 }
 
 interface BookGroup {
@@ -38,6 +44,7 @@ export function TodayReadingsList({
   pendingIds,
   onRemoveLog,
   onUseForSoap,
+  onOpenReader,
 }: TodayReadingsListProps) {
   const groups = useMemo<BookGroup[]>(() => {
     const byBook = new Map<string, DailyLog[]>();
@@ -161,6 +168,24 @@ export function TodayReadingsList({
                           />
                         ) : null}
                       </Pressable>
+                      {onOpenReader ? (
+                        <Pressable
+                          style={styles.readChipBtn}
+                          onPress={() =>
+                            onOpenReader(
+                              log.book_code,
+                              log.chapter,
+                              log.start_verse,
+                              log.end_verse
+                            )
+                          }
+                          disabled={isDeleting}
+                          hitSlop={6}
+                          accessibilityLabel={`Leer ${fullLabel}`}
+                        >
+                          <Ionicons name="book-outline" size={14} color={Colors.primary} />
+                        </Pressable>
+                      ) : null}
                       <Pressable
                         style={styles.removeBtn}
                         onPress={() => onRemoveLog(log)}
@@ -181,7 +206,7 @@ export function TodayReadingsList({
             </View>
           ))}
           <Text style={styles.tipText}>
-            Toca un capítulo para enlazarlo al diario SOAP o pulsa × para desmarcarlo.
+            Toca un capítulo para enlazarlo al diario SOAP, el libro para leerlo o × para desmarcarlo.
           </Text>
         </View>
       )}
@@ -313,6 +338,14 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  readChipBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   removeBtn: {
     alignItems: 'center',

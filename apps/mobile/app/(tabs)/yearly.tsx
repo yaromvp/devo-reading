@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   calculateCanonOverview,
   filterLogsByCanonScope,
@@ -56,8 +56,9 @@ function matchesBookStatus(book: BookProgress, status: CanonBookFilterStatus): b
  * con proyección de ritmo y permite inspeccionar y marcar/desmarcar capítulos por libro.
  */
 export default function YearlyCanonScreen() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { syncVersion } = useOffline();
+  const router = useRouter();
   const userId = user?.id ?? null;
 
   const [todayIso, setTodayIso] = useState<string>(() => getLocalDateString());
@@ -475,6 +476,18 @@ export default function YearlyCanonScreen() {
         onMarkChapter={handleMarkChapter}
         onUnmarkLogs={handleUnmarkLogs}
         onMarkRemaining={handleMarkRemaining}
+        onReadChapter={(book, chapter) => {
+          setSelectedBookCode(null);
+          router.push({
+            pathname: '/reader',
+            params: {
+              bookCode: book.code,
+              chapter: String(chapter),
+              translation: profile?.preferred_translation ?? 'RVR1960',
+              source: 'canon',
+            },
+          });
+        }}
       />
     </>
   );

@@ -45,6 +45,7 @@ import {
   type SoapFeedback,
 } from '@/components/daily/SoapJournalCard';
 import { TodayReadingsList } from '@/components/daily/TodayReadingsList';
+import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
@@ -119,11 +120,20 @@ export default function DailyScreen() {
   const { user, profile } = useAuth();
   const { pendingEntityIds, syncVersion } = useOffline();
   const router = useRouter();
-  const params = useLocalSearchParams<{ mode?: string; planId?: string }>();
+  const params = useLocalSearchParams<{
+    mode?: string;
+    planId?: string;
+    prefillSoapBook?: string;
+    prefillSoapChapter?: string;
+    prefillSoapScripture?: string;
+    prefillSoapTs?: string;
+  }>();
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const soapSectionYRef = useRef<number>(0);
   const hasUserSelectedModeRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
+  const consumedSoapPrefillRef = useRef<string | null>(null);
+  const [exportModalVisible, setExportModalVisible] = useState(false);
 
   const [mode, setMode] = useState<'plan' | 'free'>('free');
 
@@ -183,6 +193,54 @@ export default function DailyScreen() {
       setSelectedPlanId(paramPlanId);
     }
   }, [params.mode, params.planId]);
+
+  // Precargar cita bíblica en el Diario SOAP al regresar desde el Lector Bíblico ("Citar en SOAP")
+  useEffect(() => {
+    const rawTs = Array.isArray(params.prefillSoapTs)
+      ? params.prefillSoapTs[0]
+      : params.prefillSoapTs;
+    const rawBook = Array.isArray(params.prefillSoapBook)
+      ? params.prefillSoapBook[0]
+      : params.prefillSoapBook;
+    const rawChapter = Array.isArray(params.prefillSoapChapter)
+      ? params.prefillSoapChapter[0]
+      : params.prefillSoapChapter;
+    const rawScripture = Array.isArray(params.prefillSoapScripture)
+      ? params.prefillSoapScripture[0]
+      : params.prefillSoapScripture;
+
+    if (!rawScripture && !rawBook) return;
+    const key = `${rawTs ?? ''}|${rawBook ?? ''}|${rawChapter ?? ''}|${rawScripture ?? ''}`;
+    if (consumedSoapPrefillRef.current === key) return;
+    consumedSoapPrefillRef.current = key;
+
+    if (rawBook) {
+      const book = BIBLE_BOOK_MAP.get(rawBook.toUpperCase());
+      if (book) {
+        setLinkedBook(book);
+        if (rawChapter) {
+          setLinkedChapter(rawChapter);
+        }
+      }
+    }
+
+    if (rawScripture) {
+      setScripture((prev) => (prev.trim() ? `${prev.trim()}\n${rawScripture}` : rawScripture));
+    }
+
+    setSoapFeedback(null);
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, soapSectionYRef.current - 12),
+        animated: true,
+      });
+    }, 180);
+  }, [
+    params.prefillSoapBook,
+    params.prefillSoapChapter,
+    params.prefillSoapScripture,
+    params.prefillSoapTs,
+  ]);
 
   const loadDailyData = useCallback(
     async (isRefresh = false, silent = false) => {
@@ -840,6 +898,29 @@ export default function DailyScreen() {
     setDeletingLogId(null);
   }
 
+  function openBibleReader(target: {
+    bookCode: string;
+    chapter: number;
+    startVerse?: number | null;
+    endVerse?: number | null;
+    source?: 'plan' | 'free';
+    planId?: string;
+    planPortionId?: string;
+  }) {
+    const query: Record<string, string> = {
+      bookCode: target.bookCode,
+      chapter: String(target.chapter),
+      translation: profile?.preferred_translation ?? 'RVR1960',
+    };
+    if (target.startVerse != null) query.startVerse = String(target.startVerse);
+    if (target.endVerse != null) query.endVerse = String(target.endVerse);
+    if (target.source) query.source = target.source;
+    if (target.planId) query.planId = target.planId;
+    if (target.planPortionId) query.planPortionId = target.planPortionId;
+
+    router.push({ pathname: '/reader', params: query });
+  }
+
   function handleUseLogForSoap(
     bookCode: string,
     chapter: number,
@@ -1167,6 +1248,15 @@ export default function DailyScreen() {
               setMode('free');
             }}
             onUseForSoap={handleUseLogForSoap}
+            onOpenReader={({ bookCode, chapter, planId, planPortionId }) =>
+              openBibleReader({
+                bookCode,
+                chapter,
+                source: 'plan',
+                planId,
+                planPortionId,
+              })
+            }
           />
         ) : (
           <ChapterSelector
@@ -1195,6 +1285,15 @@ export default function DailyScreen() {
               if (readingFeedback) setReadingFeedback(null);
             }}
             onSubmit={() => void handleLogReading()}
+            onOpenReader={({ bookCode, chapter, startVerse: sv, endVerse: ev }) =>
+              openBibleReader({
+                bookCode,
+                chapter,
+                startVerse: sv,
+                endVerse: ev,
+                source: 'free',
+              })
+            }
           />
         )}
 
@@ -1205,6 +1304,15 @@ export default function DailyScreen() {
           pendingIds={pendingEntityIds}
           onRemoveLog={(log) => void handleRemoveLog(log)}
           onUseForSoap={handleUseLogForSoap}
+          onOpenReader={(bookCode, chapter, sv, ev) =>
+            openBibleReader({
+              bookCode,
+              chapter,
+              startVerse: sv,
+              endVerse: ev,
+              source: 'free',
+            })
+          }
         />
 
         {/* Reflexión Devocional SOAP */}
@@ -1275,6 +1383,7 @@ export default function DailyScreen() {
           onEditNote={handleStartEditNote}
           onToggleFavorite={(note) => void handleToggleRecentFavorite(note)}
           onDeleteNote={(note) => void handleDeleteRecentNote(note)}
+          onOpenExport={() => setExportModalVisible(true)}
         />
       </ScrollView>
 
@@ -1291,6 +1400,13 @@ export default function DailyScreen() {
         }
         onSelect={handleSelectBook}
         onClose={() => setBookPickerTarget(null)}
+      />
+
+      <JournalExportModal
+        visible={exportModalVisible}
+        userId={userId}
+        userName={profile?.full_name || user?.email}
+        onClose={() => setExportModalVisible(false)}
       />
     </KeyboardAvoidingView>
   );

@@ -1,16 +1,13 @@
-import type { UserProfile } from '@reading-devo/shared';
+import {
+  ACTIVE_BIBLE_TRANSLATION_CODES,
+  type ActiveBibleTranslationCode,
+  type UserProfile,
+} from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
 
-export const BIBLE_TRANSLATIONS = [
-  'RVR1960',
-  'NVI',
-  'NTV',
-  'LBLA',
-  'DHH',
-  'PDT',
-] as const;
+export const BIBLE_TRANSLATIONS = ACTIVE_BIBLE_TRANSLATION_CODES;
 
-export type BibleTranslation = (typeof BIBLE_TRANSLATIONS)[number];
+export type BibleTranslation = ActiveBibleTranslationCode;
 
 export interface UpdateProfilePayload {
   full_name?: string;
