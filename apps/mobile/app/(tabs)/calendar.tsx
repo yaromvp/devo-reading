@@ -335,7 +335,7 @@ export default function CalendarScreen() {
     setGraceFeedback(null);
 
     if (existingLog) {
-      const { error } = await uncompletePlanChapter(userId, existingLog.id);
+      const { error } = await uncompletePlanChapter(userId, existingLog.id, existingLog);
       setGraceBusyKey(null);
 
       if (error) {
@@ -379,7 +379,7 @@ export default function CalendarScreen() {
     if (result.completedPlan) {
       setGraceFeedback({
         type: 'success',
-        text: `¡Felicidades! Completaste "${planState.plan.title}" con Grace Catch-up.`,
+        text: `¡Felicidades! Completaste "${planState.plan.title}" con Modo Gracia.`,
       });
     } else if (result.advancedToDay !== null) {
       setGraceFeedback({
@@ -389,7 +389,7 @@ export default function CalendarScreen() {
     } else {
       setGraceFeedback({
         type: 'success',
-        text: `${item.label} registrado con Grace Catch-up.`,
+        text: `${item.label} registrado con Modo Gracia.`,
       });
     }
 
@@ -437,7 +437,7 @@ export default function CalendarScreen() {
     } else {
       setGraceFeedback({
         type: 'success',
-        text: `¡Día ${overdueDay.dayData.day_number} marcado con Grace Catch-up!`,
+        text: `¡Día ${overdueDay.dayData.day_number} marcado con Modo Gracia!`,
       });
     }
 

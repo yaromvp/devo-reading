@@ -66,7 +66,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="yearly"
         options={{
-          title: 'Biblia 66',
+          title: 'Biblia',
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="book-outline"

@@ -24,11 +24,13 @@ export function LoginPage() {
 
     setError(null);
     setSubmitting(true);
-    const result = await signIn(email, password);
-    setSubmitting(false);
-
-    if (result.error) {
-      setError(result.error);
+    try {
+      const result = await signIn(email, password);
+      if (result.error) {
+        setError(result.error);
+      }
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -58,7 +60,7 @@ export function LoginPage() {
               enterKeyHint="next"
               placeholder="pastor@iglesia.org"
               value={email}
-              aria-invalid={error ? 'true' : undefined}
+              aria-invalid={error ? 'true' : 'false'}
               aria-describedby={error ? errorId : undefined}
               onChange={(e) => {
                 setEmail(e.target.value);
@@ -94,7 +96,7 @@ export function LoginPage() {
               enterKeyHint="done"
               placeholder="••••••••"
               value={password}
-              aria-invalid={error ? 'true' : undefined}
+              aria-invalid={error ? 'true' : 'false'}
               aria-describedby={error ? errorId : undefined}
               onChange={(e) => {
                 setPassword(e.target.value);
@@ -132,8 +134,11 @@ export function UnauthorizedAccessView() {
 
   async function handleSignOut() {
     setSigningOut(true);
-    await signOut();
-    setSigningOut(false);
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (

@@ -401,7 +401,7 @@ export function MemberReadingDetailView({
           <Text style={styles.kpiSub}>Histórico: {detail.logs.length}</Text>
         </View>
         <View style={styles.kpiBox}>
-          <Text style={styles.kpiLabel}>Biblia 66</Text>
+          <Text style={styles.kpiLabel}>Biblia</Text>
           <Text style={styles.kpiValue}>{canonProgress.overallPercentage}%</Text>
           <Text style={styles.kpiSub}>
             {canonProgress.totalChaptersCompleted}/{TOTAL_BIBLE_CHAPTERS} · {completedBooksCount} lib.
@@ -607,7 +607,7 @@ export function MemberReadingDetailView({
                 },
               ]}
             />
-            <Text style={styles.legendText}>Grace</Text>
+            <Text style={styles.legendText}>Modo Gracia</Text>
           </View>
           <View style={styles.legendItem}>
             <View
@@ -662,7 +662,7 @@ export function MemberReadingDetailView({
                     </View>
                     {isGrace ? (
                       <View style={styles.miniBadgeGrace}>
-                        <Text style={styles.miniBadgeTextGrace}>Grace</Text>
+                        <Text style={styles.miniBadgeTextGrace}>Modo Gracia</Text>
                       </View>
                     ) : null}
                   </View>

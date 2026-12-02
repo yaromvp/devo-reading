@@ -33,6 +33,25 @@ function buildKey(userId: string, resource: CacheResource): string {
   return `${CACHE_PREFIX}:${userId}:${resource}`;
 }
 
+const cacheLocks = new Map<string, Promise<unknown>>();
+
+function withCacheLock<T>(
+  userId: string,
+  resource: CacheResource,
+  task: () => Promise<T>
+): Promise<T> {
+  const lockKey = `${userId}:${resource}`;
+  const previous = cacheLocks.get(lockKey) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  cacheLocks.set(lockKey, next);
+  next.finally(() => {
+    if (cacheLocks.get(lockKey) === next) {
+      cacheLocks.delete(lockKey);
+    }
+  });
+  return next;
+}
+
 async function readJson<T>(userId: string, resource: CacheResource): Promise<T | null> {
   try {
     const raw = await AsyncStorage.getItem(buildKey(userId, resource));
@@ -81,44 +100,48 @@ export async function writeCachedDailyLogs(userId: string, logs: DailyLog[]): Pr
  * dentro de la caché global de `daily_logs`, reemplazando los registros dentro del rango
  * indicado sin borrar los registros de otras fechas.
  */
-export async function mergeCachedDailyLogs(
+export function mergeCachedDailyLogs(
   userId: string,
   incoming: DailyLog[],
   replaceScope?: { startDate: string; endDate: string }
 ): Promise<DailyLog[]> {
-  const existing = await readCachedDailyLogs(userId);
-  const byId = new Map<string, DailyLog>();
+  return withCacheLock(userId, 'daily_logs', async () => {
+    const existing = await readCachedDailyLogs(userId);
+    const byId = new Map<string, DailyLog>();
 
-  for (const log of existing) {
-    if (
-      replaceScope &&
-      log.log_date >= replaceScope.startDate &&
-      log.log_date <= replaceScope.endDate
-    ) {
-      continue;
+    for (const log of existing) {
+      if (
+        replaceScope &&
+        log.log_date >= replaceScope.startDate &&
+        log.log_date <= replaceScope.endDate
+      ) {
+        continue;
+      }
+      byId.set(log.id, log);
     }
-    byId.set(log.id, log);
-  }
 
-  for (const log of incoming) {
-    byId.set(log.id, log);
-  }
+    for (const log of incoming) {
+      byId.set(log.id, log);
+    }
 
-  const merged = Array.from(byId.values()).sort((a, b) => {
-    if (a.log_date !== b.log_date) return b.log_date.localeCompare(a.log_date);
-    return b.created_at.localeCompare(a.created_at);
+    const merged = Array.from(byId.values()).sort((a, b) => {
+      if (a.log_date !== b.log_date) return b.log_date.localeCompare(a.log_date);
+      return b.created_at.localeCompare(a.created_at);
+    });
+
+    await writeJson(userId, 'daily_logs', merged);
+    return merged;
   });
-
-  await writeJson(userId, 'daily_logs', merged);
-  return merged;
 }
 
-export async function removeCachedDailyLogsByIds(userId: string, ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  const removeSet = new Set(ids);
-  const existing = await readCachedDailyLogs(userId);
-  const next = existing.filter((item) => !removeSet.has(item.id));
-  await writeJson(userId, 'daily_logs', next);
+export function removeCachedDailyLogsByIds(userId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return Promise.resolve();
+  return withCacheLock(userId, 'daily_logs', async () => {
+    const removeSet = new Set(ids);
+    const existing = await readCachedDailyLogs(userId);
+    const next = existing.filter((item) => !removeSet.has(item.id));
+    await writeJson(userId, 'daily_logs', next);
+  });
 }
 
 // --- Notas Devocionales SOAP (devotional_notes) ---
@@ -138,45 +161,49 @@ export async function writeCachedDevotionalNotes(
   await writeJson(userId, 'devotional_notes', sorted);
 }
 
-export async function mergeCachedDevotionalNotes(
+export function mergeCachedDevotionalNotes(
   userId: string,
   incoming: DevotionalNote[],
   replaceScope?: { startDate: string; endDate: string }
 ): Promise<DevotionalNote[]> {
-  const existing = await readCachedDevotionalNotes(userId);
-  const byId = new Map<string, DevotionalNote>();
+  return withCacheLock(userId, 'devotional_notes', async () => {
+    const existing = await readCachedDevotionalNotes(userId);
+    const byId = new Map<string, DevotionalNote>();
 
-  for (const note of existing) {
-    if (
-      replaceScope &&
-      note.note_date >= replaceScope.startDate &&
-      note.note_date <= replaceScope.endDate
-    ) {
-      continue;
+    for (const note of existing) {
+      if (
+        replaceScope &&
+        note.note_date >= replaceScope.startDate &&
+        note.note_date <= replaceScope.endDate
+      ) {
+        continue;
+      }
+      byId.set(note.id, note);
     }
-    byId.set(note.id, note);
-  }
 
-  for (const note of incoming) {
-    byId.set(note.id, note);
-  }
+    for (const note of incoming) {
+      byId.set(note.id, note);
+    }
 
-  const merged = Array.from(byId.values()).sort((a, b) => {
-    if (a.note_date !== b.note_date) return b.note_date.localeCompare(a.note_date);
-    return b.updated_at.localeCompare(a.updated_at);
+    const merged = Array.from(byId.values()).sort((a, b) => {
+      if (a.note_date !== b.note_date) return b.note_date.localeCompare(a.note_date);
+      return b.updated_at.localeCompare(a.updated_at);
+    });
+
+    await writeJson(userId, 'devotional_notes', merged);
+    return merged;
   });
-
-  await writeJson(userId, 'devotional_notes', merged);
-  return merged;
 }
 
-export async function removeCachedDevotionalNote(userId: string, noteId: string): Promise<void> {
-  const existing = await readCachedDevotionalNotes(userId);
-  await writeJson(
-    userId,
-    'devotional_notes',
-    existing.filter((item) => item.id !== noteId)
-  );
+export function removeCachedDevotionalNote(userId: string, noteId: string): Promise<void> {
+  return withCacheLock(userId, 'devotional_notes', async () => {
+    const existing = await readCachedDevotionalNotes(userId);
+    await writeJson(
+      userId,
+      'devotional_notes',
+      existing.filter((item) => item.id !== noteId)
+    );
+  });
 }
 
 // --- Peticiones de Oración (prayer_requests) ---
@@ -193,21 +220,25 @@ export async function writeCachedPrayerRequests(
   await writeJson(userId, 'prayer_requests', sorted);
 }
 
-export async function upsertCachedPrayerRequest(
+export function upsertCachedPrayerRequest(
   userId: string,
   prayer: PrayerRequest
 ): Promise<void> {
-  const existing = await readCachedPrayerRequests(userId);
-  const next = [prayer, ...existing.filter((item) => item.id !== prayer.id)];
-  await writeCachedPrayerRequests(userId, next);
+  return withCacheLock(userId, 'prayer_requests', async () => {
+    const existing = await readCachedPrayerRequests(userId);
+    const next = [prayer, ...existing.filter((item) => item.id !== prayer.id)];
+    await writeCachedPrayerRequests(userId, next);
+  });
 }
 
-export async function removeCachedPrayerRequest(userId: string, prayerId: string): Promise<void> {
-  const existing = await readCachedPrayerRequests(userId);
-  await writeCachedPrayerRequests(
-    userId,
-    existing.filter((item) => item.id !== prayerId)
-  );
+export function removeCachedPrayerRequest(userId: string, prayerId: string): Promise<void> {
+  return withCacheLock(userId, 'prayer_requests', async () => {
+    const existing = await readCachedPrayerRequests(userId);
+    await writeCachedPrayerRequests(
+      userId,
+      existing.filter((item) => item.id !== prayerId)
+    );
+  });
 }
 
 // --- Planes activos (para lectura de porciones del día en modo offline) ---
@@ -235,15 +266,17 @@ export async function readCachedCalendarMeta(userId: string): Promise<CachedCale
   );
 }
 
-export async function mergeCachedCalendarMeta(
+export function mergeCachedCalendarMeta(
   userId: string,
   incoming: CachedCalendarMeta
 ): Promise<void> {
-  const existing = await readCachedCalendarMeta(userId);
-  await writeJson(userId, 'calendar_meta', {
-    portionToPlanDayId: { ...existing.portionToPlanDayId, ...incoming.portionToPlanDayId },
-    planDayRequirements: { ...existing.planDayRequirements, ...incoming.planDayRequirements },
-    planTitlesById: { ...existing.planTitlesById, ...incoming.planTitlesById },
+  return withCacheLock(userId, 'calendar_meta', async () => {
+    const existing = await readCachedCalendarMeta(userId);
+    await writeJson(userId, 'calendar_meta', {
+      portionToPlanDayId: { ...existing.portionToPlanDayId, ...incoming.portionToPlanDayId },
+      planDayRequirements: { ...existing.planDayRequirements, ...incoming.planDayRequirements },
+      planTitlesById: { ...existing.planTitlesById, ...incoming.planTitlesById },
+    });
   });
 }
 

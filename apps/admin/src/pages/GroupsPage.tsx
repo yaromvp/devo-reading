@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   buildInviteShareMessage,
   calculateGroupPastoralMetrics,
   formatLastReadingLabel,
+  normalizeSearchText,
   type GroupWithMeta,
   type MemberPastoralSummary,
   type PastoralMemberStatus,
@@ -68,40 +69,62 @@ export function GroupsPage({
   const [detailMember, setDetailMember] = useState<MemberPastoralSummary | null>(null);
   const [encourageMember, setEncourageMember] = useState<MemberPastoralSummary | null>(null);
 
+  const groupsRequestIdRef = useRef(0);
+  const membersRequestIdRef = useRef(0);
+  const pendingInitialGroupIdRef = useRef<string | null>(initialSelectedGroupId ?? null);
+
+  if (initialSelectedGroupId) {
+    pendingInitialGroupIdRef.current = initialSelectedGroupId;
+  }
+
   const loadGroups = useCallback(
     async (preferredGroupId?: string | null) => {
       if (!profile) return;
+      const requestId = ++groupsRequestIdRef.current;
       setLoadingGroups(true);
       setGroupsError(null);
-      const res = await fetchPastoralGroups(profile.id, profile.role, isAdmin ? scope : 'mine');
-      setLoadingGroups(false);
+      try {
+        const res = await fetchPastoralGroups(profile.id, profile.role, isAdmin ? scope : 'mine');
+        if (groupsRequestIdRef.current !== requestId) return;
 
-      if (res.error) {
-        setGroupsError(res.error);
+        if (res.error) {
+          setGroupsError(res.error);
+          setGroups([]);
+          setSelectedGroupId(null);
+          return;
+        }
+
+        setGroups(res.data);
+
+        setSelectedGroupId((currentId) => {
+          const target = preferredGroupId ?? currentId;
+          if (target && res.data.some((g) => g.id === target)) {
+            return target;
+          }
+          return res.data[0]?.id ?? null;
+        });
+      } catch (err) {
+        if (groupsRequestIdRef.current !== requestId) return;
+        setGroupsError(err instanceof Error ? err.message : 'No se pudieron cargar los grupos.');
         setGroups([]);
         setSelectedGroupId(null);
-        return;
-      }
-
-      setGroups(res.data);
-
-      setSelectedGroupId((currentId) => {
-        const target = preferredGroupId ?? currentId;
-        if (target && res.data.some((g) => g.id === target)) {
-          return target;
+      } finally {
+        if (groupsRequestIdRef.current === requestId) {
+          setLoadingGroups(false);
         }
-        return res.data[0]?.id ?? null;
-      });
+      }
     },
     [isAdmin, profile, scope]
   );
 
   useEffect(() => {
-    void loadGroups(initialSelectedGroupId);
-    if (initialSelectedGroupId) {
+    const preferred = pendingInitialGroupIdRef.current;
+    pendingInitialGroupIdRef.current = null;
+    void loadGroups(preferred);
+    if (preferred) {
       onClearInitialSelection?.();
     }
-  }, [initialSelectedGroupId, loadGroups, onClearInitialSelection]);
+  }, [loadGroups, onClearInitialSelection]);
 
   const selectedGroup = useMemo(
     () => groups.find((g) => g.id === selectedGroupId) ?? null,
@@ -109,18 +132,31 @@ export function GroupsPage({
   );
 
   const loadMembers = useCallback(async (groupId: string) => {
+    const requestId = ++membersRequestIdRef.current;
     setLoadingMembers(true);
     setMembersError(null);
-    const res = await fetchGroupPastoralSummary(groupId);
-    setLoadingMembers(false);
+    try {
+      const res = await fetchGroupPastoralSummary(groupId);
+      if (membersRequestIdRef.current !== requestId) return;
 
-    if (res.error) {
-      setMembersError(res.error);
+      if (res.error) {
+        setMembersError(res.error);
+        setMembers([]);
+        return;
+      }
+
+      setMembers(res.data);
+    } catch (err) {
+      if (membersRequestIdRef.current !== requestId) return;
+      setMembersError(
+        err instanceof Error ? err.message : 'No se pudo cargar el avance de los miembros.'
+      );
       setMembers([]);
-      return;
+    } finally {
+      if (membersRequestIdRef.current === requestId) {
+        setLoadingMembers(false);
+      }
     }
-
-    setMembers(res.data);
   }, []);
 
   useEffect(() => {
@@ -148,14 +184,14 @@ export function GroupsPage({
   }, [members]);
 
   const filteredMembers = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
+    const query = normalizeSearchText(searchTerm);
     return members
       .filter((m) => {
         if (statusFilter !== 'all' && m.status !== statusFilter) return false;
         if (!query) return true;
         return (
-          m.fullName.toLowerCase().includes(query) ||
-          (m.activePlanTitle ?? '').toLowerCase().includes(query)
+          normalizeSearchText(m.fullName).includes(query) ||
+          normalizeSearchText(m.activePlanTitle ?? '').includes(query)
         );
       })
       .sort((a, b) => {
@@ -178,49 +214,62 @@ export function GroupsPage({
 
     if (action.kind === 'regenerate_code') {
       setRegeneratingCode(true);
-      const res = await regenerateGroupInviteCode(action.group.id);
-      setRegeneratingCode(false);
+      try {
+        const res = await regenerateGroupInviteCode(action.group.id);
+        if (res.error || !res.inviteCode) {
+          setActionError(res.error ?? 'No se pudo regenerar el código de invitación.');
+          return;
+        }
 
-      if (res.error || !res.inviteCode) {
-        setActionError(res.error ?? 'No se pudo regenerar el código de invitación.');
-        return;
+        setGroups((prev) =>
+          prev.map((g) => (g.id === action.group.id ? { ...g, inviteCode: res.inviteCode! } : g))
+        );
+      } catch (err) {
+        setActionError(
+          err instanceof Error ? err.message : 'No se pudo regenerar el código de invitación.'
+        );
+      } finally {
+        setRegeneratingCode(false);
       }
-
-      setGroups((prev) =>
-        prev.map((g) => (g.id === action.group.id ? { ...g, inviteCode: res.inviteCode! } : g))
-      );
       return;
     }
 
     if (action.kind === 'delete_group') {
       setDeletingGroup(true);
-      const res = await deleteGroup(action.group.id);
-      setDeletingGroup(false);
+      try {
+        const res = await deleteGroup(action.group.id);
+        if (res.error) {
+          setActionError(res.error);
+          return;
+        }
+        await loadGroups(null);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'No se pudo eliminar el grupo.');
+      } finally {
+        setDeletingGroup(false);
+      }
+      return;
+    }
 
+    setRemovingUserId(action.member.userId);
+    try {
+      const res = await removeGroupMember(action.group.id, action.member.userId);
       if (res.error) {
         setActionError(res.error);
         return;
       }
 
-      await loadGroups(null);
-      return;
+      setMembers((prev) => prev.filter((item) => item.userId !== action.member.userId));
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === action.group.id ? { ...g, memberCount: Math.max(0, g.memberCount - 1) } : g
+        )
+      );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No se pudo retirar al miembro.');
+    } finally {
+      setRemovingUserId(null);
     }
-
-    setRemovingUserId(action.member.userId);
-    const res = await removeGroupMember(action.group.id, action.member.userId);
-    setRemovingUserId(null);
-
-    if (res.error) {
-      setActionError(res.error);
-      return;
-    }
-
-    setMembers((prev) => prev.filter((item) => item.userId !== action.member.userId));
-    setGroups((prev) =>
-      prev.map((g) =>
-        g.id === action.group.id ? { ...g, memberCount: Math.max(0, g.memberCount - 1) } : g
-      )
-    );
   }
 
   const confirmDialogConfig = useMemo(() => {

@@ -178,7 +178,7 @@ export function DayDetailCard({
                   <View style={styles.logBadges}>
                     {isGrace ? (
                       <View style={styles.graceChip}>
-                        <Text style={styles.graceChipText}>Grace Catch-up</Text>
+                        <Text style={styles.graceChipText}>Modo Gracia</Text>
                       </View>
                     ) : null}
                     <View

@@ -82,22 +82,36 @@ async function fetchAllPrivateDevotionalNotes(
   }
 
   try {
-    const { data, error } = await supabase
-      .from('devotional_notes')
-      .select('*')
-      .eq('user_id', userId)
-      .order('note_date', { ascending: false })
-      .order('updated_at', { ascending: false })
-      .returns<DevotionalNote[]>();
+    const PAGE_SIZE = 1000;
+    const MAX_PAGES = 25;
+    const remoteNotes: DevotionalNote[] = [];
 
-    if (error) {
-      if (isLikelyNetworkError(error)) {
-        return readOffline();
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const from = page * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+      const { data, error } = await supabase
+        .from('devotional_notes')
+        .select('*')
+        .eq('user_id', userId)
+        .order('note_date', { ascending: false })
+        .order('updated_at', { ascending: false })
+        .range(from, to)
+        .returns<DevotionalNote[]>();
+
+      if (error) {
+        if (isLikelyNetworkError(error)) {
+          return readOffline();
+        }
+        return { data: [], fromCache: false, error: error.message };
       }
-      return { data: [], fromCache: false, error: error.message };
+
+      const batch = data ?? [];
+      remoteNotes.push(...batch);
+      if (batch.length < PAGE_SIZE) {
+        break;
+      }
     }
 
-    const remoteNotes = data ?? [];
     await writeCachedDevotionalNotes(userId, remoteNotes);
     return {
       data: applyPendingSoapNoteMutations(remoteNotes, queue),

@@ -105,6 +105,8 @@ export interface ReaderThemePalette {
   selectedBg: string;
   selectedBorder: string;
   highlightBg: string;
+  readTodayBg: string;
+  readTodayAccent: string;
   statusBarStyle: 'dark' | 'light';
 }
 
@@ -123,6 +125,8 @@ export const READER_THEMES: Record<ReaderThemeId, ReaderThemePalette> = {
     selectedBg: '#E6F0EC',
     selectedBorder: '#2C4A3E',
     highlightBg: '#FDF3DF',
+    readTodayBg: '#EEF5F1',
+    readTodayAccent: '#3D7A5E',
     statusBarStyle: 'dark',
   },
   light: {
@@ -139,6 +143,8 @@ export const READER_THEMES: Record<ReaderThemeId, ReaderThemePalette> = {
     selectedBg: '#E6F0EC',
     selectedBorder: '#2C4A3E',
     highlightBg: '#FFF6DC',
+    readTodayBg: '#EFF6F2',
+    readTodayAccent: '#2F7D57',
     statusBarStyle: 'dark',
   },
   sepia: {
@@ -155,6 +161,8 @@ export const READER_THEMES: Record<ReaderThemeId, ReaderThemePalette> = {
     selectedBg: '#E8D9BC',
     selectedBorder: '#7A4E24',
     highlightBg: '#EFE0B9',
+    readTodayBg: '#EAE6D3',
+    readTodayAccent: '#5C7B53',
     statusBarStyle: 'dark',
   },
   dark: {
@@ -171,6 +179,8 @@ export const READER_THEMES: Record<ReaderThemeId, ReaderThemePalette> = {
     selectedBg: '#243C33',
     selectedBorder: '#76B59C',
     highlightBg: '#342D1E',
+    readTodayBg: '#1C2A24',
+    readTodayAccent: '#5FA686',
     statusBarStyle: 'light',
   },
 };
@@ -221,25 +231,32 @@ async function readCacheIndex(): Promise<CacheIndexEntry[]> {
   }
 }
 
-async function touchCacheIndex(cacheKey: string): Promise<void> {
-  try {
-    const existing = await readCacheIndex();
-    const filtered = existing.filter((item) => item.key !== cacheKey);
-    filtered.unshift({ key: cacheKey, touchedAt: Date.now() });
+let cacheIndexLock: Promise<void> = Promise.resolve();
 
-    const toKeep = filtered.slice(0, MAX_CACHED_CHAPTERS);
-    const toEvict = filtered.slice(MAX_CACHED_CHAPTERS);
+function touchCacheIndex(cacheKey: string): Promise<void> {
+  cacheIndexLock = cacheIndexLock
+    .catch(() => undefined)
+    .then(async () => {
+      try {
+        const existing = await readCacheIndex();
+        const filtered = existing.filter((item) => item.key !== cacheKey);
+        filtered.unshift({ key: cacheKey, touchedAt: Date.now() });
 
-    await AsyncStorage.setItem(CACHE_INDEX_KEY, JSON.stringify(toKeep));
-    if (toEvict.length > 0) {
-      for (const item of toEvict) {
-        memoryCache.delete(item.key);
+        const toKeep = filtered.slice(0, MAX_CACHED_CHAPTERS);
+        const toEvict = filtered.slice(MAX_CACHED_CHAPTERS);
+
+        await AsyncStorage.setItem(CACHE_INDEX_KEY, JSON.stringify(toKeep));
+        if (toEvict.length > 0) {
+          for (const item of toEvict) {
+            memoryCache.delete(item.key);
+          }
+          await AsyncStorage.multiRemove(toEvict.map((item) => buildStorageKey(item.key)));
+        }
+      } catch (err) {
+        console.warn('[bibleReaderService] Error actualizando índice LRU:', err);
       }
-      await AsyncStorage.multiRemove(toEvict.map((item) => buildStorageKey(item.key)));
-    }
-  } catch (err) {
-    console.warn('[bibleReaderService] Error actualizando índice LRU:', err);
-  }
+    });
+  return cacheIndexLock;
 }
 
 async function readChapterFromCache(cacheKey: string): Promise<BibleChapterContent | null> {

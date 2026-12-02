@@ -230,12 +230,18 @@ export async function fetchPublishedPlansSummary(): Promise<{
  * (`user_reading_plans`) de un miembro del grupo para su calendario semanal y mensual.
  * Privacidad inviolable: nunca consulta notas devocionales privadas ni peticiones de oración.
  */
-export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
-  data: MemberReadingDetailData;
+async function fetchAllMemberDailyLogs(memberUserId: string): Promise<{
+  data: DailyLog[];
   error: string | null;
 }> {
-  const [logsRes, enrollmentsRes] = await Promise.all([
-    supabase
+  const PAGE_SIZE = 1000;
+  const MAX_PAGES = 25;
+  const allLogs: DailyLog[] = [];
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const from = page * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
+    const { data, error } = await supabase
       .from('daily_logs')
       .select(
         'id, user_id, plan_id, plan_portion_id, book_code, chapter, start_verse, end_verse, log_date, is_free_reading, created_at'
@@ -243,7 +249,29 @@ export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
       .eq('user_id', memberUserId)
       .order('log_date', { ascending: false })
       .order('created_at', { ascending: false })
-      .returns<DailyLog[]>(),
+      .range(from, to)
+      .returns<DailyLog[]>();
+
+    if (error) {
+      return { data: allLogs, error: mapGroupErrorMessage(error.message) };
+    }
+
+    const batch = data ?? [];
+    allLogs.push(...batch);
+    if (batch.length < PAGE_SIZE) {
+      break;
+    }
+  }
+
+  return { data: allLogs, error: null };
+}
+
+export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
+  data: MemberReadingDetailData;
+  error: string | null;
+}> {
+  const [logsRes, enrollmentsRes] = await Promise.all([
+    fetchAllMemberDailyLogs(memberUserId),
     supabase
       .from('user_reading_plans')
       .select('*, reading_plans(*)')
@@ -256,13 +284,13 @@ export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
   if (logsRes.error) {
     return {
       data: { logs: [], enrollments: [], planTitlesById: {} },
-      error: mapGroupErrorMessage(logsRes.error.message),
+      error: logsRes.error,
     };
   }
 
   if (enrollmentsRes.error) {
     return {
-      data: { logs: logsRes.data ?? [], enrollments: [], planTitlesById: {} },
+      data: { logs: logsRes.data, enrollments: [], planTitlesById: {} },
       error: mapGroupErrorMessage(enrollmentsRes.error.message),
     };
   }
@@ -275,7 +303,7 @@ export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
 
   return {
     data: {
-      logs: logsRes.data ?? [],
+      logs: logsRes.data,
       enrollments,
       planTitlesById,
     },

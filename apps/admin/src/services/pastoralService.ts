@@ -47,7 +47,7 @@ function unwrapSingle<T>(value: T | T[] | null | undefined): T | null {
 function mapAdminError(rawMessage: string): string {
   const lower = rawMessage.toLowerCase();
   if (lower.includes('infinite recursion')) {
-    return 'Error de recursión RLS: ejecuta la migración SQL 0004_pastoral_groups_rls_and_rpcs.sql en Supabase.';
+    return 'Error interno de políticas de acceso. Contacta al administrador del sistema.';
   }
   if (lower.includes('no autorizado')) {
     return 'No tienes autorización para consultar o modificar este grupo.';
@@ -55,7 +55,27 @@ function mapAdminError(rawMessage: string): string {
   if (lower.includes('row-level security')) {
     return 'Tu cuenta no cuenta con permisos suficientes para esta operación.';
   }
+  if (lower.includes('failed to fetch') || lower.includes('network')) {
+    return 'Error de conexión con el servidor. Verifica tu internet e inténtalo de nuevo.';
+  }
   return rawMessage;
+}
+
+function getUnknownErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) {
+    return mapAdminError(err.message);
+  }
+  return fallback;
+}
+
+function isMissingRpcSignatureError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('could not find the function') ||
+    lower.includes('function public.get_groups_pastoral_summary') ||
+    lower.includes('function public.get_group_pastoral_summary') ||
+    lower.includes('schema cache')
+  );
 }
 
 export async function fetchPastoralGroups(
@@ -114,21 +134,39 @@ export async function fetchGroupPastoralSummary(groupId: string): Promise<{
   data: MemberPastoralSummary[];
   error: string | null;
 }> {
-  const { data, error } = await supabase.rpc('get_group_pastoral_summary', {
-    p_group_id: groupId,
-  });
+  try {
+    const todayIso = getLocalDateString();
+    let rpcRes = await supabase.rpc('get_group_pastoral_summary', {
+      p_group_id: groupId,
+      p_reference_date: todayIso,
+    });
 
-  if (error) {
-    return { data: [], error: mapAdminError(error.message) };
+    // Compatibilidad si la migración 0006 aún no se ha aplicado en la instancia
+    if (rpcRes.error && isMissingRpcSignatureError(rpcRes.error.message)) {
+      rpcRes = await supabase.rpc('get_group_pastoral_summary', {
+        p_group_id: groupId,
+      });
+    }
+
+    if (rpcRes.error) {
+      return { data: [], error: mapAdminError(rpcRes.error.message) };
+    }
+
+    const rows = (rpcRes.data ?? []) as RawPastoralSummaryRow[];
+    return {
+      data: rows.map((row) => mapPastoralSummaryRow(row, todayIso)),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      data: [],
+      error: getUnknownErrorMessage(err, 'No se pudo cargar el resumen pastoral del grupo.'),
+    };
   }
+}
 
-  const todayIso = getLocalDateString();
-  const rows = (data ?? []) as RawPastoralSummaryRow[];
-
-  return {
-    data: rows.map((row) => mapPastoralSummaryRow(row, todayIso)),
-    error: null,
-  };
+interface RawBatchPastoralSummaryRow extends RawPastoralSummaryRow {
+  group_id: string;
 }
 
 export async function fetchPastoralOverview(
@@ -141,38 +179,97 @@ export async function fetchPastoralOverview(
   overview: PastoralDashboardOverview;
   error: string | null;
 }> {
-  const groupsResult = await fetchPastoralGroups(userId, role, scope);
-  if (groupsResult.error) {
+  try {
+    const groupsResult = await fetchPastoralGroups(userId, role, scope);
+    if (groupsResult.error) {
+      return {
+        groups: [],
+        groupMetrics: [],
+        overview: calculatePastoralDashboardOverview([]),
+        error: groupsResult.error,
+      };
+    }
+
+    const groups = groupsResult.data;
+    if (groups.length === 0) {
+      return {
+        groups: [],
+        groupMetrics: [],
+        overview: calculatePastoralDashboardOverview([]),
+        error: null,
+      };
+    }
+
+    const todayIso = getLocalDateString();
+    const groupIds = groups.map((g) => g.id);
+
+    // Intenta primero la RPC batch (1 sola llamada en vez de 1 + N)
+    const batchRes = await supabase.rpc('get_groups_pastoral_summary', {
+      p_group_ids: groupIds,
+      p_reference_date: todayIso,
+    });
+
+    if (!batchRes.error) {
+      const rows = (batchRes.data ?? []) as RawBatchPastoralSummaryRow[];
+      const membersByGroupId = new Map<string, MemberPastoralSummary[]>();
+      for (const row of rows) {
+        const list = membersByGroupId.get(row.group_id) ?? [];
+        list.push(mapPastoralSummaryRow(row, todayIso));
+        membersByGroupId.set(row.group_id, list);
+      }
+
+      const groupMetrics = groups.map((group) =>
+        calculateGroupPastoralMetrics(group, membersByGroupId.get(group.id) ?? [])
+      );
+      const overview = calculatePastoralDashboardOverview(groupMetrics);
+
+      return {
+        groups,
+        groupMetrics,
+        overview,
+        error: null,
+      };
+    }
+
+    // Fallback seguro si la migración 0006 aún no está aplicada
+    if (!isMissingRpcSignatureError(batchRes.error.message)) {
+      return {
+        groups,
+        groupMetrics: [],
+        overview: calculatePastoralDashboardOverview([]),
+        error: mapAdminError(batchRes.error.message),
+      };
+    }
+
+    const summaryResults = await Promise.all(
+      groups.map(async (group) => {
+        const summary = await fetchGroupPastoralSummary(group.id);
+        return { group, summary };
+      })
+    );
+
+    const firstError = summaryResults.find((item) => item.summary.error)?.summary.error ?? null;
+
+    const groupMetrics: PastoralGroupMetrics[] = summaryResults.map(({ group, summary }) =>
+      calculateGroupPastoralMetrics(group, summary.data)
+    );
+
+    const overview = calculatePastoralDashboardOverview(groupMetrics);
+
+    return {
+      groups,
+      groupMetrics,
+      overview,
+      error: firstError,
+    };
+  } catch (err) {
     return {
       groups: [],
       groupMetrics: [],
       overview: calculatePastoralDashboardOverview([]),
-      error: groupsResult.error,
+      error: getUnknownErrorMessage(err, 'No se pudo cargar el resumen pastoral.'),
     };
   }
-
-  const groups = groupsResult.data;
-  const summaryResults = await Promise.all(
-    groups.map(async (group) => {
-      const summary = await fetchGroupPastoralSummary(group.id);
-      return { group, summary };
-    })
-  );
-
-  const firstError = summaryResults.find((item) => item.summary.error)?.summary.error ?? null;
-
-  const groupMetrics: PastoralGroupMetrics[] = summaryResults.map(({ group, summary }) =>
-    calculateGroupPastoralMetrics(group, summary.data)
-  );
-
-  const overview = calculatePastoralDashboardOverview(groupMetrics);
-
-  return {
-    groups,
-    groupMetrics,
-    overview,
-    error: firstError,
-  };
 }
 
 export async function createGroup(params: {
@@ -284,32 +381,42 @@ export async function fetchPublishedPlans(): Promise<{
   data: AdminPlanOption[];
   error: string | null;
 }> {
-  const { data, error } = await supabase
-    .from('reading_plans')
-    .select('id, title, total_days')
-    .eq('is_published', true)
-    .order('is_official', { ascending: false })
-    .order('title', { ascending: true })
-    .returns<AdminPlanOption[]>();
+  try {
+    const { data, error } = await supabase
+      .from('reading_plans')
+      .select('id, title, total_days')
+      .eq('is_published', true)
+      .order('is_official', { ascending: false })
+      .order('title', { ascending: true })
+      .returns<AdminPlanOption[]>();
 
-  if (error) {
-    return { data: [], error: error.message };
+    if (error) {
+      return { data: [], error: mapAdminError(error.message) };
+    }
+
+    return { data: data ?? [], error: null };
+  } catch (err) {
+    return {
+      data: [],
+      error: getUnknownErrorMessage(err, 'No se pudo cargar el catálogo de planes.'),
+    };
   }
-
-  return { data: data ?? [], error: null };
 }
 
-/**
- * Obtiene el detalle cuantitativo de lecturas (`daily_logs`) e inscripciones a planes
- * (`user_reading_plans`) de un miembro del grupo para renderizar su calendario semanal y mensual.
- * Privacidad inviolable: nunca consulta notas devocionales privadas ni peticiones de oración.
- */
-export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
-  data: MemberReadingDetailData;
+const LOGS_PAGE_SIZE = 1000;
+const MAX_LOGS_PAGES = 25;
+
+async function fetchAllMemberDailyLogs(memberUserId: string): Promise<{
+  data: DailyLog[];
   error: string | null;
 }> {
-  const [logsRes, enrollmentsRes] = await Promise.all([
-    supabase
+  const allLogs: DailyLog[] = [];
+
+  for (let page = 0; page < MAX_LOGS_PAGES; page++) {
+    const from = page * LOGS_PAGE_SIZE;
+    const to = from + LOGS_PAGE_SIZE - 1;
+
+    const { data, error } = await supabase
       .from('daily_logs')
       .select(
         'id, user_id, plan_id, plan_portion_id, book_code, chapter, start_verse, end_verse, log_date, is_free_reading, created_at'
@@ -317,42 +424,76 @@ export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
       .eq('user_id', memberUserId)
       .order('log_date', { ascending: false })
       .order('created_at', { ascending: false })
-      .returns<DailyLog[]>(),
-    supabase
-      .from('user_reading_plans')
-      .select('*, reading_plans(*)')
-      .eq('user_id', memberUserId)
-      .order('is_active', { ascending: false })
-      .order('started_at', { ascending: false })
-      .returns<UserReadingPlanWithPlan[]>(),
-  ]);
+      .range(from, to)
+      .returns<DailyLog[]>();
 
-  if (logsRes.error) {
+    if (error) {
+      return { data: allLogs, error: mapAdminError(error.message) };
+    }
+
+    const batch = data ?? [];
+    allLogs.push(...batch);
+    if (batch.length < LOGS_PAGE_SIZE) {
+      break;
+    }
+  }
+
+  return { data: allLogs, error: null };
+}
+
+/**
+ * Obtiene el detalle cuantitativo de lecturas (`daily_logs`, paginado sin tope de 1,000 filas)
+ * e inscripciones a planes (`user_reading_plans`) de un miembro del grupo.
+ * Privacidad inviolable: nunca consulta notas devocionales privadas ni peticiones de oración.
+ */
+export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
+  data: MemberReadingDetailData;
+  error: string | null;
+}> {
+  try {
+    const [logsRes, enrollmentsRes] = await Promise.all([
+      fetchAllMemberDailyLogs(memberUserId),
+      supabase
+        .from('user_reading_plans')
+        .select('*, reading_plans(*)')
+        .eq('user_id', memberUserId)
+        .order('is_active', { ascending: false })
+        .order('started_at', { ascending: false })
+        .returns<UserReadingPlanWithPlan[]>(),
+    ]);
+
+    if (logsRes.error) {
+      return {
+        data: { logs: [], enrollments: [], planTitlesById: {} },
+        error: logsRes.error,
+      };
+    }
+
+    if (enrollmentsRes.error) {
+      return {
+        data: { logs: logsRes.data, enrollments: [], planTitlesById: {} },
+        error: mapAdminError(enrollmentsRes.error.message),
+      };
+    }
+
+    const enrollments = (enrollmentsRes.data ?? []).filter((item) => Boolean(item.reading_plans));
+    const planTitlesById: Record<string, string> = {};
+    for (const enrollment of enrollments) {
+      planTitlesById[enrollment.plan_id] = enrollment.reading_plans.title;
+    }
+
+    return {
+      data: {
+        logs: logsRes.data,
+        enrollments,
+        planTitlesById,
+      },
+      error: null,
+    };
+  } catch (err) {
     return {
       data: { logs: [], enrollments: [], planTitlesById: {} },
-      error: mapAdminError(logsRes.error.message),
+      error: getUnknownErrorMessage(err, 'No se pudo cargar el detalle de lectura del miembro.'),
     };
   }
-
-  if (enrollmentsRes.error) {
-    return {
-      data: { logs: logsRes.data ?? [], enrollments: [], planTitlesById: {} },
-      error: mapAdminError(enrollmentsRes.error.message),
-    };
-  }
-
-  const enrollments = (enrollmentsRes.data ?? []).filter((item) => Boolean(item.reading_plans));
-  const planTitlesById: Record<string, string> = {};
-  for (const enrollment of enrollments) {
-    planTitlesById[enrollment.plan_id] = enrollment.reading_plans.title;
-  }
-
-  return {
-    data: {
-      logs: logsRes.data ?? [],
-      enrollments,
-      planTitlesById,
-    },
-    error: null,
-  };
 }

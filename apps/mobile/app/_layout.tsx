@@ -18,7 +18,7 @@ export const unstable_settings = {
 
 function RootNavigator() {
   const { session, profile, loading } = useAuth();
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, hydrated } = useTheme();
   const styles = useThemedStyles(createStyles);
   const segments = useSegments();
   const router = useRouter();
@@ -36,15 +36,30 @@ function RootNavigator() {
     }
   }, [inAuthGroup, loading, router, session]);
 
-  // Inicializar notificaciones locales y abrir "Hoy" al tocar un recordatorio
+  // Inicializar runtime de notificaciones locales una sola vez al montar
   useEffect(() => {
     void configureNotificationRuntime();
+  }, []);
 
-    if (Platform.OS === 'web') return;
+  // Abrir "Hoy" al tocar un recordatorio (tanto en segundo plano como en arranque frío)
+  useEffect(() => {
+    if (Platform.OS === 'web' || !session) return;
+
+    let handled = false;
+    Notifications.getLastNotificationResponseAsync()
+      .then((lastResponse) => {
+        if (handled || !lastResponse) return;
+        const target = lastResponse.notification.request.content.data?.targetRoute;
+        if (target === '/(tabs)') {
+          handled = true;
+          router.push('/(tabs)');
+        }
+      })
+      .catch(() => undefined);
 
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const target = response.notification.request.content.data?.targetRoute;
-      if (target === '/(tabs)' && session) {
+      if (target === '/(tabs)') {
         router.push('/(tabs)');
       }
     });
@@ -96,7 +111,7 @@ function RootNavigator() {
         <Stack.Screen name="reader" options={{ headerShown: false }} />
       </Stack>
 
-      {(loading || isRedirecting) && (
+      {(loading || isRedirecting || !hydrated) && (
         <View style={[StyleSheet.absoluteFill, styles.loadingOverlay]}>
           <Text style={styles.brand}>Reading Devo</Text>
           <ActivityIndicator size="large" color={colors.primaryText} />

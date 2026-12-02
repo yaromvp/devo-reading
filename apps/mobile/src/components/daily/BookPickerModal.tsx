@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
+  ScrollView,
   SectionList,
   StyleSheet,
   Text,
@@ -11,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BIBLE_BOOK_MAP,
   BIBLE_BOOKS,
   normalizeSearchText,
   type BibleBook,
@@ -26,9 +28,15 @@ interface BookSection {
   data: BibleBook[];
 }
 
+const PRECOMPUTED_BOOK_HAYSTACKS = BIBLE_BOOKS.map((book) => ({
+  book,
+  haystack: normalizeSearchText(`${book.name} ${book.shortName} ${book.code} ${book.section}`),
+}));
+
 interface BookPickerModalProps {
   visible: boolean;
   selectedBookCode?: string | null;
+  highlightedBookCodes?: string[];
   title?: string;
   onSelect: (book: BibleBook) => void;
   onClose: () => void;
@@ -37,6 +45,7 @@ interface BookPickerModalProps {
 export function BookPickerModal({
   visible,
   selectedBookCode,
+  highlightedBookCodes,
   title = 'Seleccionar libro bíblico',
   onSelect,
   onClose,
@@ -47,26 +56,40 @@ export function BookPickerModal({
   const [query, setQuery] = useState('');
   const [testament, setTestament] = useState<TestamentFilter>('ALL');
 
+  useEffect(() => {
+    if (!visible) {
+      setQuery('');
+    }
+  }, [visible]);
+
+  const highlightedBooks = useMemo<BibleBook[]>(() => {
+    if (!highlightedBookCodes || highlightedBookCodes.length === 0) return [];
+    const seen = new Set<string>();
+    const list: BibleBook[] = [];
+    for (const code of highlightedBookCodes) {
+      if (seen.has(code)) continue;
+      const book = BIBLE_BOOK_MAP.get(code);
+      if (book) {
+        seen.add(code);
+        list.push(book);
+      }
+    }
+    return list;
+  }, [highlightedBookCodes]);
+
   const sections = useMemo<BookSection[]>(() => {
     const normalizedQuery = normalizeSearchText(query);
 
-    const filtered = BIBLE_BOOKS.filter((book) => {
+    const map = new Map<string, BookSection>();
+    for (const entry of PRECOMPUTED_BOOK_HAYSTACKS) {
+      const { book, haystack } = entry;
       if (testament !== 'ALL' && book.testament !== testament) {
-        return false;
+        continue;
+      }
+      if (normalizedQuery && !haystack.includes(normalizedQuery)) {
+        continue;
       }
 
-      if (!normalizedQuery) return true;
-
-      return (
-        normalizeSearchText(book.name).includes(normalizedQuery) ||
-        normalizeSearchText(book.shortName).includes(normalizedQuery) ||
-        normalizeSearchText(book.code).includes(normalizedQuery) ||
-        normalizeSearchText(book.section).includes(normalizedQuery)
-      );
-    });
-
-    const map = new Map<string, BookSection>();
-    for (const book of filtered) {
       const key = `${book.testament}-${book.section}`;
       if (!map.has(key)) {
         map.set(key, {
@@ -102,6 +125,7 @@ export function BookPickerModal({
             style={styles.closeBtn}
             onPress={onClose}
             hitSlop={8}
+            accessibilityRole="button"
             accessibilityLabel="Cerrar selector de libro"
           >
             <Ionicons name="close" size={22} color={colors.textPrimary} />
@@ -122,7 +146,12 @@ export function BookPickerModal({
               returnKeyType="search"
             />
             {query.length > 0 ? (
-              <Pressable onPress={() => setQuery('')} hitSlop={8}>
+              <Pressable
+                onPress={() => setQuery('')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Limpiar búsqueda"
+              >
                 <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
               </Pressable>
             ) : null}
@@ -132,8 +161,8 @@ export function BookPickerModal({
             {(
               [
                 { id: 'ALL', label: 'Todos (66)' },
-                { id: 'AT', label: 'Antiguo Test. (39)' },
-                { id: 'NT', label: 'Nuevo Test. (27)' },
+                { id: 'AT', label: 'Antiguo (39)' },
+                { id: 'NT', label: 'Nuevo (27)' },
               ] as const
             ).map((option) => {
               const active = testament === option.id;
@@ -142,6 +171,8 @@ export function BookPickerModal({
                   key={option.id}
                   style={[styles.filterChip, active && styles.filterChipActive]}
                   onPress={() => setTestament(option.id)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
                 >
                   <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
                     {option.label}
@@ -150,6 +181,40 @@ export function BookPickerModal({
               );
             })}
           </View>
+
+          {!query.trim() && highlightedBooks.length > 0 ? (
+            <View style={styles.quickRow}>
+              <Text style={styles.quickLabel}>Leídos hoy</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.quickChipsContent}
+                keyboardShouldPersistTaps="handled"
+              >
+                {highlightedBooks.map((book) => {
+                  const isSelected = book.code === selectedBookCode;
+                  return (
+                    <Pressable
+                      key={book.code}
+                      style={[styles.quickChip, isSelected && styles.quickChipSelected]}
+                      onPress={() => handleSelect(book)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                    >
+                      <Text
+                        style={[
+                          styles.quickChipText,
+                          isSelected && styles.quickChipTextSelected,
+                        ]}
+                      >
+                        {book.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
         </View>
 
         {/* Lista de libros agrupados por sección */}
@@ -280,6 +345,41 @@ function createStyles(colors: ThemeColors) {
     },
     filterChipTextActive: {
       color: colors.onPrimary,
+    },
+    quickRow: {
+      gap: 6,
+    },
+    quickLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
+    },
+    quickChipsContent: {
+      gap: 8,
+      paddingRight: 8,
+    },
+    quickChip: {
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    quickChipSelected: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryText,
+    },
+    quickChipText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    quickChipTextSelected: {
+      color: colors.primaryText,
+      fontWeight: '700',
     },
     listContent: {
       padding: 16,

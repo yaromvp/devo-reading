@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   formatLastReadingLabel,
   type MemberPastoralSummary,
@@ -39,23 +39,35 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
     groupName: string;
   } | null>(null);
 
+  const requestIdRef = useRef(0);
+
   const loadDashboard = useCallback(async () => {
     if (!profile) return;
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
-    const result = await fetchPastoralOverview(profile.id, profile.role, isAdmin ? scope : 'mine');
-    setLoading(false);
+    try {
+      const result = await fetchPastoralOverview(profile.id, profile.role, isAdmin ? scope : 'mine');
+      if (requestIdRef.current !== requestId) return;
 
-    if (result.error) {
-      setError(result.error);
+      if (result.error) {
+        setError(result.error);
+      }
+
+      setGroupMetrics(result.groupMetrics);
+      setOverview(result.overview);
+      setLastUpdated(
+        new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+      );
+      onFollowUpCountChange?.(result.overview.membersNeedingFollowUpCount);
+    } catch (err) {
+      if (requestIdRef.current !== requestId) return;
+      setError(err instanceof Error ? err.message : 'No se pudo cargar el resumen pastoral.');
+    } finally {
+      if (requestIdRef.current === requestId) {
+        setLoading(false);
+      }
     }
-
-    setGroupMetrics(result.groupMetrics);
-    setOverview(result.overview);
-    setLastUpdated(
-      new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
-    );
-    onFollowUpCountChange?.(result.overview.membersNeedingFollowUpCount);
   }, [isAdmin, onFollowUpCountChange, profile, scope]);
 
   useEffect(() => {

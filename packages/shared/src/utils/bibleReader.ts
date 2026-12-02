@@ -192,6 +192,25 @@ export function resolveReadableTranslation(
   };
 }
 
+const SPANISH_HTML_ENTITIES: Record<string, string> = {
+  aacute: 'á',
+  eacute: 'é',
+  iacute: 'í',
+  oacute: 'ó',
+  uacute: 'ú',
+  ntilde: 'ñ',
+  uuml: 'ü',
+  Aacute: 'Á',
+  Eacute: 'É',
+  Iacute: 'Í',
+  Oacute: 'Ó',
+  Uacute: 'Ú',
+  Ntilde: 'Ñ',
+  Uuml: 'Ü',
+  iquest: '¿',
+  iexcl: '¡',
+};
+
 function decodeHtmlEntities(input: string): string {
   return input
     .replace(/&nbsp;/gi, ' ')
@@ -208,9 +227,18 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&rsquo;/gi, '’')
     .replace(/&mdash;/gi, '—')
     .replace(/&ndash;/gi, '–')
+    .replace(/&([a-zA-Z]+);/g, (full, name: string) => SPANISH_HTML_ENTITIES[name] ?? full)
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
+      const codePoint = Number.parseInt(hex, 16);
+      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint)
+        : '';
+    })
     .replace(/&#(\d+);/g, (_, num: string) => {
       const codePoint = Number.parseInt(num, 10);
-      return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : '';
+      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint)
+        : '';
     });
 }
 
@@ -391,8 +419,8 @@ function extractHelloAoTextParts(
 
   return chunks
     .join(' ')
-    .replace(/\s+([,.;:!?»”’])/g, '$1')
-    .replace(/([«“‘¡¿])\s+/g, '$1')
+    .replace(/\s+([,.;:!?»”’)])/g, '$1')
+    .replace(/([«“‘¡¿(])\s+/g, '$1')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n[ \t]+/g, '\n')
     .replace(/[ \t]{2,}/g, ' ')

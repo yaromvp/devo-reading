@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -324,49 +324,36 @@ export default function PrayersTabScreen() {
     });
   }
 
-  return (
-    <>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void loadPrayers(true, false)}
-            tintColor={colors.primaryText}
-            colors={[colors.primaryText]}
-          />
-        }
-      >
-        <OfflineStatusBanner />
+  const listHeader = (
+    <View style={styles.listGap}>
+      <OfflineStatusBanner />
 
-        {/* Cabecera + Estadísticas rápidas */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroTop}>
-            <View style={styles.heroTitleBlock}>
-              <Text style={styles.heroTitle}>Cuaderno de Oración</Text>
-              <View style={styles.privacyRow}>
-                <Ionicons name="lock-closed-outline" size={13} color={colors.textSecondary} />
-                <Text style={styles.privacyHint}>
-                  100% privado — solo tú ves tus peticiones y testimonios.
-                </Text>
-              </View>
-            </View>
-            <View style={styles.heroActions}>
-              <Pressable
-                style={styles.exportIconBtn}
-                onPress={() => setExportModalVisible(true)}
-                accessibilityLabel="Exportar peticiones de oración"
-              >
-                <Ionicons name="share-outline" size={18} color={colors.primaryText} />
-              </Pressable>
-              <Pressable style={styles.newBtn} onPress={handleOpenNew}>
-                <Ionicons name="add" size={18} color={colors.onPrimary} />
-                <Text style={styles.newBtnText}>Nueva</Text>
-              </Pressable>
+      {/* Cabecera + Estadísticas rápidas */}
+      <View style={styles.heroCard}>
+        <View style={styles.heroTop}>
+          <View style={styles.heroTitleBlock}>
+            <Text style={styles.heroTitle}>Cuaderno de Oración</Text>
+            <View style={styles.privacyRow}>
+              <Ionicons name="lock-closed-outline" size={13} color={colors.textSecondary} />
+              <Text style={styles.privacyHint}>
+                100% privado — solo tú ves tus peticiones y testimonios.
+              </Text>
             </View>
           </View>
+          <View style={styles.heroActions}>
+            <Pressable
+              style={styles.exportIconBtn}
+              onPress={() => setExportModalVisible(true)}
+              accessibilityLabel="Exportar peticiones de oración"
+            >
+              <Ionicons name="share-outline" size={18} color={colors.primaryText} />
+            </Pressable>
+            <Pressable style={styles.newBtn} onPress={handleOpenNew}>
+              <Ionicons name="add" size={18} color={colors.onPrimary} />
+              <Text style={styles.newBtnText}>Nueva</Text>
+            </Pressable>
+          </View>
+        </View>
 
           <View style={styles.statsRow}>
             <View style={styles.statBox}>
@@ -473,63 +460,85 @@ export default function PrayersTabScreen() {
           </View>
         ) : null}
 
-        {/* Listado */}
-        {loading && !hasLoadedOnceRef.current ? (
-          <View style={styles.stateCard}>
-            <ActivityIndicator size="large" color={colors.primaryText} />
-            <Text style={styles.stateText}>Cargando tu cuaderno de oración...</Text>
-          </View>
-        ) : visiblePrayers.length === 0 ? (
-          <View style={styles.stateCard}>
-            <Ionicons
-              name={filter === 'answered' ? 'sparkles-outline' : 'heart-outline'}
-              size={30}
-              color={colors.primaryText}
-            />
-            <Text style={styles.emptyTitle}>
-              {searchQuery.trim()
-                ? 'Sin coincidencias en tu búsqueda'
-                : filter === 'answered'
-                  ? 'Aún no has marcado oraciones contestadas'
-                  : filter === 'active'
-                    ? 'No tienes peticiones activas'
-                    : 'Tu cuaderno de oración está listo'}
-            </Text>
-            <Text style={styles.stateText}>
-              {searchQuery.trim()
-                ? 'Prueba con otra palabra clave o limpia el filtro de búsqueda.'
-                : filter === 'answered'
-                  ? 'Cuando Dios responda una petición, márcala como contestada para guardar tu testimonio.'
-                  : 'Anota tus motivos de oración, vincúlalos a promesas bíblicas y registra cómo Dios responde con el tiempo.'}
-            </Text>
-            {searchQuery.trim() ? (
-              <Pressable style={styles.emptyActionBtn} onPress={() => setSearchQuery('')}>
-                <Text style={styles.emptyActionBtnText}>Limpiar búsqueda</Text>
-              </Pressable>
-            ) : (
-              <Pressable style={styles.emptyActionBtn} onPress={handleOpenNew}>
-                <Ionicons name="add" size={16} color={colors.primaryText} />
-                <Text style={styles.emptyActionBtnText}>Agregar primera petición</Text>
-              </Pressable>
-            )}
-          </View>
+    </View>
+  );
+
+  const listEmpty =
+    loading && !hasLoadedOnceRef.current ? (
+      <View style={styles.stateCard}>
+        <ActivityIndicator size="large" color={colors.primaryText} />
+        <Text style={styles.stateText}>Cargando tu cuaderno de oración...</Text>
+      </View>
+    ) : (
+      <View style={styles.stateCard}>
+        <Ionicons
+          name={filter === 'answered' ? 'sparkles-outline' : 'heart-outline'}
+          size={30}
+          color={colors.primaryText}
+        />
+        <Text style={styles.emptyTitle}>
+          {searchQuery.trim()
+            ? 'Sin coincidencias en tu búsqueda'
+            : filter === 'answered'
+              ? 'Aún no has marcado oraciones contestadas'
+              : filter === 'active'
+                ? 'No tienes peticiones activas'
+                : 'Tu cuaderno de oración está listo'}
+        </Text>
+        <Text style={styles.stateText}>
+          {searchQuery.trim()
+            ? 'Prueba con otra palabra clave o limpia el filtro de búsqueda.'
+            : filter === 'answered'
+              ? 'Cuando Dios responda una petición, márcala como contestada para guardar tu testimonio.'
+              : 'Anota tus motivos de oración, vincúlalos a promesas bíblicas y registra cómo Dios responde con el tiempo.'}
+        </Text>
+        {searchQuery.trim() ? (
+          <Pressable style={styles.emptyActionBtn} onPress={() => setSearchQuery('')}>
+            <Text style={styles.emptyActionBtnText}>Limpiar búsqueda</Text>
+          </Pressable>
         ) : (
-          <View style={styles.listGap}>
-            {visiblePrayers.map((prayer) => (
-              <PrayerCard
-                key={prayer.id}
-                prayer={prayer}
-                isPendingSync={pendingEntityIds.has(prayer.id)}
-                busy={busyPrayerId === prayer.id}
-                onEdit={handleOpenEdit}
-                onMarkAnswered={setAnsweringPrayer}
-                onReopen={(p) => void handleReopenPrayer(p)}
-                onDelete={(p) => void handleDeletePrayer(p)}
-              />
-            ))}
-          </View>
+          <Pressable style={styles.emptyActionBtn} onPress={handleOpenNew}>
+            <Ionicons name="add" size={16} color={colors.primaryText} />
+            <Text style={styles.emptyActionBtnText}>Agregar primera petición</Text>
+          </Pressable>
         )}
-      </ScrollView>
+      </View>
+    );
+
+  return (
+    <>
+      <FlatList
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        data={loading && !hasLoadedOnceRef.current ? [] : visiblePrayers}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadPrayers(true, false)}
+            tintColor={colors.primaryText}
+            colors={[colors.primaryText]}
+          />
+        }
+        renderItem={({ item: prayer }) => (
+          <PrayerCard
+            prayer={prayer}
+            isPendingSync={pendingEntityIds.has(prayer.id)}
+            busy={busyPrayerId === prayer.id}
+            onEdit={handleOpenEdit}
+            onMarkAnswered={setAnsweringPrayer}
+            onReopen={(p) => void handleReopenPrayer(p)}
+            onDelete={(p) => void handleDeletePrayer(p)}
+          />
+        )}
+      />
 
       <PrayerFormModal
         visible={formVisible}

@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -17,15 +16,20 @@ import { StatusBar } from 'expo-status-bar';
 import {
   BIBLE_BOOK_MAP,
   BIBLE_BOOKS,
+  buildDailyLogSignature,
   buildPlanChapterKey,
+  collectChapterReadVerses,
   formatSelectedVersesReference,
   formatVerseSelectionQuote,
   getAdjacentChapter,
   getLocalDateString,
+  groupConsecutiveVerseRanges,
   resolveReadableTranslation,
   type ActiveBibleTranslationCode,
   type BibleBook,
   type BibleChapterContent,
+  type BibleVerse,
+  type DailyLog,
 } from '@reading-devo/shared';
 import { BookPickerModal } from '@/components/daily/BookPickerModal';
 import { ReaderSettingsSheet } from '@/components/reader/ReaderSettingsSheet';
@@ -48,8 +52,10 @@ import {
   fetchActivePlansWithCurrentDay,
 } from '@/services/planService';
 import {
+  fetchChapterVerseCoverage,
   fetchDailyLogsByDate,
   logFreeReading,
+  logFreeReadingVerseRanges,
 } from '@/services/readingService';
 import type { ThemeColors } from '@/theme/colors';
 
@@ -72,7 +78,7 @@ interface ReaderBanner {
  * Pantalla Lector Bíblico Integrado (M09):
  * - Carga capítulos mediante arquitectura híbrida (Bolls.life + Free Use Bible API) con caché LRU offline.
  * - Permite seleccionar versículos para copiar, citar en Diario SOAP o vincular en Cuaderno de Oración.
- * - Permite marcar el capítulo como leído (plan o lectura libre) alimentando `daily_logs`, Calendario y Biblia 66.
+ * - Permite marcar el capítulo como leído (plan o lectura libre) alimentando `daily_logs`, Calendario y Biblia.
  */
 export default function BibleReaderScreen() {
   const { user, profile } = useAuth();
@@ -88,6 +94,7 @@ export default function BibleReaderScreen() {
     source?: string;
     planId?: string;
     planPortionId?: string;
+    scrollTs?: string;
   }>();
 
   const initialBookCode = useMemo(() => {
@@ -109,6 +116,7 @@ export default function BibleReaderScreen() {
     () => parsePositiveInt(getSingleParam(params.endVerse)),
     [params.endVerse]
   );
+  const initialScrollTs = getSingleParam(params.scrollTs) ?? '';
 
   const initialPlanContext = useMemo(() => {
     const planId = getSingleParam(params.planId);
@@ -132,12 +140,51 @@ export default function BibleReaderScreen() {
 
   const [bookCode, setBookCode] = useState<string>(initialBookCode);
   const [chapter, setChapter] = useState<number>(initialChapter);
+  const [focusedPassage, setFocusedPassage] = useState<{
+    bookCode: string;
+    chapter: number;
+    startVerse: number;
+    endVerse: number | null;
+    token: string;
+  } | null>(() =>
+    initialStartVerse != null
+      ? {
+          bookCode: initialBookCode,
+          chapter: initialChapter,
+          startVerse: initialStartVerse,
+          endVerse: initialEndVerse,
+          token: `${initialBookCode}:${initialChapter}:${initialStartVerse}:${initialEndVerse ?? ''}:${initialScrollTs}`,
+        }
+      : null
+  );
   const [translationCode, setTranslationCode] = useState<ActiveBibleTranslationCode>(
     initialTranslationResolved.translation.code
   );
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(
     initialTranslationResolved.fallbackNotice
   );
+
+  // Sincronizar libro/capítulo/versículo objetivo si la pantalla recibe nuevos parámetros al re-navegar
+  useEffect(() => {
+    setBookCode(initialBookCode);
+    setChapter(initialChapter);
+    if (initialStartVerse != null) {
+      setFocusedPassage({
+        bookCode: initialBookCode,
+        chapter: initialChapter,
+        startVerse: initialStartVerse,
+        endVerse: initialEndVerse,
+        token: `${initialBookCode}:${initialChapter}:${initialStartVerse}:${initialEndVerse ?? ''}:${initialScrollTs}`,
+      });
+    } else {
+      setFocusedPassage(null);
+    }
+  }, [initialBookCode, initialChapter, initialEndVerse, initialScrollTs, initialStartVerse]);
+
+  useEffect(() => {
+    setTranslationCode(initialTranslationResolved.translation.code);
+    setFallbackNotice(initialTranslationResolved.fallbackNotice);
+  }, [initialTranslationResolved.fallbackNotice, initialTranslationResolved.translation.code]);
 
   const [preferences, setPreferences] = useState<BibleReaderPreferences>(
     DEFAULT_READER_PREFERENCES
@@ -148,22 +195,39 @@ export default function BibleReaderScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cachedCount, setCachedCount] = useState(0);
 
-  // Selección de versículos
+  // Selección de versículos (Set O(1) para evitar includes O(N^2) en capítulos largos como Salmos 119)
   const [selectedVerseNumbers, setSelectedVerseNumbers] = useState<number[]>([]);
+  const selectedVerseSet = useMemo(() => new Set<number>(selectedVerseNumbers), [selectedVerseNumbers]);
   const [banner, setBanner] = useState<ReaderBanner | null>(null);
 
-  // Estado de lectura marcada hoy
-  const [isMarkedReadToday, setIsMarkedReadToday] = useState(false);
+  // Estado de lectura marcada hoy (capítulo completo o versículos parciales)
+  const [todayChapterLogs, setTodayChapterLogs] = useState<DailyLog[]>([]);
   const [markingRead, setMarkingRead] = useState(false);
+  const [markingSelectedVerses, setMarkingSelectedVerses] = useState(false);
 
   // Modales del lector
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [bookPickerVisible, setBookPickerVisible] = useState(false);
   const [chapterPickerVisible, setChapterPickerVisible] = useState(false);
 
-  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const versesListRef = useRef<ComponentRef<typeof FlatList<BibleVerse>>>(null);
   const requestSeqRef = useRef(0);
+  const [listLayoutReady, setListLayoutReady] = useState(false);
+  const scrolledTokenRef = useRef<string | null>(null);
+  const scrollRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollRetryCountRef = useRef(0);
+  const scrollFailedSyncRef = useRef(false);
+  const userDraggedRef = useRef(false);
   const userId = user?.id ?? null;
+
+  const cancelPendingAutoScroll = useCallback(() => {
+    if (scrollRetryTimerRef.current) {
+      clearTimeout(scrollRetryTimerRef.current);
+      scrollRetryTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cancelPendingAutoScroll, [cancelPendingAutoScroll]);
 
   const currentBook: BibleBook = useMemo(
     () => BIBLE_BOOK_MAP.get(bookCode) ?? BIBLE_BOOKS[18],
@@ -193,6 +257,17 @@ export default function BibleReaderScreen() {
     [bookCode, chapter, initialPlanContext]
   );
 
+  const readStateToday = useMemo(
+    () => collectChapterReadVerses(bookCode, chapter, todayChapterLogs),
+    [bookCode, chapter, todayChapterLogs]
+  );
+
+  const readVersesTodaySet = readStateToday.coveredVerses;
+
+  const isMarkedReadToday = isActivePlanTarget
+    ? readStateToday.isFullChapterLogged
+    : readStateToday.isCompleteByCoverage;
+
   // Cargar preferencias y contador de caché una vez
   useEffect(() => {
     let active = true;
@@ -218,6 +293,8 @@ export default function BibleReaderScreen() {
       forceRefresh = false
     ) => {
       const seq = ++requestSeqRef.current;
+      cancelPendingAutoScroll();
+      setListLayoutReady(false);
       setLoading(true);
       setErrorMessage(null);
       setSelectedVerseNumbers([]);
@@ -243,7 +320,6 @@ export default function BibleReaderScreen() {
       } else {
         setChapterData(result.data);
         setErrorMessage(null);
-        scrollViewRef.current?.scrollTo({ y: 0, animated: false });
       }
 
       const count = await getBibleReaderCacheCount();
@@ -251,18 +327,144 @@ export default function BibleReaderScreen() {
         setCachedCount(count);
       }
     },
-    []
+    [cancelPendingAutoScroll]
   );
+
+  const targetVerseIndex = useMemo(() => {
+    if (
+      !focusedPassage ||
+      !chapterData ||
+      chapterData.bookCode !== focusedPassage.bookCode ||
+      chapterData.chapter !== focusedPassage.chapter ||
+      focusedPassage.startVerse <= 1
+    ) {
+      return null;
+    }
+    const idx = chapterData.verses.findIndex((v) => v.number >= focusedPassage.startVerse);
+    return idx > 0 ? idx : null;
+  }, [chapterData, focusedPassage]);
+
+  const computedInitialNumToRender = useMemo(() => {
+    if (!chapterData) return 24;
+    if (targetVerseIndex === null) return 24;
+    return Math.min(chapterData.verses.length, Math.max(24, targetVerseIndex + 16));
+  }, [chapterData, targetVerseIndex]);
+
+  const attemptScrollToVerseIndex = useCallback(
+    (token: string, index: number) => {
+      if (userDraggedRef.current || !versesListRef.current || scrolledTokenRef.current === token) {
+        return;
+      }
+
+      scrollFailedSyncRef.current = false;
+      versesListRef.current.scrollToIndex({
+        index,
+        animated: false,
+        viewPosition: 0.04,
+      });
+
+      if (!scrollFailedSyncRef.current) {
+        scrolledTokenRef.current = token;
+        // Verificación final breve por si los encabezados o fuentes terminan de ajustar alturas
+        cancelPendingAutoScroll();
+        scrollRetryTimerRef.current = setTimeout(() => {
+          if (!userDraggedRef.current && versesListRef.current) {
+            versesListRef.current.scrollToIndex({
+              index,
+              animated: false,
+              viewPosition: 0.04,
+            });
+          }
+        }, 140);
+      }
+    },
+    [cancelPendingAutoScroll]
+  );
+
+  const handleScrollToIndexFailed = useCallback(
+    (info: {
+      index: number;
+      highestMeasuredFrameIndex: number;
+      averageItemLength: number;
+    }) => {
+      scrollFailedSyncRef.current = true;
+      if (userDraggedRef.current || !focusedPassage || targetVerseIndex === null) return;
+      if (scrollRetryCountRef.current >= 10) return;
+
+      if (scrolledTokenRef.current === focusedPassage.token) {
+        scrolledTokenRef.current = null;
+      }
+
+      const estimatedItemHeight =
+        info.averageItemLength > 0 ? info.averageItemLength : fontMetrics.lineHeight * 2.6;
+      const estimatedOffset = Math.max(0, estimatedItemHeight * info.index - 24);
+
+      versesListRef.current?.scrollToOffset({
+        offset: estimatedOffset,
+        animated: false,
+      });
+
+      scrollRetryCountRef.current += 1;
+      const token = focusedPassage.token;
+      const targetIdx = info.index;
+
+      cancelPendingAutoScroll();
+      scrollRetryTimerRef.current = setTimeout(() => {
+        attemptScrollToVerseIndex(token, targetIdx);
+      }, 110);
+    },
+    [
+      attemptScrollToVerseIndex,
+      cancelPendingAutoScroll,
+      focusedPassage,
+      fontMetrics.lineHeight,
+      targetVerseIndex,
+    ]
+  );
+
+  // Desplazar con precisión al versículo elegido en cuanto el FlatList esté montado y medido
+  useEffect(() => {
+    if (loading || !chapterData || !listLayoutReady) return;
+    if (chapterData.bookCode !== bookCode || chapterData.chapter !== chapter) return;
+
+    if (focusedPassage && targetVerseIndex !== null) {
+      if (scrolledTokenRef.current === focusedPassage.token) return;
+
+      userDraggedRef.current = false;
+      scrollRetryCountRef.current = 0;
+      const token = focusedPassage.token;
+      const index = targetVerseIndex;
+
+      cancelPendingAutoScroll();
+      scrollRetryTimerRef.current = setTimeout(() => {
+        attemptScrollToVerseIndex(token, index);
+      }, 30);
+      return;
+    }
+
+    // Sin versículo objetivo (o versículo 1): comenzar al inicio del capítulo
+    versesListRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [
+    attemptScrollToVerseIndex,
+    bookCode,
+    cancelPendingAutoScroll,
+    chapter,
+    chapterData,
+    focusedPassage,
+    listLayoutReady,
+    loading,
+    targetVerseIndex,
+  ]);
 
   useEffect(() => {
     void loadChapter(bookCode, chapter, translationCode, false);
   }, [bookCode, chapter, translationCode, loadChapter]);
 
-  // Verificar si este capítulo ya fue registrado hoy en `daily_logs`
+  // Verificar registros de hoy para este capítulo (capítulo completo o por versículos)
   useEffect(() => {
     let active = true;
     if (!userId) {
-      setIsMarkedReadToday(false);
+      setTodayChapterLogs([]);
       return;
     }
 
@@ -270,13 +472,10 @@ export default function BibleReaderScreen() {
       const todayIso = getLocalDateString();
       const { data } = await fetchDailyLogsByDate(userId, todayIso);
       if (!active) return;
-      const alreadyLogged = (data ?? []).some(
-        (log) =>
-          log.book_code === bookCode &&
-          log.chapter === chapter &&
-          log.start_verse == null
+      const chapterLogs = (data ?? []).filter(
+        (log) => log.book_code === bookCode && log.chapter === chapter
       );
-      setIsMarkedReadToday(alreadyLogged);
+      setTodayChapterLogs(chapterLogs);
     })();
 
     return () => {
@@ -306,13 +505,13 @@ export default function BibleReaderScreen() {
     });
   }
 
-  function handleToggleVerse(verseNumber: number) {
+  const handleToggleVerse = useCallback((verseNumber: number) => {
     setSelectedVerseNumbers((prev) =>
       prev.includes(verseNumber)
         ? prev.filter((item) => item !== verseNumber)
         : [...prev, verseNumber].sort((a, b) => a - b)
     );
-  }
+  }, []);
 
   const selectedVerses = useMemo(() => {
     if (!chapterData || selectedVerseNumbers.length === 0) return [];
@@ -324,6 +523,106 @@ export default function BibleReaderScreen() {
     () => formatSelectedVersesReference(currentBook.name, chapter, selectedVerseNumbers),
     [chapter, currentBook.name, selectedVerseNumbers]
   );
+
+  const unreadSelectedVerseNumbers = useMemo(
+    () => selectedVerseNumbers.filter((verseNum) => !readVersesTodaySet.has(verseNum)),
+    [readVersesTodaySet, selectedVerseNumbers]
+  );
+
+  const allSelectedVersesReadToday =
+    selectedVerseNumbers.length > 0 && unreadSelectedVerseNumbers.length === 0;
+
+  async function handleMarkSelectedVersesRead() {
+    if (!userId || selectedVerseNumbers.length === 0 || markingSelectedVerses) return;
+
+    if (allSelectedVersesReadToday) {
+      setBanner({
+        type: 'info',
+        text: `${selectedRefLabel} ya está marcado como leído hoy.`,
+      });
+      setSelectedVerseNumbers([]);
+      return;
+    }
+
+    const ranges = groupConsecutiveVerseRanges(unreadSelectedVerseNumbers);
+    if (ranges.length === 0) return;
+
+    setMarkingSelectedVerses(true);
+    setBanner(null);
+
+    try {
+      const existingSignatures = todayChapterLogs.map((log) =>
+        buildDailyLogSignature(log.book_code, log.chapter, log.start_verse, log.end_verse)
+      );
+
+      const result = await logFreeReadingVerseRanges({
+        userId,
+        bookCode,
+        chapter,
+        ranges,
+        logDate: getLocalDateString(),
+        existingSignatures,
+      });
+
+      if (result.error) {
+        setBanner({
+          type: 'error',
+          text: `No se pudieron marcar los versículos: ${result.error}`,
+        });
+        return;
+      }
+
+      if (result.alreadyCoveredByFullChapter) {
+        setBanner({
+          type: 'info',
+          text: `${currentBook.name} ${chapter} ya está marcado como capítulo completo hoy.`,
+        });
+        setSelectedVerseNumbers([]);
+        return;
+      }
+
+      if (result.data.length === 0) {
+        setBanner({
+          type: 'info',
+          text: `${selectedRefLabel} ya estaba registrado hoy.`,
+        });
+        setSelectedVerseNumbers([]);
+        return;
+      }
+
+      setTodayChapterLogs((prev) => [...result.data, ...prev]);
+      setSelectedVerseNumbers([]);
+
+      const savedRef = formatSelectedVersesReference(
+        currentBook.name,
+        chapter,
+        unreadSelectedVerseNumbers
+      );
+      const offlineSuffix = result.queuedOffline
+        ? ' (guardado sin conexión · se sincronizará al reconectar)'
+        : '';
+
+      const { coverage } = await fetchChapterVerseCoverage(userId, bookCode, chapter);
+      if (coverage?.isComplete) {
+        setBanner({
+          type: 'success',
+          text: `¡${savedRef} marcado${offlineSuffix}! Completaste todos los versículos de ${currentBook.name} ${chapter} (${coverage.totalVerses}/${coverage.totalVerses}) y ya cuenta en Biblia.`,
+        });
+      } else if (coverage) {
+        setBanner({
+          type: 'success',
+          text: `${savedRef} marcado como leído hoy${offlineSuffix} (${coverage.coveredVersesCount}/${coverage.totalVerses} versículos).`,
+        });
+      } else {
+        setBanner({
+          type: 'success',
+          text: `${savedRef} marcado como leído hoy${offlineSuffix}.`,
+        });
+      }
+    } finally {
+      setMarkingSelectedVerses(false);
+    }
+  }
 
   async function handleCopySelection() {
     if (!chapterData || selectedVerses.length === 0) return;
@@ -404,7 +703,12 @@ export default function BibleReaderScreen() {
           });
 
           if (!result.error) {
-            setIsMarkedReadToday(true);
+            if (result.log) {
+              const savedLog = result.log;
+              setTodayChapterLogs((prev) =>
+                prev.some((row) => row.id === savedLog.id) ? prev : [savedLog, ...prev]
+              );
+            }
             setBanner({
               type: 'success',
               text: result.advancedToDay
@@ -434,7 +738,12 @@ export default function BibleReaderScreen() {
         return;
       }
 
-      setIsMarkedReadToday(true);
+      if (result.data) {
+        const savedLog = result.data;
+        setTodayChapterLogs((prev) =>
+          prev.some((row) => row.id === savedLog.id) ? prev : [savedLog, ...prev]
+        );
+      }
       setBanner({
         type: 'success',
         text: result.queuedOffline
@@ -447,13 +756,17 @@ export default function BibleReaderScreen() {
   }
 
   function handleNavigateChapter(targetBookCode: string, targetChapter: number) {
+    cancelPendingAutoScroll();
     setBanner(null);
+    setFocusedPassage(null);
     setBookCode(targetBookCode);
     setChapter(targetChapter);
   }
 
   function handleSelectBookFromPicker(book: BibleBook) {
+    cancelPendingAutoScroll();
     setBanner(null);
+    setFocusedPassage(null);
     setBookCode(book.code);
     setChapter(1);
     setBookPickerVisible(false);
@@ -461,12 +774,12 @@ export default function BibleReaderScreen() {
 
   const isVerseHighlightedByParam = useCallback(
     (verseNumber: number) => {
-      if (bookCode !== initialBookCode || chapter !== initialChapter) return false;
-      if (initialStartVerse == null) return false;
-      const end = initialEndVerse ?? initialStartVerse;
-      return verseNumber >= initialStartVerse && verseNumber <= end;
+      if (!focusedPassage) return false;
+      if (bookCode !== focusedPassage.bookCode || chapter !== focusedPassage.chapter) return false;
+      const end = focusedPassage.endVerse ?? focusedPassage.startVerse;
+      return verseNumber >= focusedPassage.startVerse && verseNumber <= end;
     },
-    [bookCode, chapter, initialBookCode, initialChapter, initialEndVerse, initialStartVerse]
+    [bookCode, chapter, focusedPassage]
   );
 
   const chapterGridOptions = useMemo(
@@ -645,118 +958,107 @@ export default function BibleReaderScreen() {
           </View>
         </View>
       ) : (
-        <ScrollView
-          ref={scrollViewRef}
+        <FlatList
+          key={`${chapterData.bookCode}:${chapterData.chapter}`}
+          ref={versesListRef}
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
             selectedVerses.length > 0 && styles.scrollContentWithBar,
           ]}
+          data={chapterData.verses}
+          keyExtractor={(item) => String(item.number)}
+          extraData={{
+            selectedVerseSet,
+            readVersesTodaySet,
+            focusedToken: focusedPassage?.token ?? null,
+            theme: preferences.theme,
+            fontSize: preferences.fontSize,
+            fontFamily: preferences.fontFamily,
+            showVerseNumbers: preferences.showVerseNumbers,
+          }}
+          initialNumToRender={computedInitialNumToRender}
+          maxToRenderPerBatch={30}
+          windowSize={9}
           showsVerticalScrollIndicator
-        >
-          {/* Cabecera del capítulo */}
-          <View style={styles.chapterHeader}>
-            <View style={styles.chapterTitleRow}>
-              <Text
-                style={[
-                  styles.chapterBookTitle,
-                  { color: palette.textPrimary, fontFamily: readerFontFamily },
-                ]}
-              >
-                {chapterData.bookName} {chapterData.chapter}
-              </Text>
-              {fromCache ? (
-                <View style={[styles.cacheBadge, { backgroundColor: palette.surfaceMuted }]}>
-                  <Ionicons name="cloud-done-outline" size={12} color={palette.accent} />
-                  <Text style={[styles.cacheBadgeText, { color: palette.textSecondary }]}>
-                    Offline listo
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={[styles.chapterMeta, { color: palette.textSecondary }]}>
-              {chapterData.translationFullName} ({chapterData.translationShortName}) · Toca uno o
-              varios versículos para citar en SOAP o copiar.
-            </Text>
-          </View>
-
-          {/* Versículos */}
-          <View style={styles.versesList}>
-            {chapterData.verses.map((verse) => {
-              const isSelected = selectedVerseNumbers.includes(verse.number);
-              const isHighlighted = isVerseHighlightedByParam(verse.number);
-
-              return (
-                <View key={verse.number} style={styles.verseBlock}>
-                  {verse.heading ? (
-                    <Text
+          onLayout={() => setListLayoutReady(true)}
+          onScrollBeginDrag={() => {
+            userDraggedRef.current = true;
+            cancelPendingAutoScroll();
+          }}
+          onScrollToIndexFailed={handleScrollToIndexFailed}
+          ListHeaderComponent={
+            <View style={styles.chapterHeader}>
+              <View style={styles.chapterTitleRow}>
+                <Text
+                  style={[
+                    styles.chapterBookTitle,
+                    { color: palette.textPrimary, fontFamily: readerFontFamily },
+                  ]}
+                >
+                  {chapterData.bookName} {chapterData.chapter}
+                </Text>
+                <View style={styles.chapterBadgesRow}>
+                  {readVersesTodaySet.size > 0 && !isMarkedReadToday ? (
+                    <View
                       style={[
-                        styles.sectionHeading,
-                        {
-                          color: palette.accent,
-                          fontSize: fontMetrics.headingSize,
-                          fontFamily: readerFontFamily,
-                        },
+                        styles.readProgressBadge,
+                        { backgroundColor: palette.readTodayBg },
                       ]}
                     >
-                      {verse.heading}
-                    </Text>
+                      <Ionicons
+                        name="checkmark-circle-outline"
+                        size={12}
+                        color={palette.readTodayAccent}
+                      />
+                      <Text
+                        style={[
+                          styles.readProgressBadgeText,
+                          { color: palette.readTodayAccent },
+                        ]}
+                      >
+                        {readVersesTodaySet.size}/{readStateToday.totalVerses} hoy
+                      </Text>
+                    </View>
                   ) : null}
-
-                  <Pressable
-                    style={[
-                      styles.verseRow,
-                      isHighlighted &&
-                        !isSelected && {
-                          backgroundColor: palette.highlightBg,
-                          borderColor: palette.border,
-                        },
-                      isSelected && {
-                        backgroundColor: palette.selectedBg,
-                        borderColor: palette.selectedBorder,
-                      },
-                    ]}
-                    onPress={() => handleToggleVerse(verse.number)}
-                  >
-                    <Text
-                      style={[
-                        styles.verseText,
-                        {
-                          color: palette.textPrimary,
-                          fontSize: fontMetrics.verseSize,
-                          lineHeight: fontMetrics.lineHeight,
-                          fontFamily: readerFontFamily,
-                        },
-                      ]}
-                    >
-                      {preferences.showVerseNumbers ? (
-                        <Text
-                          style={[
-                            styles.verseNumber,
-                            {
-                              color: palette.verseNumber,
-                              fontSize: Math.max(12, fontMetrics.verseSize - 4),
-                            },
-                          ]}
-                        >
-                          {verse.number}{' '}
-                        </Text>
-                      ) : null}
-                      {verse.text}
-                    </Text>
-                  </Pressable>
+                  {fromCache ? (
+                    <View style={[styles.cacheBadge, { backgroundColor: palette.surfaceMuted }]}>
+                      <Ionicons name="cloud-done-outline" size={12} color={palette.accent} />
+                      <Text style={[styles.cacheBadgeText, { color: palette.textSecondary }]}>
+                        Offline listo
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
-              );
-            })}
-          </View>
-
-          {/* Pie de atribución y licencia */}
-          <View style={[styles.licenseFooter, { borderTopColor: palette.border }]}>
-            <Text style={[styles.licenseText, { color: palette.textSecondary }]}>
-              {chapterData.licenseLabel}
-            </Text>
-          </View>
-        </ScrollView>
+              </View>
+              <Text style={[styles.chapterMeta, { color: palette.textSecondary }]}>
+                {chapterData.translationFullName} ({chapterData.translationShortName}) · Toca uno o
+                varios versículos para marcarlos como leídos, citar en SOAP o copiar.
+              </Text>
+            </View>
+          }
+          renderItem={({ item: verse }) => (
+            <ReaderVerseRow
+              verse={verse}
+              isSelected={selectedVerseSet.has(verse.number)}
+              isHighlighted={isVerseHighlightedByParam(verse.number)}
+              isReadToday={readVersesTodaySet.has(verse.number)}
+              showVerseNumbers={preferences.showVerseNumbers}
+              palette={palette}
+              fontMetrics={fontMetrics}
+              readerFontFamily={readerFontFamily}
+              styles={styles}
+              onToggle={handleToggleVerse}
+            />
+          )}
+          ListFooterComponent={
+            <View style={[styles.licenseFooter, { borderTopColor: palette.border }]}>
+              <Text style={[styles.licenseText, { color: palette.textSecondary }]}>
+                {chapterData.licenseLabel}
+              </Text>
+            </View>
+          }
+        />
       )}
 
       {/* Barra flotante de acciones para versículos seleccionados */}
@@ -778,30 +1080,91 @@ export default function BibleReaderScreen() {
               </Text>
             </Pressable>
           </View>
-          <View style={styles.selectionActionsRow}>
-            <Pressable
-              style={[styles.selActionBtn, { backgroundColor: palette.surfaceMuted }]}
-              onPress={() => void handleCopySelection()}
-            >
-              <Ionicons name="copy-outline" size={16} color={palette.textPrimary} />
-              <Text style={[styles.selActionText, { color: palette.textPrimary }]}>Copiar</Text>
-            </Pressable>
+          <View style={styles.selectionActionsStack}>
+            {/* Fila 1: 2 acciones principales */}
+            <View style={styles.selectionActionsRow}>
+              <Pressable
+                style={[
+                  styles.selActionBtn,
+                  allSelectedVersesReadToday
+                    ? styles.selActionReadDone
+                    : styles.selActionMarkRead,
+                  (!userId || markingSelectedVerses) && styles.navBtnDisabled,
+                ]}
+                disabled={!userId || markingSelectedVerses}
+                onPress={() => void handleMarkSelectedVersesRead()}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  allSelectedVersesReadToday
+                    ? 'Versículos ya marcados como leídos hoy'
+                    : `Marcar ${selectedRefLabel} como leído`
+                }
+              >
+                {markingSelectedVerses ? (
+                  <ActivityIndicator size="small" color={colors.success} />
+                ) : (
+                  <Ionicons
+                    name={
+                      allSelectedVersesReadToday
+                        ? 'checkmark-done-circle'
+                        : 'checkmark-circle-outline'
+                    }
+                    size={16}
+                    color={colors.success}
+                  />
+                )}
+                <Text style={styles.selActionMarkReadText} numberOfLines={1}>
+                  {markingSelectedVerses
+                    ? 'Guardando...'
+                    : allSelectedVersesReadToday
+                      ? 'Ya leído'
+                      : 'Marcar leído'}
+                </Text>
+              </Pressable>
 
-            <Pressable
-              style={[styles.selActionBtn, styles.selActionPrimary]}
-              onPress={handleCiteInSoap}
-            >
-              <Ionicons name="create-outline" size={16} color={colors.onPrimary} />
-              <Text style={styles.selActionPrimaryText}>Citar en SOAP</Text>
-            </Pressable>
+              <Pressable
+                style={[styles.selActionBtn, styles.selActionPrimary]}
+                onPress={handleCiteInSoap}
+                accessibilityRole="button"
+                accessibilityLabel={`Citar ${selectedRefLabel} en SOAP`}
+              >
+                <Ionicons name="create-outline" size={16} color={colors.onPrimary} />
+                <Text style={styles.selActionPrimaryText} numberOfLines={1}>
+                  Citar en SOAP
+                </Text>
+              </Pressable>
+            </View>
 
-            <Pressable
-              style={[styles.selActionBtn, { backgroundColor: palette.surfaceMuted }]}
-              onPress={handleSendToPrayer}
-            >
-              <Ionicons name="heart-outline" size={16} color={palette.accent} />
-              <Text style={[styles.selActionText, { color: palette.accent }]}>Oración</Text>
-            </Pressable>
+            {/* Fila 2: 2 acciones secundarias */}
+            <View style={styles.selectionActionsRow}>
+              <Pressable
+                style={[
+                  styles.selActionBtn,
+                  styles.selActionSecondary,
+                  { backgroundColor: palette.surfaceMuted },
+                ]}
+                onPress={() => void handleCopySelection()}
+                accessibilityRole="button"
+                accessibilityLabel={`Copiar ${selectedRefLabel}`}
+              >
+                <Ionicons name="copy-outline" size={15} color={palette.textPrimary} />
+                <Text style={[styles.selActionText, { color: palette.textPrimary }]}>Copiar</Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.selActionBtn,
+                  styles.selActionSecondary,
+                  { backgroundColor: palette.surfaceMuted },
+                ]}
+                onPress={handleSendToPrayer}
+                accessibilityRole="button"
+                accessibilityLabel={`Crear petición de oración con ${selectedRefLabel}`}
+              >
+                <Ionicons name="heart-outline" size={15} color={palette.accent} />
+                <Text style={[styles.selActionText, { color: palette.accent }]}>Oración</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       ) : (
@@ -1137,7 +1500,7 @@ function createStyles(colors: ThemeColors) {
       paddingBottom: 32,
     },
     scrollContentWithBar: {
-      paddingBottom: 40,
+      paddingBottom: 92,
     },
     chapterHeader: {
       marginBottom: 18,
@@ -1148,6 +1511,23 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 8,
+    },
+    chapterBadgesRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    readProgressBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    readProgressBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
     },
     chapterBookTitle: {
       fontSize: 26,
@@ -1224,6 +1604,9 @@ function createStyles(colors: ThemeColors) {
       fontSize: 12,
       fontWeight: '600',
     },
+    selectionActionsStack: {
+      gap: 7,
+    },
     selectionActionsRow: {
       flexDirection: 'row',
       gap: 8,
@@ -1235,10 +1618,29 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       gap: 6,
       paddingVertical: 10,
+      paddingHorizontal: 10,
       borderRadius: 11,
     },
+    selActionSecondary: {
+      paddingVertical: 8,
+    },
+    selActionMarkRead: {
+      backgroundColor: colors.successSoft,
+      borderWidth: 1,
+      borderColor: colors.successBorder,
+    },
+    selActionReadDone: {
+      backgroundColor: colors.successSoft,
+      borderWidth: 1,
+      borderColor: colors.successBorder,
+      opacity: 0.82,
+    },
+    selActionMarkReadText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.success,
+    },
     selActionPrimary: {
-      flex: 1.35,
       backgroundColor: colors.primary,
     },
     selActionText: {
@@ -1355,3 +1757,100 @@ function createStyles(colors: ThemeColors) {
     },
   });
 }
+
+interface ReaderVerseRowProps {
+  verse: BibleVerse;
+  isSelected: boolean;
+  isHighlighted: boolean;
+  isReadToday: boolean;
+  showVerseNumbers: boolean;
+  palette: (typeof READER_THEMES)[keyof typeof READER_THEMES];
+  fontMetrics: (typeof READER_FONT_METRICS)[keyof typeof READER_FONT_METRICS];
+  readerFontFamily: string | undefined;
+  styles: ReturnType<typeof createStyles>;
+  onToggle: (verseNumber: number) => void;
+}
+
+const ReaderVerseRow = memo(function ReaderVerseRow({
+  verse,
+  isSelected,
+  isHighlighted,
+  isReadToday,
+  showVerseNumbers,
+  palette,
+  fontMetrics,
+  readerFontFamily,
+  styles,
+  onToggle,
+}: ReaderVerseRowProps) {
+  return (
+    <View style={styles.verseBlock}>
+      {verse.heading ? (
+        <Text
+          style={[
+            styles.sectionHeading,
+            {
+              color: palette.accent,
+              fontSize: fontMetrics.headingSize,
+              fontFamily: readerFontFamily,
+            },
+          ]}
+        >
+          {verse.heading}
+        </Text>
+      ) : null}
+
+      <Pressable
+        style={[
+          styles.verseRow,
+          isReadToday &&
+            !isSelected &&
+            !isHighlighted && {
+              backgroundColor: palette.readTodayBg,
+              borderLeftWidth: 3,
+              borderLeftColor: palette.readTodayAccent,
+            },
+          isHighlighted &&
+            !isSelected && {
+              backgroundColor: palette.highlightBg,
+              borderColor: palette.border,
+              borderLeftWidth: 3,
+              borderLeftColor: isReadToday ? palette.readTodayAccent : palette.accent,
+            },
+          isSelected && {
+            backgroundColor: palette.selectedBg,
+            borderColor: palette.selectedBorder,
+          },
+        ]}
+        onPress={() => onToggle(verse.number)}
+      >
+        <Text
+          style={[
+            styles.verseText,
+            {
+              color: palette.textPrimary,
+              fontSize: fontMetrics.verseSize,
+              lineHeight: fontMetrics.lineHeight,
+              fontFamily: readerFontFamily,
+            },
+          ]}
+        >
+          {showVerseNumbers ? (
+            <Text
+              style={[
+                styles.verseNumber,
+                {
+                  color: palette.verseNumber,
+                  fontSize: Math.max(12, fontMetrics.verseSize - 4),
+                },
+              ]}
+            >
+              {verse.number}{' '}
+            </Text>
+          ) : null}
+          {verse.text}
+        </Text>
+      </Pressable>
+    </View>
+  );
+});

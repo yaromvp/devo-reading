@@ -470,22 +470,47 @@ export async function fetchActivePlansWithCurrentDay(userId: string): Promise<{
     return { data: [], fromCache: false, error: null };
   }
 
-  const dayResults = await Promise.all(
-    validEnrollments.map(async (row) => {
-      const { data: dayData, error: dayError } = await supabase
-        .from('plan_days')
-        .select('*, plan_portions(*)')
-        .eq('plan_id', row.plan_id)
-        .eq('day_number', row.current_day)
-        .maybeSingle<PlanDayWithPortions>();
+  // Batch-query de `plan_days` para todos los planes activos (1 consulta en vez de N)
+  let dayResults: Array<{
+    row: UserReadingPlanWithPlan;
+    dayData: PlanDayWithPortions | null;
+  }> = [];
 
-      return { row, dayData: dayData ?? null, dayError };
-    })
-  );
+  try {
+    const planIds = Array.from(new Set(validEnrollments.map((r) => r.plan_id)));
+    const dayNumbers = Array.from(new Set(validEnrollments.map((r) => r.current_day)));
 
-  const firstDayError = dayResults.find((item) => item.dayError)?.dayError;
-  if (firstDayError) {
-    return { data: [], error: firstDayError.message };
+    const { data: batchDays, error: batchDaysError } = await supabase
+      .from('plan_days')
+      .select('*, plan_portions(*)')
+      .in('plan_id', planIds)
+      .in('day_number', dayNumbers)
+      .returns<PlanDayWithPortions[]>();
+
+    if (batchDaysError) {
+      if (isLikelyNetworkError(batchDaysError)) {
+        return hydrateFromCache();
+      }
+      return { data: [], error: batchDaysError.message };
+    }
+
+    const dayMap = new Map<string, PlanDayWithPortions>();
+    for (const day of batchDays ?? []) {
+      dayMap.set(`${day.plan_id}:${day.day_number}`, day);
+    }
+
+    dayResults = validEnrollments.map((row) => ({
+      row,
+      dayData: dayMap.get(`${row.plan_id}:${row.current_day}`) ?? null,
+    }));
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return hydrateFromCache();
+    }
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : 'No se pudieron cargar los días del plan.',
+    };
   }
 
   const allPortionIds = Array.from(
@@ -498,20 +523,33 @@ export async function fetchActivePlansWithCurrentDay(userId: string): Promise<{
 
   let portionLogs: DailyLog[] = [];
   if (allPortionIds.length > 0) {
-    const { data: logsData, error: logsError } = await supabase
-      .from('daily_logs')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('is_free_reading', false)
-      .in('plan_portion_id', allPortionIds)
-      .order('created_at', { ascending: false })
-      .returns<DailyLog[]>();
+    try {
+      const { data: logsData, error: logsError } = await supabase
+        .from('daily_logs')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('is_free_reading', false)
+        .in('plan_portion_id', allPortionIds)
+        .order('created_at', { ascending: false })
+        .returns<DailyLog[]>();
 
-    if (logsError) {
-      return { data: [], error: logsError.message };
+      if (logsError) {
+        if (isLikelyNetworkError(logsError)) {
+          return hydrateFromCache();
+        }
+        return { data: [], error: logsError.message };
+      }
+
+      portionLogs = logsData ?? [];
+    } catch (err) {
+      if (isLikelyNetworkError(err)) {
+        return hydrateFromCache();
+      }
+      return {
+        data: [],
+        error: err instanceof Error ? err.message : 'No se pudieron cargar tus lecturas del plan.',
+      };
     }
-
-    portionLogs = logsData ?? [];
   }
 
   const initialStates: ActivePlanDailyState[] = dayResults.map(({ row, dayData }) => {
@@ -1176,6 +1214,8 @@ export async function revertPlanDayAdvance(params: {
     return { error: deleteError.message };
   }
 
+  await removeCachedDailyLogsByIds(params.userId, [params.logIdToDelete]);
+
   const { error: updateError } = await supabase
     .from('user_reading_plans')
     .update({
@@ -1302,9 +1342,11 @@ export async function completeGraceCatchUpChapter(params: {
       advancedFromDay: null,
       advancedToDay: null,
       completedPlan: false,
-      error: insertError?.message ?? 'No se pudo registrar el capítulo con Grace Catch-up.',
+      error: insertError?.message ?? 'No se pudo registrar el capítulo con Modo Gracia.',
     };
   }
+
+  await mergeCachedDailyLogs(params.userId, [inserted]);
 
   return {
     log: inserted,
@@ -1339,32 +1381,96 @@ export async function completeGraceCatchUpDay(params: {
     return { logsAdded: [], lastResult: null, error: null };
   }
 
-  const logsAdded: DailyLog[] = [];
-  let lastResult: CompletePlanChapterResult | null = null;
-
-  for (const item of remaining) {
-    const result = await completeGraceCatchUpChapter({
-      userId: params.userId,
-      enrollment: params.enrollment,
-      plan: params.plan,
-      dayData: params.dayData,
-      scheduledDate: params.scheduledDate,
-      portionId: item.portionId,
-      bookCode: item.bookCode,
+  // Para días anteriores que no disparan avance de `current_day`, insertar en 1 solo lote
+  if (params.dayData.day_number !== params.enrollment.current_day) {
+    const rows = remaining.map((item) => ({
+      user_id: params.userId,
+      plan_id: params.plan.id,
+      plan_portion_id: item.portionId,
+      book_code: item.bookCode,
       chapter: item.chapter,
-      completedKeysBefore: Array.from(completedSet),
-    });
+      log_date: params.scheduledDate,
+      is_free_reading: false,
+    }));
 
-    lastResult = result;
-    if (result.log) {
-      logsAdded.push(result.log);
-      completedSet.add(item.key);
+    const { data: insertedRows, error: batchError } = await supabase
+      .from('daily_logs')
+      .insert(rows)
+      .select('*')
+      .returns<DailyLog[]>();
+
+    if (batchError) {
+      return { logsAdded: [], lastResult: null, error: batchError.message };
     }
 
-    if (result.error) {
-      return { logsAdded, lastResult, error: result.error };
+    const added = insertedRows ?? [];
+    if (added.length > 0) {
+      await mergeCachedDailyLogs(params.userId, added);
+    }
+
+    return {
+      logsAdded: added,
+      lastResult: {
+        log: added[added.length - 1] ?? null,
+        updatedEnrollment: params.enrollment,
+        advancedFromDay: null,
+        advancedToDay: null,
+        completedPlan: false,
+        error: null,
+      },
+      error: null,
+    };
+  }
+
+  // Si es el día actual, insertar los primeros N-1 capítulos en bloque y delegar solo el último
+  // a `completeGraceCatchUpChapter` para ejecutar el avance de `current_day` una sola vez.
+  const logsAdded: DailyLog[] = [];
+  if (remaining.length > 1) {
+    const preRows = remaining.slice(0, -1).map((item) => ({
+      user_id: params.userId,
+      plan_id: params.plan.id,
+      plan_portion_id: item.portionId,
+      book_code: item.bookCode,
+      chapter: item.chapter,
+      log_date: params.scheduledDate,
+      is_free_reading: false,
+    }));
+
+    const { data: preInserted, error: preError } = await supabase
+      .from('daily_logs')
+      .insert(preRows)
+      .select('*')
+      .returns<DailyLog[]>();
+
+    if (preError) {
+      return { logsAdded: [], lastResult: null, error: preError.message };
+    }
+
+    for (let i = 0; i < remaining.length - 1; i++) {
+      completedSet.add(remaining[i].key);
+    }
+    if (preInserted && preInserted.length > 0) {
+      logsAdded.push(...preInserted);
+      await mergeCachedDailyLogs(params.userId, preInserted);
     }
   }
 
-  return { logsAdded, lastResult, error: null };
+  const finalItem = remaining[remaining.length - 1];
+  const lastResult = await completeGraceCatchUpChapter({
+    userId: params.userId,
+    enrollment: params.enrollment,
+    plan: params.plan,
+    dayData: params.dayData,
+    scheduledDate: params.scheduledDate,
+    portionId: finalItem.portionId,
+    bookCode: finalItem.bookCode,
+    chapter: finalItem.chapter,
+    completedKeysBefore: Array.from(completedSet),
+  });
+
+  if (lastResult.log) {
+    logsAdded.push(lastResult.log);
+  }
+
+  return { logsAdded, lastResult, error: lastResult.error };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 interface ModalDialogProps {
   open: boolean;
@@ -37,19 +37,40 @@ export function ModalDialog({
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const closingProgrammaticallyRef = useRef(false);
   onCloseRef.current = onClose;
+
+  // Mantiene montado el contenido durante la transición CSS de salida (`allow-discrete`)
+  // para evitar un destello rectangular vacío al cerrar.
+  const [renderContent, setRenderContent] = useState(open);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open) {
+      setRenderContent(true);
+      closingProgrammaticallyRef.current = false;
       if (!dialog.open) {
         dialog.showModal();
       }
-    } else if (dialog.open) {
+      return;
+    }
+
+    if (dialog.open) {
+      closingProgrammaticallyRef.current = true;
       dialog.close();
     }
+
+    const timer = window.setTimeout(() => {
+      if (!dialog.open) {
+        setRenderContent(false);
+      }
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -64,6 +85,10 @@ export function ModalDialog({
 
     const handleClose = () => {
       dialog.returnValue = '';
+      if (closingProgrammaticallyRef.current) {
+        closingProgrammaticallyRef.current = false;
+        return;
+      }
       onCloseRef.current();
     };
 
@@ -71,8 +96,6 @@ export function ModalDialog({
     dialog.addEventListener('close', handleClose);
 
     // Fallback de light-dismiss cuando el navegador aún no soporta `closedby` nativo (ej. Safari).
-    // Comprueba tanto `pointerdown` como `pointerup` fuera del diálogo para evitar cierres
-    // accidentales al arrastrar una selección de texto hacia el backdrop.
     const needsLightDismissFallback =
       closedBy === 'any' &&
       typeof HTMLDialogElement !== 'undefined' &&
@@ -116,7 +139,7 @@ export function ModalDialog({
       aria-labelledby={titleId}
       {...({ closedby: closedBy } as Record<string, string>)}
     >
-      {open ? <div className="modal-surface">{children}</div> : null}
+      {renderContent ? <div className="modal-surface">{children}</div> : null}
     </dialog>
   );
 }

@@ -90,22 +90,15 @@ export function formatPassageLabel(
   return book.name;
 }
 
-/**
- * Agrupa números de capítulo consecutivos en rangos compactos (p. ej. [1, 2, 3, 5] -> "1–3, 5").
- */
-export function formatChapterNumbersSummary(chapters: number[]): string {
-  const uniqueSorted = Array.from(new Set(chapters))
-    .filter((n) => Number.isInteger(n) && n > 0)
-    .sort((a, b) => a - b);
-
-  if (uniqueSorted.length === 0) return '';
+function formatSortedUniqueNumbersSummary(sortedUnique: number[]): string {
+  if (sortedUnique.length === 0) return '';
 
   const parts: string[] = [];
-  let rangeStart = uniqueSorted[0];
-  let rangeEnd = uniqueSorted[0];
+  let rangeStart = sortedUnique[0];
+  let rangeEnd = sortedUnique[0];
 
-  for (let i = 1; i < uniqueSorted.length; i++) {
-    const current = uniqueSorted[i];
+  for (let i = 1; i < sortedUnique.length; i++) {
+    const current = sortedUnique[i];
     if (current === rangeEnd + 1) {
       rangeEnd = current;
     } else {
@@ -117,6 +110,17 @@ export function formatChapterNumbersSummary(chapters: number[]): string {
 
   parts.push(rangeStart === rangeEnd ? `${rangeStart}` : `${rangeStart}–${rangeEnd}`);
   return parts.join(', ');
+}
+
+/**
+ * Agrupa números de capítulo consecutivos en rangos compactos (p. ej. [1, 2, 3, 5] -> "1–3, 5").
+ */
+export function formatChapterNumbersSummary(chapters: number[]): string {
+  const uniqueSorted = Array.from(new Set(chapters))
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .sort((a, b) => a - b);
+
+  return formatSortedUniqueNumbersSummary(uniqueSorted);
 }
 
 /**
@@ -311,9 +315,54 @@ export function evaluateChapterVerseCoverage(
     isComplete,
     completedViaFullLog: false,
     completedViaParts: isComplete,
-    coveredRangesSummary: formatChapterNumbersSummary(coveredVerses),
-    missingRangesSummary: formatChapterNumbersSummary(missingVerses),
+    coveredRangesSummary: formatSortedUniqueNumbersSummary(coveredVerses),
+    missingRangesSummary: formatSortedUniqueNumbersSummary(missingVerses),
   };
+}
+
+/**
+ * Evaluación rápida O(K + V) sin formateo de strings para cálculos masivos del canon (1,189 capítulos).
+ * Asume que `chapterLogs` ya pertenecen a `(bookCode, chapter)` o filtra si es necesario.
+ */
+export function evaluateChapterCompletionFast(
+  bookCode: string,
+  chapter: number,
+  chapterLogs: Array<Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>>
+): { isComplete: boolean; completedViaFullLog: boolean } {
+  const totalVerses = getChapterVerseCount(bookCode, chapter);
+  if (!totalVerses || chapterLogs.length === 0) {
+    return { isComplete: false, completedViaFullLog: false };
+  }
+
+  for (const log of chapterLogs) {
+    if (log.book_code === bookCode && log.chapter === chapter && isFullChapterLog(log)) {
+      return { isComplete: true, completedViaFullLog: true };
+    }
+  }
+
+  const covered = new Uint8Array(totalVerses + 1);
+  let coveredCount = 0;
+
+  for (const log of chapterLogs) {
+    if (log.book_code !== bookCode || log.chapter !== chapter) continue;
+    if (log.start_verse == null || !Number.isInteger(log.start_verse)) continue;
+    const rawEnd = log.end_verse ?? log.start_verse;
+    if (!Number.isInteger(rawEnd)) continue;
+
+    const from = Math.max(1, Math.min(log.start_verse, rawEnd));
+    const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
+    for (let verse = from; verse <= to; verse++) {
+      if (covered[verse] === 0) {
+        covered[verse] = 1;
+        coveredCount += 1;
+        if (coveredCount === totalVerses) {
+          return { isComplete: true, completedViaFullLog: false };
+        }
+      }
+    }
+  }
+
+  return { isComplete: false, completedViaFullLog: false };
 }
 
 /**
@@ -325,5 +374,123 @@ export function isChapterCompletedByLogs(
   chapter: number,
   logs: Array<Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>>
 ): boolean {
-  return evaluateChapterVerseCoverage(bookCode, chapter, logs)?.isComplete ?? false;
+  return evaluateChapterCompletionFast(bookCode, chapter, logs).isComplete;
+}
+
+export interface VerseRange {
+  startVerse: number;
+  endVerse: number | null;
+}
+
+export interface ChapterReadVersesState {
+  totalVerses: number;
+  isFullChapterLogged: boolean;
+  isCompleteByCoverage: boolean;
+  coveredVerses: Set<number>;
+}
+
+/**
+ * Agrupa números de versículos (aunque vengan desordenados o duplicados) en el mínimo
+ * número de rangos contiguos válidos para registrar en `daily_logs`.
+ *
+ * Ejemplos:
+ * - `[16]` -> `[{ startVerse: 16, endVerse: null }]`
+ * - `[16, 17, 18]` -> `[{ startVerse: 16, endVerse: 18 }]`
+ * - `[1, 2, 5, 6, 10]` -> `[{ startVerse: 1, endVerse: 2 }, { startVerse: 5, endVerse: 6 }, { startVerse: 10, endVerse: null }]`
+ */
+export function groupConsecutiveVerseRanges(verses: number[]): VerseRange[] {
+  const uniqueSorted = Array.from(new Set(verses))
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .sort((a, b) => a - b);
+
+  if (uniqueSorted.length === 0) return [];
+
+  const ranges: VerseRange[] = [];
+  let rangeStart = uniqueSorted[0];
+  let rangeEnd = uniqueSorted[0];
+
+  for (let i = 1; i < uniqueSorted.length; i++) {
+    const current = uniqueSorted[i];
+    if (current === rangeEnd + 1) {
+      rangeEnd = current;
+    } else {
+      ranges.push({
+        startVerse: rangeStart,
+        endVerse: rangeEnd > rangeStart ? rangeEnd : null,
+      });
+      rangeStart = current;
+      rangeEnd = current;
+    }
+  }
+
+  ranges.push({
+    startVerse: rangeStart,
+    endVerse: rangeEnd > rangeStart ? rangeEnd : null,
+  });
+
+  return ranges;
+}
+
+/**
+ * Recopila el conjunto exacto de versículos leídos de un capítulo a partir de `daily_logs`
+ * (normalmente filtrados a hoy) para resaltar versículos leídos en el Lector Bíblico
+ * y determinar si el capítulo completo ya está cubierto.
+ */
+export function collectChapterReadVerses(
+  bookCode: string,
+  chapter: number,
+  logs: Array<Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>>
+): ChapterReadVersesState {
+  const totalVerses = getChapterVerseCount(bookCode, chapter) ?? 0;
+  const coveredVerses = new Set<number>();
+
+  if (totalVerses === 0) {
+    return {
+      totalVerses: 0,
+      isFullChapterLogged: false,
+      isCompleteByCoverage: false,
+      coveredVerses,
+    };
+  }
+
+  let isFullChapterLogged = false;
+  for (const log of logs) {
+    if (log.book_code !== bookCode || log.chapter !== chapter) continue;
+    if (isFullChapterLog(log)) {
+      isFullChapterLogged = true;
+      break;
+    }
+  }
+
+  if (isFullChapterLogged) {
+    for (let v = 1; v <= totalVerses; v++) {
+      coveredVerses.add(v);
+    }
+    return {
+      totalVerses,
+      isFullChapterLogged: true,
+      isCompleteByCoverage: true,
+      coveredVerses,
+    };
+  }
+
+  for (const log of logs) {
+    if (log.book_code !== bookCode || log.chapter !== chapter) continue;
+    if (log.start_verse == null || !Number.isInteger(log.start_verse)) continue;
+    const rawEnd = log.end_verse ?? log.start_verse;
+    if (!Number.isInteger(rawEnd)) continue;
+
+    const from = Math.max(1, Math.min(log.start_verse, rawEnd));
+    const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
+    for (let v = from; v <= to; v++) {
+      coveredVerses.add(v);
+    }
+  }
+
+  return {
+    totalVerses,
+    isFullChapterLogged: false,
+    isCompleteByCoverage: coveredVerses.size >= totalVerses,
+    coveredVerses,
+  };
 }

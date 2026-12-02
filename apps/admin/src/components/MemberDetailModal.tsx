@@ -56,7 +56,7 @@ export function MemberDetailModal({
   onEncourage,
 }: MemberDetailModalProps) {
   const titleId = useId();
-  const todayIso = useMemo(() => getLocalDateString(), []);
+  const [todayIso, setTodayIso] = useState<string>(() => getLocalDateString());
   const todayParts = useMemo(
     () => parseIsoDateParts(todayIso) ?? { year: 2026, month: 1, day: 1 },
     [todayIso]
@@ -81,8 +81,12 @@ export function MemberDetailModal({
   useEffect(() => {
     if (!member) return;
 
-    const initialDate = member.lastReadingDate ?? todayIso;
-    const initParts = parseIsoDateParts(initialDate) ?? todayParts;
+    const freshToday = getLocalDateString();
+    const freshTodayParts = parseIsoDateParts(freshToday) ?? { year: 2026, month: 1, day: 1 };
+    setTodayIso(freshToday);
+
+    const initialDate = member.lastReadingDate ?? freshToday;
+    const initParts = parseIsoDateParts(initialDate) ?? freshTodayParts;
     setSelectedDate(initialDate);
     setWeekStart(getWeekStartMonday(initialDate));
     setMonthCursor({ year: initParts.year, monthIndex: initParts.month - 1 });
@@ -100,6 +104,12 @@ export function MemberDetailModal({
         }
         setDetail(res.data);
       })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : 'No se pudo cargar el detalle de lectura del miembro.'
+        );
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -107,7 +117,7 @@ export function MemberDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [member, todayIso, todayParts]);
+  }, [member]);
 
   const weekDates = useMemo(() => getWeekDates(weekStart), [weekStart]);
 
@@ -396,7 +406,7 @@ export function MemberDetailModal({
                   </div>
 
                   <div className="detail-kpi">
-                    <span className="detail-kpi-label">Biblia 66 (únicos)</span>
+                    <span className="detail-kpi-label">Biblia (únicos)</span>
                     <strong className="detail-kpi-value tabular-nums">
                       {canonProgress.overallPercentage}%
                     </strong>
@@ -513,7 +523,7 @@ export function MemberDetailModal({
                               } ${isToday ? 'is-today' : ''}`}
                               aria-pressed={isSelected}
                               aria-label={`${formatLongDateLabel(dateIso)}, ${chaptersCount} capítulos${isToday ? ', hoy' : ''}`}
-                              onClick={() => setSelectedDate(dateIso)}
+                              onClick={() => handleSelectDate(dateIso)}
                             >
                               <span className="week-day-name">{WEEKDAY_SHORT_MON_ES[idx]}</span>
                               <span className="week-day-num tabular-nums">{parts?.day ?? ''}</span>
@@ -542,7 +552,7 @@ export function MemberDetailModal({
                           Plan: <strong>{monthlySummary.completedDays}d</strong> · Libre:{' '}
                           <strong>{monthlySummary.freeOnlyDays}d</strong>
                           {monthlySummary.graceCatchUpDays > 0
-                            ? ` · Grace: ${monthlySummary.graceCatchUpDays}d`
+                            ? ` · Modo Gracia: ${monthlySummary.graceCatchUpDays}d`
                             : ''}
                         </span>
                       </div>
@@ -600,7 +610,7 @@ export function MemberDetailModal({
                     </span>
                     <span className="legend-item">
                       <span className="legend-dot cal-status-grace_catchup" aria-hidden="true" />{' '}
-                      Grace Catch-up
+                      Modo Gracia
                     </span>
                     <span className="legend-item">
                       <span className="legend-dot cal-status-missed" aria-hidden="true" /> Sin
@@ -639,7 +649,7 @@ export function MemberDetailModal({
                                       : 'Plan'}
                                 </span>
                                 {isGrace ? (
-                                  <span className="badge badge-neutral">Grace Catch-up</span>
+                                  <span className="badge badge-neutral">Modo Gracia</span>
                                 ) : null}
                               </div>
                             </li>

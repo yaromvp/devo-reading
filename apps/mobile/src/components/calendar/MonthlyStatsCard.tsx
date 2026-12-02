@@ -143,8 +143,8 @@ export function MonthlyStatsCard({ streak, summary }: MonthlyStatsCardProps) {
             <Text style={styles.graceNoteText}>
               Incluye {summary.graceCatchUpDays}{' '}
               {summary.graceCatchUpDays === 1
-                ? 'día recuperado con Grace Catch-up'
-                : 'días recuperados con Grace Catch-up'}
+                ? 'día recuperado con Modo Gracia'
+                : 'días recuperados con Modo Gracia'}
               .
             </Text>
           </View>

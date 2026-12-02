@@ -24,6 +24,7 @@ import {
   writeCachedProfile,
 } from '../offline/offlineCache';
 import { enqueueOfflineMutation } from '../offline/offlineQueue';
+import { cancelUserSync } from '../offline/syncEngine';
 
 export interface AuthActionResult {
   error: string | null;
@@ -357,6 +358,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await cancelDailyReadingReminders();
       if (signingOutUserId) {
+        // Cancelar cualquier sincronización en vuelo ANTES de limpiar AsyncStorage
+        cancelUserSync(signingOutUserId);
         await clearUserOfflineData(signingOutUserId);
       }
       const { error } = await supabase.auth.signOut({ scope: 'local' });

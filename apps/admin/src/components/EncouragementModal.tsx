@@ -46,11 +46,7 @@ export function EncouragementModal({
   const mailtoUrl = useMemo(() => {
     if (!member?.email) return null;
     const mailSubject = `Un saludo de ánimo desde ${groupName}`;
-    const params = new URLSearchParams({
-      subject: mailSubject,
-      body: message,
-    });
-    return `mailto:${encodeURIComponent(member.email)}?${params.toString()}`;
+    return `mailto:${encodeURIComponent(member.email)}?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(message)}`;
   }, [groupName, member?.email, message]);
 
   return (

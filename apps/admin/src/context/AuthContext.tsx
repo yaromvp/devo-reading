@@ -4,12 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import type { UserProfile } from '@reading-devo/shared';
-import { supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 interface AdminAuthActionResult {
   error: string | null;
@@ -44,6 +45,9 @@ function mapAuthErrorMessage(rawMessage: string): string {
   if (lower.includes('rate limit')) {
     return 'Demasiados intentos recientes. Espera un momento e inténtalo nuevamente.';
   }
+  if (lower.includes('failed to fetch') || lower.includes('network')) {
+    return 'No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.';
+  }
 
   return rawMessage;
 }
@@ -51,7 +55,9 @@ function mapAuthErrorMessage(rawMessage: string): string {
 async function fetchProfileById(userId: string) {
   return supabase
     .from('profiles')
-    .select('id, email, full_name, avatar_url, role, preferred_translation, daily_reminder_time, created_at')
+    .select(
+      'id, email, full_name, avatar_url, role, preferred_translation, daily_reminder_time, created_at, updated_at'
+    )
     .eq('id', userId)
     .maybeSingle<UserProfile>();
 }
@@ -62,44 +68,59 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
 
+  const profileRequestIdRef = useRef(0);
+
   const loadProfile = useCallback(async (userId: string) => {
+    const requestId = ++profileRequestIdRef.current;
     setProfileLoading(true);
     try {
       const { data, error } = await fetchProfileById(userId);
+      if (profileRequestIdRef.current !== requestId) return;
+
       if (error) {
         console.warn('[AdminAuth] Error cargando perfil:', error.message);
         setProfile(null);
         return;
       }
       setProfile(data ?? null);
+    } catch (err) {
+      if (profileRequestIdRef.current !== requestId) return;
+      console.warn('[AdminAuth] Excepción cargando perfil:', err);
+      setProfile(null);
     } finally {
-      setProfileLoading(false);
+      if (profileRequestIdRef.current === requestId) {
+        setProfileLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     let mounted = true;
-
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!mounted) return;
-        setSession(data.session ?? null);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!mounted) return;
-        setSession(null);
-        setLoading(false);
-      });
+    let resolvedInitial = false;
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!mounted) return;
+      resolvedInitial = true;
       setSession(nextSession ?? null);
       setLoading(false);
     });
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!mounted || resolvedInitial) return;
+        resolvedInitial = true;
+        setSession(data.session ?? null);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!mounted || resolvedInitial) return;
+        resolvedInitial = true;
+        setSession(null);
+        setLoading(false);
+      });
 
     return () => {
       mounted = false;
@@ -111,48 +132,46 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!userId) {
+      // Invalidar cualquier carga de perfil en vuelo tras cerrar sesión
+      profileRequestIdRef.current += 1;
       setProfile(null);
       setProfileLoading(false);
       return;
     }
 
-    let cancelled = false;
-    setProfileLoading(true);
-    fetchProfileById(userId)
-      .then(({ data, error }) => {
-        if (cancelled) return;
+    void loadProfile(userId);
+  }, [loadProfile, userId]);
+
+  const signIn = useCallback(
+    async (email: string, password: string): Promise<AdminAuthActionResult> => {
+      if (!isSupabaseConfigured) {
+        return {
+          error: 'Configuración de servidor incompleta. Verifica las variables de entorno del panel.',
+        };
+      }
+
+      try {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+
         if (error) {
-          console.warn('[AdminAuth] Error cargando perfil:', error.message);
-          setProfile(null);
-          return;
+          return { error: mapAuthErrorMessage(error.message) };
         }
-        setProfile(data ?? null);
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setProfileLoading(false);
-        }
-      });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
-
-  const signIn = useCallback(async (email: string, password: string): Promise<AdminAuthActionResult> => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password,
-    });
-
-    if (error) {
-      return { error: mapAuthErrorMessage(error.message) };
-    }
-
-    return { error: null };
-  }, []);
+        return { error: null };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'No se pudo iniciar sesión.';
+        return { error: mapAuthErrorMessage(message) };
+      }
+    },
+    []
+  );
 
   const signOut = useCallback(async (): Promise<AdminAuthActionResult> => {
+    // Invalidar cargas de perfil en vuelo antes de cerrar sesión
+    profileRequestIdRef.current += 1;
     try {
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) {

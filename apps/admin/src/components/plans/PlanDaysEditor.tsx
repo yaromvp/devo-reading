@@ -1,7 +1,8 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   BIBLE_BOOKS,
   BIBLE_BOOK_MAP,
+  MAX_BIBLE_CHAPTER_VERSES,
   createPlanTempId,
   formatPlanPortionLabel,
   getChapterVerseCount,
@@ -17,6 +18,26 @@ const DAYS_PER_PAGE = 25;
 const AT_BOOKS = BIBLE_BOOKS.filter((book) => book.testament === 'AT');
 const NT_BOOKS = BIBLE_BOOKS.filter((book) => book.testament === 'NT');
 
+// Memoizado a nivel de módulo para evitar recrear 66 <option> × N porciones en cada tecla
+const STATIC_BOOK_OPTGROUPS = (
+  <>
+    <optgroup label="Antiguo Testamento (39)">
+      {AT_BOOKS.map((b) => (
+        <option key={b.code} value={b.code}>
+          {b.name} ({b.chapters} cap.)
+        </option>
+      ))}
+    </optgroup>
+    <optgroup label="Nuevo Testamento (27)">
+      {NT_BOOKS.map((b) => (
+        <option key={b.code} value={b.code}>
+          {b.name} ({b.chapters} cap.)
+        </option>
+      ))}
+    </optgroup>
+  </>
+);
+
 function buildNumberRange(from: number, to: number): number[] {
   const list: number[] = [];
   for (let n = from; n <= to; n++) {
@@ -28,6 +49,7 @@ function buildNumberRange(from: number, to: number): number[] {
 interface PlanDaysEditorProps {
   days: PlanDayDraft[];
   highlightedDayNumber: number | null;
+  onClearHighlight?: () => void;
   disabled?: boolean;
   onChangeDays: (nextDays: PlanDayDraft[]) => void;
   onOpenGenerator: () => void;
@@ -78,6 +100,7 @@ function createDefaultPortion(previousDay?: PlanDayDraft): PlanPortionDraft {
 export function PlanDaysEditor({
   days,
   highlightedDayNumber,
+  onClearHighlight,
   disabled = false,
   onChangeDays,
   onOpenGenerator,
@@ -85,15 +108,29 @@ export function PlanDaysEditor({
 }: PlanDaysEditorProps) {
   const searchInputId = useId();
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [page, setPage] = useState(1);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-  const [expandedDevotionalIds, setExpandedDevotionalIds] = useState<Set<string>>(() => new Set());
+  // Estado explícito de apertura/cierre por día (permite colapsar incluso días con contenido devocional)
+  const [devotionalOpenOverrides, setDevotionalOpenOverrides] = useState<Record<string, boolean>>(
+    () => ({})
+  );
   const [verseEnabledPortionIds, setVerseEnabledPortionIds] = useState<Set<string>>(
     () => new Set()
   );
+  const daysRef = useRef(days);
+  daysRef.current = days;
+  const onClearHighlightRef = useRef(onClearHighlight);
+  onClearHighlightRef.current = onClearHighlight;
+
+  const dayIndexByTempId = useMemo(() => {
+    const map = new Map<string, number>();
+    days.forEach((d, idx) => map.set(d.tempId, idx));
+    return map;
+  }, [days]);
 
   const filteredDays = useMemo(() => {
-    const query = normalizeSearchText(searchTerm);
+    const query = normalizeSearchText(deferredSearchTerm);
     if (!query) return days;
 
     return days.filter((day) => {
@@ -112,7 +149,7 @@ export function PlanDaysEditor({
         );
       });
     });
-  }, [days, searchTerm]);
+  }, [days, deferredSearchTerm]);
 
   const totalPages = Math.max(1, Math.ceil(filteredDays.length / DAYS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
@@ -123,28 +160,43 @@ export function PlanDaysEditor({
     }
   }, [page, totalPages]);
 
+  // Navega una sola vez al día resaltado y desplaza la tarjeta a la vista sin secuestrar ediciones futuras
   useEffect(() => {
     if (highlightedDayNumber === null) return;
     setSearchTerm('');
-    const targetIdx = days.findIndex((d) => d.day_number === highlightedDayNumber);
+    const targetIdx = daysRef.current.findIndex((d) => d.day_number === highlightedDayNumber);
     if (targetIdx >= 0) {
       setPage(Math.floor(targetIdx / DAYS_PER_PAGE) + 1);
+      window.requestAnimationFrame(() => {
+        const el = document.querySelector(`[data-plan-day-number="${highlightedDayNumber}"]`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
     }
-  }, [days, highlightedDayNumber]);
+    const timer = window.setTimeout(() => {
+      onClearHighlightRef.current?.();
+    }, 3500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [highlightedDayNumber]);
 
   const visibleDays = useMemo(() => {
     const start = (safePage - 1) * DAYS_PER_PAGE;
     return filteredDays.slice(start, start + DAYS_PER_PAGE);
   }, [filteredDays, safePage]);
 
-  function toggleDevotional(tempId: string) {
-    setExpandedDevotionalIds((prev) => {
+  function toggleDevotional(tempId: string, currentlyOpen: boolean) {
+    setDevotionalOpenOverrides((prev) => ({
+      ...prev,
+      [tempId]: !currentlyOpen,
+    }));
+  }
+
+  function disableVerseSelector(portionTempId: string) {
+    setVerseEnabledPortionIds((prev) => {
+      if (!prev.has(portionTempId)) return prev;
       const next = new Set(prev);
-      if (next.has(tempId)) {
-        next.delete(tempId);
-      } else {
-        next.add(tempId);
-      }
+      next.delete(portionTempId);
       return next;
     });
   }
@@ -404,14 +456,14 @@ export function PlanDaysEditor({
           ) : (
             <div className="cms-days-list">
               {visibleDays.map((day, visibleIdx) => {
-                const realIdx = days.findIndex((d) => d.tempId === day.tempId);
+                const realIdx = dayIndexByTempId.get(day.tempId) ?? -1;
                 const hasDevotionalContent = Boolean(
                   day.devotional_title.trim() ||
                     day.devotional_text.trim() ||
                     day.memory_verse.trim()
                 );
                 const isDevotionalOpen =
-                  expandedDevotionalIds.has(day.tempId) || hasDevotionalContent;
+                  devotionalOpenOverrides[day.tempId] ?? hasDevotionalContent;
                 const isHighlighted = highlightedDayNumber === day.day_number;
 
                 const daySummaryText =
@@ -427,6 +479,7 @@ export function PlanDaysEditor({
                 return (
                   <article
                     key={day.tempId}
+                    data-plan-day-number={day.day_number}
                     className={`cms-day-card ${visibleIdx >= 4 ? 'cms-day-card-deferred' : ''} ${
                       isHighlighted ? 'highlighted' : ''
                     } ${day.portions.length === 0 ? 'has-warning' : ''}`}
@@ -443,7 +496,7 @@ export function PlanDaysEditor({
                           className="btn btn-ghost btn-sm"
                           aria-expanded={isDevotionalOpen}
                           aria-controls={devoPanelId}
-                          onClick={() => toggleDevotional(day.tempId)}
+                          onClick={() => toggleDevotional(day.tempId, isDevotionalOpen)}
                           disabled={disabled}
                         >
                           {isDevotionalOpen ? 'Ocultar devocional' : '+ Devocional'}
@@ -504,7 +557,8 @@ export function PlanDaysEditor({
                               portion.end_verse !== null ||
                               verseEnabledPortionIds.has(portion.tempId));
                           const maxVerses =
-                            getChapterVerseCount(portion.book_code, portion.start_chapter) ?? 176;
+                            getChapterVerseCount(portion.book_code, portion.start_chapter) ??
+                            MAX_BIBLE_CHAPTER_VERSES;
                           const startChapterOptions = buildNumberRange(1, maxChapters);
                           const endChapterOptions = buildNumberRange(
                             portion.start_chapter,
@@ -536,6 +590,7 @@ export function PlanDaysEditor({
                                     const nextCode = e.target.value;
                                     const nextBook = BIBLE_BOOK_MAP.get(nextCode);
                                     const nextMax = nextBook?.chapters ?? 1;
+                                    disableVerseSelector(portion.tempId);
                                     handleUpdatePortion(day.tempId, portion.tempId, (curr) => {
                                       const clampedStart = Math.min(curr.start_chapter, nextMax);
                                       const clampedEnd = Math.max(
@@ -553,20 +608,7 @@ export function PlanDaysEditor({
                                     });
                                   }}
                                 >
-                                  <optgroup label="Antiguo Testamento (39)">
-                                    {AT_BOOKS.map((b) => (
-                                      <option key={b.code} value={b.code}>
-                                        {b.name} ({b.chapters} cap.)
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                  <optgroup label="Nuevo Testamento (27)">
-                                    {NT_BOOKS.map((b) => (
-                                      <option key={b.code} value={b.code}>
-                                        {b.name} ({b.chapters} cap.)
-                                      </option>
-                                    ))}
-                                  </optgroup>
+                                  {STATIC_BOOK_OPTGROUPS}
                                 </select>
                               </div>
 
@@ -621,6 +663,9 @@ export function PlanDaysEditor({
                                   onChange={(e) => {
                                     const val =
                                       Number.parseInt(e.target.value, 10) || portion.start_chapter;
+                                    if (val !== portion.start_chapter) {
+                                      disableVerseSelector(portion.tempId);
+                                    }
                                     handleUpdatePortion(day.tempId, portion.tempId, (curr) => {
                                       const single = curr.start_chapter === val;
                                       return {

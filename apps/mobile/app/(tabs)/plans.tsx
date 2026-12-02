@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -54,12 +54,13 @@ export default function PlansScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<PlansFeedback | null>(null);
+  const hasLoadedOnceRef = useRef(false);
 
   const loadCatalog = useCallback(
     async (isRefresh = false) => {
       if (isRefresh) {
         setRefreshing(true);
-      } else {
+      } else if (!hasLoadedOnceRef.current) {
         setLoading(true);
       }
 
@@ -87,6 +88,7 @@ export default function PlansScreen() {
           setEnrollments(enrollmentsRes.data);
         }
       } finally {
+        hasLoadedOnceRef.current = true;
         setLoading(false);
         setRefreshing(false);
       }

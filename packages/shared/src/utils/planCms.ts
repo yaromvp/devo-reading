@@ -13,7 +13,11 @@ import type {
   PlanPortionDraft,
   PlanValidationIssue,
 } from '../types/views';
-import { getChapterVerseCount, normalizeSearchText } from './bible';
+import {
+  getChapterVerseCount,
+  MAX_BIBLE_CHAPTER_VERSES,
+  normalizeSearchText,
+} from './bible';
 import { formatPlanPortionLabel } from './plans';
 
 const VALID_PLAN_CATEGORIES: ReadonlySet<PlanCategory> = new Set([
@@ -311,12 +315,12 @@ export function buildChapterSequenceFromSelection(scope: PlanGeneratorScope): Ch
     endBookCode = scope.endBookCode;
   }
 
-  const startIdx = BIBLE_BOOKS.findIndex((b) => b.code === startBookCode);
-  const endIdx = BIBLE_BOOKS.findIndex((b) => b.code === endBookCode);
-  if (startIdx < 0 || endIdx < 0) return [];
+  const startBook = BIBLE_BOOK_MAP.get(startBookCode);
+  const endBook = BIBLE_BOOK_MAP.get(endBookCode);
+  if (!startBook || !endBook) return [];
 
-  const fromIdx = Math.min(startIdx, endIdx);
-  const toIdx = Math.max(startIdx, endIdx);
+  const fromIdx = Math.min(startBook.order - 1, endBook.order - 1);
+  const toIdx = Math.max(startBook.order - 1, endBook.order - 1);
   const chapters: ChapterRef[] = [];
 
   for (let i = fromIdx; i <= toIdx; i++) {
@@ -671,7 +675,8 @@ export function validatePlanDraft(
           continue;
         }
 
-        const maxVerses = getChapterVerseCount(book.code, portion.start_chapter) ?? 176;
+        const maxVerses =
+          getChapterVerseCount(book.code, portion.start_chapter) ?? MAX_BIBLE_CHAPTER_VERSES;
         const startV = portion.start_verse as number;
         if (!Number.isInteger(startV) || startV < 1 || startV > maxVerses) {
           issues.push({
@@ -727,7 +732,7 @@ function parseCsvRows(rawText: string, delimiter: string): string[][] {
       continue;
     }
 
-    if (ch === '"') {
+    if (ch === '"' && currentField.length === 0) {
       inQuotes = true;
     } else if (ch === delimiter) {
       currentRow.push(currentField.trim());
@@ -951,7 +956,7 @@ export function parsePlanImportCsv(csvText: string): PlanImportParseResult {
     }
 
     if (startVerse !== null) {
-      const maxVerses = getChapterVerseCount(book.code, startChapter) ?? 176;
+      const maxVerses = getChapterVerseCount(book.code, startChapter) ?? MAX_BIBLE_CHAPTER_VERSES;
       if (startVerse > maxVerses) {
         errors.push(
           `Línea ${lineNum}: versículo inicial ${startVerse} excede los ${maxVerses} versículos de ${book.name} ${startChapter}.`
@@ -1210,7 +1215,7 @@ export function parsePlanImportJson(jsonText: string): PlanImportParseResult {
       }
 
       if (startVerse !== null) {
-        const maxVerses = getChapterVerseCount(book.code, startChapter) ?? 176;
+        const maxVerses = getChapterVerseCount(book.code, startChapter) ?? MAX_BIBLE_CHAPTER_VERSES;
         if (startVerse > maxVerses) {
           errors.push(
             `Día ${dayNum}, porción #${pIdx + 1}: versículo inicial ${startVerse} supera ${maxVerses} en ${book.name} ${startChapter}.`
@@ -1247,7 +1252,22 @@ export function parsePlanImportJson(jsonText: string): PlanImportParseResult {
     }
   });
 
-  const sortedDays = renumberPlanDays([...parsedDays].sort((a, b) => a.day_number - b.day_number));
+  const rawDayNumbers = parsedDays.map((d) => d.day_number);
+  const uniqueRawDayNumbers = new Set(rawDayNumbers);
+  if (uniqueRawDayNumbers.size < rawDayNumbers.length) {
+    warnings.push(
+      'Se detectaron números de día duplicados en el JSON; se renumeraron secuencialmente.'
+    );
+  }
+  const sortedAsc = [...parsedDays].sort((a, b) => a.day_number - b.day_number);
+  const hasGaps = sortedAsc.some((d, idx) => d.day_number !== idx + 1);
+  if (hasGaps && uniqueRawDayNumbers.size === rawDayNumbers.length) {
+    warnings.push(
+      'Los números de día en el JSON tenían huecos o no iniciaban en 1; se renumeraron secuencialmente.'
+    );
+  }
+
+  const sortedDays = renumberPlanDays(sortedAsc);
   const summary = summarizePlanDraft(sortedDays);
 
   return {
@@ -1264,10 +1284,12 @@ export function parsePlanImportJson(jsonText: string): PlanImportParseResult {
 }
 
 function escapeCsvCell(value: string): string {
-  if (/[",\r\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
+  // Neutralizar inyección de fórmulas en Excel/Google Sheets (=, +, -, @, tab, CR)
+  const safeValue = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  if (/[",\r\n]/.test(safeValue)) {
+    return `"${safeValue.replace(/"/g, '""')}"`;
   }
-  return value;
+  return safeValue;
 }
 
 export function serializePlanToCsv(days: PlanDayDraft[]): string {

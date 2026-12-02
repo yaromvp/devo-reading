@@ -186,24 +186,29 @@ export async function fetchCalendarRangeData(
     const planTitlesById: Record<string, string> = {};
     let priorPlanLogs: DailyLog[] = [];
 
-    if (uniquePlanIds.length > 0) {
-      const { data: plansData } = await supabase
-        .from('reading_plans')
-        .select('id, title')
-        .in('id', uniquePlanIds)
-        .returns<Array<{ id: string; title: string }>>();
+    const [plansRes, portionsRes] = await Promise.all([
+      uniquePlanIds.length > 0
+        ? supabase
+            .from('reading_plans')
+            .select('id, title')
+            .in('id', uniquePlanIds)
+            .returns<Array<{ id: string; title: string }>>()
+        : Promise.resolve({ data: [] as Array<{ id: string; title: string }> }),
+      uniquePortionIds.length > 0
+        ? supabase
+            .from('plan_portions')
+            .select('id, plan_day_id')
+            .in('id', uniquePortionIds)
+            .returns<Array<{ id: string; plan_day_id: string }>>()
+        : Promise.resolve({ data: [] as Array<{ id: string; plan_day_id: string }> }),
+    ]);
 
-      for (const plan of plansData ?? []) {
-        planTitlesById[plan.id] = plan.title;
-      }
+    for (const plan of plansRes.data ?? []) {
+      planTitlesById[plan.id] = plan.title;
     }
 
     if (uniquePortionIds.length > 0) {
-      const { data: portionRows } = await supabase
-        .from('plan_portions')
-        .select('id, plan_day_id')
-        .in('id', uniquePortionIds)
-        .returns<Array<{ id: string; plan_day_id: string }>>();
+      const portionRows = portionsRes.data;
 
       const uniquePlanDayIds = Array.from(
         new Set((portionRows ?? []).map((row) => row.plan_day_id))
@@ -315,26 +320,50 @@ export async function fetchUserReadingDatesForStreak(userId: string): Promise<{
   }
 
   try {
-    const { data, error } = await supabase
-      .from('daily_logs')
-      .select('log_date')
-      .eq('user_id', userId)
-      .order('log_date', { ascending: false })
-      .returns<Array<{ log_date: string }>>();
+    const PAGE_SIZE = 1000;
+    const MAX_PAGES = 25;
+    const remoteRows: Array<{ id: string; log_date: string }> = [];
 
-    if (error) {
-      if (isLikelyNetworkError(error)) {
-        return readFromCache();
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const from = page * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+      const { data, error } = await supabase
+        .from('daily_logs')
+        .select('id, log_date')
+        .eq('user_id', userId)
+        .order('log_date', { ascending: false })
+        .range(from, to)
+        .returns<Array<{ id: string; log_date: string }>>();
+
+      if (error) {
+        if (isLikelyNetworkError(error)) {
+          return readFromCache();
+        }
+        return { dates: [], error: error.message };
       }
-      return { dates: [], error: error.message };
+
+      const batch = data ?? [];
+      remoteRows.push(...batch);
+      if (batch.length < PAGE_SIZE) {
+        break;
+      }
     }
 
-    const dates = (data ?? []).map((row) => row.log_date);
+    // Descontar eliminaciones pendientes offline y sumar creaciones pendientes offline
+    const deletedIds = new Set<string>();
+    const pendingDates: string[] = [];
     for (const item of queue) {
-      if (item.type === 'DAILY_LOG_CREATE_FREE' || item.type === 'DAILY_LOG_CREATE_PLAN') {
-        dates.push(item.payload.log.log_date);
+      if (item.type === 'DAILY_LOG_DELETE') {
+        deletedIds.add(item.payload.logId);
+      } else if (item.type === 'DAILY_LOG_CREATE_FREE' || item.type === 'DAILY_LOG_CREATE_PLAN') {
+        pendingDates.push(item.payload.log.log_date);
       }
     }
+
+    const dates = remoteRows
+      .filter((row) => !deletedIds.has(row.id))
+      .map((row) => row.log_date);
+    dates.push(...pendingDates);
 
     return { dates, error: null };
   } catch (err) {
@@ -536,7 +565,7 @@ export async function fetchGraceCatchUpPlans(
     return {
       activePlansCount: 0,
       behindPlans: [],
-      error: err instanceof Error ? err.message : 'No se pudo consultar Grace Catch-up.',
+      error: err instanceof Error ? err.message : 'No se pudo consultar Modo Gracia.',
     };
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   PLAN_CATEGORY_OPTIONS,
   TOTAL_BIBLE_CHAPTERS,
@@ -37,7 +37,7 @@ function downloadJsonFile(filename: string, content: string) {
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function PlansCmsPage() {
@@ -61,19 +61,32 @@ export function PlansCmsPage() {
   const [busyActionLabel, setBusyActionLabel] = useState<string | null>(null);
   const [planToDelete, setPlanToDelete] = useState<PlanCmsSummary | null>(null);
 
+  const loadRequestIdRef = useRef(0);
+
   const loadPlans = useCallback(async () => {
+    const requestId = ++loadRequestIdRef.current;
     setLoading(true);
     setLoadError(null);
-    const res = await fetchAdminPlans();
-    setLoading(false);
+    try {
+      const res = await fetchAdminPlans();
+      if (loadRequestIdRef.current !== requestId) return;
 
-    if (res.error) {
-      setLoadError(res.error);
+      if (res.error) {
+        setLoadError(res.error);
+        setPlans([]);
+        return;
+      }
+
+      setPlans(res.data);
+    } catch (err) {
+      if (loadRequestIdRef.current !== requestId) return;
+      setLoadError(err instanceof Error ? err.message : 'No se pudo cargar el catálogo de planes.');
       setPlans([]);
-      return;
+    } finally {
+      if (loadRequestIdRef.current === requestId) {
+        setLoading(false);
+      }
     }
-
-    setPlans(res.data);
   }, []);
 
   useEffect(() => {
@@ -109,32 +122,39 @@ export function PlansCmsPage() {
     setBusyActionLabel('publish');
     setFeedback(null);
 
-    const res = await togglePlanPublished(plan.id, nextPublished);
-    setBusyPlanId(null);
-    setBusyActionLabel(null);
+    try {
+      const res = await togglePlanPublished(plan.id, nextPublished);
+      if (res.error) {
+        setFeedback({ type: 'error', text: res.error });
+        return;
+      }
 
-    if (res.error) {
-      setFeedback({ type: 'error', text: res.error });
-      return;
+      setPlans((prev) =>
+        prev.map((item) =>
+          item.id === plan.id
+            ? {
+                ...item,
+                is_published: nextPublished,
+                updated_at: new Date().toISOString(),
+              }
+            : item
+        )
+      );
+      setFeedback({
+        type: 'success',
+        text: nextPublished
+          ? `"${plan.title}" fue publicado y ya aparece en la pestaña Planes de la app móvil.`
+          : `"${plan.title}" pasó a Borrador y se ocultó del catálogo móvil.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo actualizar el estado del plan.',
+      });
+    } finally {
+      setBusyPlanId(null);
+      setBusyActionLabel(null);
     }
-
-    setPlans((prev) =>
-      prev.map((item) =>
-        item.id === plan.id
-          ? {
-              ...item,
-              is_published: nextPublished,
-              updated_at: new Date().toISOString(),
-            }
-          : item
-      )
-    );
-    setFeedback({
-      type: 'success',
-      text: nextPublished
-        ? `"${plan.title}" fue publicado y ya aparece en la pestaña Planes de la app móvil.`
-        : `"${plan.title}" pasó a Borrador y se ocultó del catálogo móvil.`,
-    });
   }
 
   async function handleDuplicate(plan: PlanCmsSummary) {
@@ -143,46 +163,57 @@ export function PlansCmsPage() {
     setBusyActionLabel('duplicate');
     setFeedback(null);
 
-    const res = await duplicatePlan(plan.id, profile.id);
-    setBusyPlanId(null);
-    setBusyActionLabel(null);
+    try {
+      const res = await duplicatePlan(plan.id, profile.id);
+      if (res.error || !res.planId) {
+        setFeedback({ type: 'error', text: res.error ?? 'No se pudo duplicar el plan.' });
+        return;
+      }
 
-    if (res.error || !res.planId) {
-      setFeedback({ type: 'error', text: res.error ?? 'No se pudo duplicar el plan.' });
-      return;
+      await loadPlans();
+      setFeedback({
+        type: 'success',
+        text: `Se creó el borrador "${plan.title} (Copia)". Puedes editarlo antes de publicarlo.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo duplicar el plan.',
+      });
+    } finally {
+      setBusyPlanId(null);
+      setBusyActionLabel(null);
     }
-
-    await loadPlans();
-    setFeedback({
-      type: 'success',
-      text: `Se creó el borrador "${plan.title} (Copia)". Puedes editarlo antes de publicarlo.`,
-    });
   }
 
   async function handleExportJson(plan: PlanCmsSummary) {
     setBusyPlanId(plan.id);
     setBusyActionLabel('export');
-    const res = await fetchAdminPlanDetail(plan.id);
-    setBusyPlanId(null);
-    setBusyActionLabel(null);
+    try {
+      const res = await fetchAdminPlanDetail(plan.id);
+      if (res.error || !res.data) {
+        setFeedback({ type: 'error', text: res.error ?? 'No se pudo exportar el plan.' });
+        return;
+      }
 
-    if (res.error || !res.data) {
-      setFeedback({ type: 'error', text: res.error ?? 'No se pudo exportar el plan.' });
-      return;
+      const slug =
+        normalizeSearchText(plan.title)
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'plan';
+
+      downloadJsonFile(
+        `${slug}.json`,
+        serializePlanToJson(res.data.metadata, res.data.days)
+      );
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo exportar el plan.',
+      });
+    } finally {
+      setBusyPlanId(null);
+      setBusyActionLabel(null);
     }
-
-    const slug =
-      plan.title
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '') || 'plan';
-
-    downloadJsonFile(
-      `${slug}.json`,
-      serializePlanToJson(res.data.metadata, res.data.days)
-    );
   }
 
   async function executeDeletePlan(plan: PlanCmsSummary) {
@@ -191,20 +222,27 @@ export function PlansCmsPage() {
     setBusyActionLabel('delete');
     setFeedback(null);
 
-    const res = await deletePlan(plan.id);
-    setBusyPlanId(null);
-    setBusyActionLabel(null);
+    try {
+      const res = await deletePlan(plan.id);
+      if (res.error) {
+        setFeedback({ type: 'error', text: res.error });
+        return;
+      }
 
-    if (res.error) {
-      setFeedback({ type: 'error', text: res.error });
-      return;
+      setPlans((prev) => prev.filter((item) => item.id !== plan.id));
+      setFeedback({
+        type: 'success',
+        text: `El plan "${plan.title}" fue eliminado del catálogo.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo eliminar el plan.',
+      });
+    } finally {
+      setBusyPlanId(null);
+      setBusyActionLabel(null);
     }
-
-    setPlans((prev) => prev.filter((item) => item.id !== plan.id));
-    setFeedback({
-      type: 'success',
-      text: `El plan "${plan.title}" fue eliminado del catálogo.`,
-    });
   }
 
   if (view.kind === 'editor' && profile) {
@@ -587,7 +625,7 @@ export function PlansCmsPage() {
                 planToDelete.enrolled_users_count === 1
                   ? 'usuario inscrito'
                   : 'usuarios inscritos'
-              }. Sus inscripciones se eliminarán (aunque su historial de capítulos leídos y Biblia 66 se mantienen intactos). Si solo quieres ocultarlo del catálogo, te recomendamos cambiarlo a Borrador.`
+              }. Sus inscripciones se eliminarán (aunque su historial de capítulos leídos y Biblia se mantienen intactos). Si solo quieres ocultarlo del catálogo, te recomendamos cambiarlo a Borrador.`
             : 'Se eliminarán todos sus días y porciones configuradas.'
         }
         confirmLabel="Eliminar plan"

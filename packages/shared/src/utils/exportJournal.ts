@@ -4,8 +4,11 @@ import {
   addDaysToDateString,
   formatIsoDateParts,
   formatLongDateLabel,
+  formatMonthYearLabel,
   formatShortDateLabel,
+  getMonthDateBounds,
   parseIsoDateParts,
+  toLocalDateStringFromIsoOrTimestamp,
 } from './calendar';
 import type { PrayerFilterStatus } from './prayer';
 
@@ -47,36 +50,14 @@ export interface JournalExportDataset {
   prayers: PrayerRequest[];
 }
 
-const MONTHS_TITLE_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-] as const;
-
-function getLastDayOfMonth(year: number, monthIndex: number): number {
-  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
-}
-
 function buildMonthRange(year: number, monthIndex: number): ExportDateRange {
   const safeMonth = Math.min(11, Math.max(0, monthIndex));
-  const lastDay = getLastDayOfMonth(year, safeMonth);
-  const startDate = formatIsoDateParts(year, safeMonth + 1, 1);
-  const endDate = formatIsoDateParts(year, safeMonth + 1, lastDay);
-  const monthName = MONTHS_TITLE_ES[safeMonth] ?? String(safeMonth + 1);
+  const { startDate, endDate } = getMonthDateBounds(year, safeMonth);
   const mm = String(safeMonth + 1).padStart(2, '0');
   return {
     startDate,
     endDate,
-    label: `${monthName} ${year}`,
+    label: formatMonthYearLabel(year, safeMonth),
     fileSlug: `${year}-${mm}`,
   };
 }
@@ -140,10 +121,8 @@ export function resolveExportDateRange(
   };
 }
 
-function extractIsoDatePrefix(value?: string | null): string | null {
-  if (!value) return null;
-  const match = value.trim().match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : null;
+function extractLocalDateIso(value?: string | null): string | null {
+  return toLocalDateStringFromIsoOrTimestamp(value);
 }
 
 function isDateWithinRange(
@@ -190,8 +169,8 @@ export function filterExportDataset(params: {
           if (params.options.prayerStatusFilter === 'active' && prayer.is_answered) return false;
           if (params.options.prayerStatusFilter === 'answered' && !prayer.is_answered) return false;
 
-          const createdDate = extractIsoDatePrefix(prayer.created_at);
-          const answeredDate = extractIsoDatePrefix(prayer.answered_at);
+          const createdDate = extractLocalDateIso(prayer.created_at);
+          const answeredDate = extractLocalDateIso(prayer.answered_at);
           return (
             isDateWithinRange(createdDate, range.startDate, range.endDate) ||
             isDateWithinRange(answeredDate, range.startDate, range.endDate)
@@ -199,6 +178,11 @@ export function filterExportDataset(params: {
         })
         .sort((a, b) => {
           if (a.is_answered !== b.is_answered) return a.is_answered ? 1 : -1;
+          if (a.is_answered && b.is_answered) {
+            const aDate = a.answered_at ?? a.created_at;
+            const bDate = b.answered_at ?? b.created_at;
+            if (aDate !== bDate) return bDate.localeCompare(aDate);
+          }
           return b.created_at.localeCompare(a.created_at);
         })
     : [];
@@ -207,7 +191,7 @@ export function filterExportDataset(params: {
     userName: params.userName?.trim() || 'Mi Diario Espiritual',
     periodLabel: range.label,
     fileSlug: range.fileSlug,
-    generatedAtIso: params.generatedAtIso ?? todayIso,
+    generatedAtIso: extractLocalDateIso(params.generatedAtIso) ?? todayIso,
     includeSoapNotes: params.options.includeSoapNotes,
     includePrayers: params.options.includePrayers,
     notes: filteredNotes,
@@ -233,11 +217,16 @@ export function buildExportFilename(
 export function buildJournalMarkdown(dataset: JournalExportDataset): string {
   const lines: string[] = [];
 
+  const formatIndentedMarkdown = (text: string) =>
+    text.trim().replace(/\r\n/g, '\n').replace(/\n/g, '\n    ');
+
+  const generatedDateIso = extractLocalDateIso(dataset.generatedAtIso) ?? dataset.generatedAtIso;
+
   lines.push('# Diario Espiritual — Reading Devo');
   lines.push('');
   lines.push(`- **Usuario:** ${dataset.userName}`);
   lines.push(`- **Período:** ${dataset.periodLabel}`);
-  lines.push(`- **Generado:** ${formatLongDateLabel(dataset.generatedAtIso)}`);
+  lines.push(`- **Generado:** ${formatLongDateLabel(generatedDateIso)}`);
 
   const summaryParts: string[] = [];
   if (dataset.includeSoapNotes) {
@@ -280,7 +269,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
 
         if (note.scripture?.trim()) {
           lines.push('**S — Escritura**');
-          lines.push(`> ${note.scripture.trim().replace(/\n/g, '\n> ')}`);
+          lines.push(`> ${note.scripture.trim().replace(/\r\n/g, '\n').replace(/\n/g, '\n> ')}`);
           lines.push('');
         }
 
@@ -329,7 +318,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
         lines.push(`### Peticiones activas (${activePrayers.length})`);
         lines.push('');
         for (const prayer of activePrayers) {
-          const createdDate = extractIsoDatePrefix(prayer.created_at);
+          const createdDate = extractLocalDateIso(prayer.created_at);
           lines.push(`- **${prayer.title.trim()}**`);
           if (prayer.linked_passage?.trim()) {
             lines.push(`  - *Pasaje:* ${prayer.linked_passage.trim()}`);
@@ -338,7 +327,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
             lines.push(`  - *Fecha:* ${formatShortDateLabel(createdDate)}`);
           }
           if (prayer.details?.trim()) {
-            lines.push(`  - *Detalles:* ${prayer.details.trim()}`);
+            lines.push(`  - *Detalles:* ${formatIndentedMarkdown(prayer.details)}`);
           }
         }
         lines.push('');
@@ -348,7 +337,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
         lines.push(`### Oraciones contestadas (${answeredPrayers.length})`);
         lines.push('');
         for (const prayer of answeredPrayers) {
-          const answeredDate = extractIsoDatePrefix(prayer.answered_at);
+          const answeredDate = extractLocalDateIso(prayer.answered_at);
           lines.push(`- ✅ **${prayer.title.trim()}**`);
           if (prayer.linked_passage?.trim()) {
             lines.push(`  - *Pasaje:* ${prayer.linked_passage.trim()}`);
@@ -357,10 +346,10 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
             lines.push(`  - *Contestada el:* ${formatShortDateLabel(answeredDate)}`);
           }
           if (prayer.details?.trim()) {
-            lines.push(`  - *Petición:* ${prayer.details.trim()}`);
+            lines.push(`  - *Petición:* ${formatIndentedMarkdown(prayer.details)}`);
           }
           if (prayer.testimony?.trim()) {
-            lines.push(`  - *Testimonio:* ${prayer.testimony.trim()}`);
+            lines.push(`  - *Testimonio:* ${formatIndentedMarkdown(prayer.testimony)}`);
           }
         }
         lines.push('');
@@ -439,8 +428,8 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
 
   const prayerCardsHtml = dataset.prayers
     .map((prayer) => {
-      const createdDate = extractIsoDatePrefix(prayer.created_at);
-      const answeredDate = extractIsoDatePrefix(prayer.answered_at);
+      const createdDate = extractLocalDateIso(prayer.created_at);
+      const answeredDate = extractLocalDateIso(prayer.answered_at);
       const statusBadge = prayer.is_answered
         ? `<span class="status-badge status-answered">✓ Contestada${answeredDate ? ` · ${escapeHtml(formatShortDateLabel(answeredDate))}` : ''}</span>`
         : '<span class="status-badge status-active">En oración</span>';
@@ -686,7 +675,7 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
     <h1>Diario Espiritual</h1>
     <p class="subtitle">${escapeHtml(dataset.userName)} · ${escapeHtml(dataset.periodLabel)}</p>
     <div class="meta-grid">
-      <div class="stat-pill">Generado: <strong>${escapeHtml(formatLongDateLabel(dataset.generatedAtIso))}</strong></div>
+      <div class="stat-pill">Generado: <strong>${escapeHtml(formatLongDateLabel(extractLocalDateIso(dataset.generatedAtIso) ?? dataset.generatedAtIso))}</strong></div>
       ${
         dataset.includeSoapNotes
           ? `<div class="stat-pill">Notas SOAP: <strong>${dataset.notes.length}</strong></div>`

@@ -293,6 +293,20 @@ export async function reconcileReminderWithProfile(
   const info = await getReminderRuntimeInfo();
   if (info.permissionState === 'granted') {
     const hhmm = `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`;
+    try {
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      const matching = scheduled.filter(
+        (req) => req.content?.data?.kind === DAILY_REMINDER_KIND
+      );
+      if (matching.length === 1) {
+        const trigger = matching[0].trigger as { hour?: number; minute?: number } | null;
+        if (trigger?.hour === parsed.hour && trigger?.minute === parsed.minute) {
+          return;
+        }
+      }
+    } catch {
+      // Si falla la inspección, reprogramar normalmente
+    }
     await scheduleDailyReadingReminder(hhmm, { promptForPermission: false });
   }
 }

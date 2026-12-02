@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -115,8 +115,8 @@ export function BookChaptersModal({
         const cov = item.verseCoverage;
         const partialIds = item.partialVerseLogs.map((l) => l.id);
         const detailMessage = cov
-          ? `Leíste ${cov.coveredVersesCount}/${cov.totalVerses} versículos (v. ${cov.coveredRangesSummary}). Faltan: v. ${cov.missingRangesSummary}. Cuando completes todos los versículos o lo marques completo, contará en Biblia 66.`
-          : `Tienes registrados solo versículos en este capítulo. Cuando completes todos sus versículos o lo marques completo, contará en Biblia 66.`;
+          ? `Leíste ${cov.coveredVersesCount}/${cov.totalVerses} versículos (v. ${cov.coveredRangesSummary}). Faltan: v. ${cov.missingRangesSummary}. Cuando completes todos los versículos o lo marques completo, contará en Biblia.`
+          : `Tienes registrados solo versículos en este capítulo. Cuando completes todos sus versículos o lo marques completo, contará en Biblia.`;
 
         setPendingConfirm({
           title: `${passageLabel} (lectura parcial)`,
@@ -558,65 +558,70 @@ export function BookChaptersModal({
               </View>
             ) : null}
 
-            {/* Cuadrícula interactiva de capítulos */}
-            <ScrollView
+            {/* Cuadrícula interactiva virtualizada de capítulos (rápida incluso en Salmos 150) */}
+            <FlatList
               style={styles.gridScroll}
               contentContainerStyle={styles.gridContent}
+              data={chaptersGrid}
+              keyExtractor={(item) => String(item.chapter)}
+              numColumns={5}
+              columnWrapperStyle={styles.chaptersRow}
+              initialNumToRender={35}
+              maxToRenderPerBatch={35}
+              windowSize={7}
               showsVerticalScrollIndicator
-            >
-              <View style={styles.chaptersGrid}>
-                {chaptersGrid.map((item) => {
-                  const visual = getChapterCellVisualStyle(item.source, isDark);
-                  const isBusy = busyChapter === item.chapter;
+              extraData={{ busyChapter, markingRemaining, isDark }}
+              renderItem={({ item }) => {
+                const visual = getChapterCellVisualStyle(item.source, isDark);
+                const isBusy = busyChapter === item.chapter;
 
-                  return (
-                    <Pressable
-                      key={item.chapter}
-                      style={({ pressed }) => [
-                        styles.chapterCell,
-                        {
-                          backgroundColor: visual.backgroundColor,
-                          borderColor: visual.borderColor,
-                        },
-                        pressed && styles.chapterCellPressed,
-                      ]}
-                      onPress={() => handlePressChapter(item)}
-                      disabled={busyChapter !== null || markingRemaining}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${book.name} capítulo ${item.chapter}, ${visual.label}`}
-                    >
-                      {isBusy ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={
-                            item.source === 'plan' || item.source === 'both'
-                              ? colors.onPrimary
-                              : colors.primaryText
-                          }
-                        />
-                      ) : (
-                        <>
-                          <Text style={[styles.chapterNumber, { color: visual.textColor }]}>
-                            {item.chapter}
-                          </Text>
-                          {visual.dotColor ? (
-                            <View
-                              style={[styles.sourceDot, { backgroundColor: visual.dotColor }]}
-                            />
-                          ) : null}
-                        </>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <Text style={styles.footerTip}>
-                {tapMode === 'read'
-                  ? `Toca cualquier número para abrir ese capítulo de ${book.name} en el lector bíblico.`
-                  : 'Toca un capítulo pendiente para marcarlo como lectura libre de hoy, o toca un capítulo leído para desmarcarlo.'}
-              </Text>
-            </ScrollView>
+                return (
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.chapterCell,
+                      {
+                        backgroundColor: visual.backgroundColor,
+                        borderColor: visual.borderColor,
+                      },
+                      pressed && styles.chapterCellPressed,
+                    ]}
+                    onPress={() => handlePressChapter(item)}
+                    disabled={busyChapter !== null || markingRemaining}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${book.name} capítulo ${item.chapter}, ${visual.label}`}
+                  >
+                    {isBusy ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={
+                          item.source === 'plan' || item.source === 'both'
+                            ? colors.onPrimary
+                            : colors.primaryText
+                        }
+                      />
+                    ) : (
+                      <>
+                        <Text style={[styles.chapterNumber, { color: visual.textColor }]}>
+                          {item.chapter}
+                        </Text>
+                        {visual.dotColor ? (
+                          <View
+                            style={[styles.sourceDot, { backgroundColor: visual.dotColor }]}
+                          />
+                        ) : null}
+                      </>
+                    )}
+                  </Pressable>
+                );
+              }}
+              ListFooterComponent={
+                <Text style={styles.footerTip}>
+                  {tapMode === 'read'
+                    ? `Toca cualquier número para abrir ese capítulo de ${book.name} en el lector bíblico.`
+                    : 'Toca un capítulo pendiente para marcarlo como lectura libre de hoy, o toca un capítulo leído para desmarcarlo.'}
+                </Text>
+              }
+            />
           </>
         ) : null}
       </SafeAreaView>
@@ -893,15 +898,14 @@ function createStyles(colors: ThemeColors) {
       paddingBottom: 28,
       gap: 14,
     },
-    chaptersGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      marginHorizontal: -4,
+    chaptersRow: {
+      justifyContent: 'flex-start',
+      gap: 8,
+      marginBottom: 8,
     },
     chapterCell: {
-      width: '18%',
-      marginHorizontal: '1%',
-      marginBottom: 8,
+      flex: 1,
+      maxWidth: '18.5%',
       aspectRatio: 1.08,
       borderRadius: 11,
       borderWidth: 1,

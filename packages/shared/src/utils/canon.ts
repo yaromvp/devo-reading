@@ -10,27 +10,21 @@ import type {
   CanonSectionProgress,
   CanonTestamentSummary,
 } from '../types/views';
-import { evaluateChapterVerseCoverage, isFullChapterLog } from './bible';
-import { addDaysToDateString, diffCalendarDays, parseIsoDateParts } from './calendar';
-import { calculateCanonProgress } from './progress';
+import {
+  evaluateChapterCompletionFast,
+  evaluateChapterVerseCoverage,
+  getChapterVerseCount,
+  isFullChapterLog,
+} from './bible';
+import {
+  addDaysToDateString,
+  diffCalendarDays,
+  MONTHS_SHORT_ES,
+  parseIsoDateParts,
+} from './calendar';
 
 const PACE_WINDOW_DAYS = 30;
 const MAX_PROJECTION_DAYS = 3650; // 10 años
-
-const MONTHS_SHORT_CAP_ES = [
-  'ene',
-  'feb',
-  'mar',
-  'abr',
-  'may',
-  'jun',
-  'jul',
-  'ago',
-  'sep',
-  'oct',
-  'nov',
-  'dic',
-] as const;
 
 /**
  * Filtra los registros de lectura según el alcance de la Vista Anual:
@@ -163,17 +157,19 @@ export function calculateCanonPaceProjection(
 
   // Construir eventos de capítulos completados: (log_date, book_code, chapter)
   const completedEvents: Array<{ logDate: string; bookCode: string; chapter: number }> = [];
+  const fullCompletedChapterKeys = new Set<string>();
   const partialLogsByChapter = new Map<string, DailyLog[]>();
 
   for (const log of validLogs) {
+    const key = `${log.book_code}:${log.chapter}`;
     if (isFullChapterLog(log)) {
+      fullCompletedChapterKeys.add(key);
       completedEvents.push({
         logDate: log.log_date,
         bookCode: log.book_code,
         chapter: log.chapter,
       });
     } else {
-      const key = `${log.book_code}:${log.chapter}`;
       let bucket = partialLogsByChapter.get(key);
       if (!bucket) {
         bucket = [];
@@ -183,16 +179,33 @@ export function calculateCanonPaceProjection(
     }
   }
 
-  // Detectar capítulos completados por partes y asignarles la fecha en la que alcanzaron el 100%
-  for (const chapterLogs of partialLogsByChapter.values()) {
+  // Detectar capítulos completados por partes en O(K + V) sin duplicar capítulos con log completo
+  for (const [chapterKey, chapterLogs] of partialLogsByChapter.entries()) {
+    if (fullCompletedChapterKeys.has(chapterKey)) continue;
+
     const sortedAsc = [...chapterLogs].sort((a, b) => a.log_date.localeCompare(b.log_date));
     const { book_code: bookCode, chapter } = sortedAsc[0];
-    const accumulated: DailyLog[] = [];
+    const totalVerses = getChapterVerseCount(bookCode, chapter);
+    if (!totalVerses) continue;
+
+    const covered = new Uint8Array(totalVerses + 1);
+    let coveredCount = 0;
 
     for (const log of sortedAsc) {
-      accumulated.push(log);
-      const coverage = evaluateChapterVerseCoverage(bookCode, chapter, accumulated);
-      if (coverage?.isComplete) {
+      if (log.start_verse == null || !Number.isInteger(log.start_verse)) continue;
+      const rawEnd = log.end_verse ?? log.start_verse;
+      if (!Number.isInteger(rawEnd)) continue;
+
+      const from = Math.max(1, Math.min(log.start_verse, rawEnd));
+      const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
+      for (let verse = from; verse <= to; verse++) {
+        if (covered[verse] === 0) {
+          covered[verse] = 1;
+          coveredCount += 1;
+        }
+      }
+
+      if (coveredCount === totalVerses) {
         completedEvents.push({
           logDate: log.log_date,
           bookCode,
@@ -283,24 +296,9 @@ export function calculateCanonOverview(
   logs: DailyLog[],
   todayIso: string
 ): CanonOverviewStats {
-  const { books, totalChaptersCompleted, overallPercentage } = calculateCanonProgress(logs);
+  // Una sola pasada de agrupación por (book_code, chapter) para evitar escaneos duplicados
+  const logsByBookChapter = new Map<string, Map<number, DailyLog[]>>();
 
-  let completedBooksCount = 0;
-  let inProgressBooksCount = 0;
-  let notStartedBooksCount = 0;
-
-  for (const book of books) {
-    if (book.completedChapters >= book.totalChapters && book.totalChapters > 0) {
-      completedBooksCount += 1;
-    } else if (book.completedChapters > 0) {
-      inProgressBooksCount += 1;
-    } else {
-      notStartedBooksCount += 1;
-    }
-  }
-
-  // Contar capítulos completados únicos (capítulo completo o completado por partes) por origen plan/libre
-  const logsByChapterKey = new Map<string, DailyLog[]>();
   for (const log of logs) {
     const book = BIBLE_BOOK_MAP.get(log.book_code);
     if (!book) continue;
@@ -308,34 +306,74 @@ export function calculateCanonOverview(
       continue;
     }
 
-    const key = `${log.book_code}:${log.chapter}`;
-    let bucket = logsByChapterKey.get(key);
+    let bookChaptersMap = logsByBookChapter.get(log.book_code);
+    if (!bookChaptersMap) {
+      bookChaptersMap = new Map<number, DailyLog[]>();
+      logsByBookChapter.set(log.book_code, bookChaptersMap);
+    }
+    let bucket = bookChaptersMap.get(log.chapter);
     if (!bucket) {
       bucket = [];
-      logsByChapterKey.set(key, bucket);
+      bookChaptersMap.set(log.chapter, bucket);
     }
     bucket.push(log);
   }
 
+  let totalChaptersCompleted = 0;
+  let completedBooksCount = 0;
+  let inProgressBooksCount = 0;
+  let notStartedBooksCount = 0;
   let uniquePlanChapters = 0;
   let uniqueFreeOnlyChapters = 0;
 
-  for (const chapterLogs of logsByChapterKey.values()) {
-    const { book_code: bookCode, chapter } = chapterLogs[0];
-    const coverage = evaluateChapterVerseCoverage(bookCode, chapter, chapterLogs);
-    if (!coverage?.isComplete) continue;
+  const books: BookProgress[] = BIBLE_BOOKS.map((book) => {
+    const bookChaptersMap = logsByBookChapter.get(book.code);
+    let completedChapters = 0;
 
-    const relevantLogs = coverage.completedViaFullLog
-      ? chapterLogs.filter((l) => isFullChapterLog(l))
-      : chapterLogs;
+    if (bookChaptersMap) {
+      for (const [chapter, chapterLogs] of bookChaptersMap.entries()) {
+        const completion = evaluateChapterCompletionFast(book.code, chapter, chapterLogs);
+        if (!completion.isComplete) continue;
 
-    const hasPlan = relevantLogs.some((l) => !l.is_free_reading);
-    if (hasPlan) {
-      uniquePlanChapters += 1;
-    } else {
-      uniqueFreeOnlyChapters += 1;
+        completedChapters += 1;
+
+        const hasPlan = completion.completedViaFullLog
+          ? chapterLogs.some((l) => isFullChapterLog(l) && !l.is_free_reading)
+          : chapterLogs.some((l) => !l.is_free_reading);
+
+        if (hasPlan) {
+          uniquePlanChapters += 1;
+        } else {
+          uniqueFreeOnlyChapters += 1;
+        }
+      }
     }
-  }
+
+    totalChaptersCompleted += completedChapters;
+
+    if (completedChapters >= book.chapters && book.chapters > 0) {
+      completedBooksCount += 1;
+    } else if (completedChapters > 0) {
+      inProgressBooksCount += 1;
+    } else {
+      notStartedBooksCount += 1;
+    }
+
+    return {
+      code: book.code,
+      name: book.name,
+      shortName: book.shortName,
+      testament: book.testament,
+      section: book.section,
+      totalChapters: book.chapters,
+      completedChapters,
+      percentage: Math.round((completedChapters / book.chapters) * 100),
+    };
+  });
+
+  const overallPercentage = Number(
+    ((totalChaptersCompleted / TOTAL_BIBLE_CHAPTERS) * 100).toFixed(1)
+  );
 
   const oldTestament = buildTestamentSummary(books, 'AT');
   const newTestament = buildTestamentSummary(books, 'NT');
@@ -479,7 +517,7 @@ export function buildBookChaptersGrid(
 export function formatEstimatedCompletionDate(dateIso: string): string {
   const parts = parseIsoDateParts(dateIso);
   if (!parts) return dateIso;
-  const month = MONTHS_SHORT_CAP_ES[parts.month - 1] ?? '';
+  const month = MONTHS_SHORT_ES[parts.month - 1] ?? '';
   return `${month} ${parts.year}`;
 }
 

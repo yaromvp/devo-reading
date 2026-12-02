@@ -11,6 +11,7 @@ import {
   type ChapterVerseCoverage,
   type DailyLog,
   type DevotionalNote,
+  type VerseRange,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
 import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
@@ -52,6 +53,23 @@ export interface LogFreeReadingRangeParams {
 export interface LogFreeReadingRangeResult {
   data: DailyLog[];
   skippedChapters: number[];
+  queuedOffline?: boolean;
+  error: string | null;
+}
+
+export interface LogFreeReadingVerseRangesParams {
+  userId: string;
+  bookCode: string;
+  chapter: number;
+  ranges: VerseRange[];
+  logDate?: string;
+  existingSignatures?: string[];
+}
+
+export interface LogFreeReadingVerseRangesResult {
+  data: DailyLog[];
+  skippedRanges: VerseRange[];
+  alreadyCoveredByFullChapter: boolean;
   queuedOffline?: boolean;
   error: string | null;
 }
@@ -448,6 +466,288 @@ export async function logFreeReadingRange(
       data: [],
       skippedChapters: [],
       error: err instanceof Error ? err.message : 'No se pudo registrar la lectura.',
+    };
+  }
+}
+
+/**
+ * Registra uno o varios rangos contiguos de versículos de un mismo capítulo en Lectura Libre
+ * (`daily_logs`, `is_free_reading = true`) en un solo lote (online u offline).
+ * Evita duplicados exactos y avisa si el capítulo completo ya fue marcado hoy.
+ */
+export async function logFreeReadingVerseRanges(
+  params: LogFreeReadingVerseRangesParams
+): Promise<LogFreeReadingVerseRangesResult> {
+  const book = BIBLE_BOOK_MAP.get(params.bookCode);
+  if (!book) {
+    return {
+      data: [],
+      skippedRanges: [],
+      alreadyCoveredByFullChapter: false,
+      error: 'El libro seleccionado no es válido.',
+    };
+  }
+
+  const maxVerses = getChapterVerseCount(params.bookCode, params.chapter);
+  if (!maxVerses) {
+    return {
+      data: [],
+      skippedRanges: [],
+      alreadyCoveredByFullChapter: false,
+      error: `El capítulo ${params.chapter} no existe en ${book.name}.`,
+    };
+  }
+
+  const normalizedRanges: VerseRange[] = [];
+  const seenInputSignatures = new Set<string>();
+
+  for (const rawRange of params.ranges) {
+    const checked = normalizeVerseRange(rawRange.startVerse, rawRange.endVerse, maxVerses);
+    if (checked.error || checked.startVerse == null) {
+      return {
+        data: [],
+        skippedRanges: [],
+        alreadyCoveredByFullChapter: false,
+        error: checked.error ?? 'Rango de versículos inválido.',
+      };
+    }
+
+    const sig = buildDailyLogSignature(
+      params.bookCode,
+      params.chapter,
+      checked.startVerse,
+      checked.endVerse
+    );
+    if (!seenInputSignatures.has(sig)) {
+      seenInputSignatures.add(sig);
+      normalizedRanges.push({
+        startVerse: checked.startVerse,
+        endVerse: checked.endVerse,
+      });
+    }
+  }
+
+  if (normalizedRanges.length === 0) {
+    return {
+      data: [],
+      skippedRanges: [],
+      alreadyCoveredByFullChapter: false,
+      error: null,
+    };
+  }
+
+  const logDate = params.logDate ?? getLocalDateString();
+  const fullChapterSignature = buildDailyLogSignature(params.bookCode, params.chapter, null, null);
+
+  const enqueueOfflineRanges = async (): Promise<LogFreeReadingVerseRangesResult> => {
+    const [cachedLogs, queue] = await Promise.all([
+      readCachedDailyLogs(params.userId),
+      readOfflineQueue(params.userId),
+    ]);
+    const localChapterLogs = applyPendingDailyLogMutations(cachedLogs, queue).filter(
+      (row) =>
+        row.book_code === params.bookCode &&
+        row.chapter === params.chapter &&
+        row.log_date === logDate
+    );
+
+    const alreadyLoggedSignatures = new Set<string>([
+      ...(params.existingSignatures ?? []),
+      ...localChapterLogs.map((row) =>
+        buildDailyLogSignature(params.bookCode, row.chapter, row.start_verse, row.end_verse)
+      ),
+    ]);
+
+    if (alreadyLoggedSignatures.has(fullChapterSignature)) {
+      return {
+        data: [],
+        skippedRanges: normalizedRanges,
+        alreadyCoveredByFullChapter: true,
+        queuedOffline: true,
+        error: null,
+      };
+    }
+
+    const rangesToInsert: VerseRange[] = [];
+    const skippedRanges: VerseRange[] = [];
+    for (const range of normalizedRanges) {
+      const sig = buildDailyLogSignature(
+        params.bookCode,
+        params.chapter,
+        range.startVerse,
+        range.endVerse
+      );
+      if (alreadyLoggedSignatures.has(sig)) {
+        skippedRanges.push(range);
+      } else {
+        rangesToInsert.push(range);
+      }
+    }
+
+    if (rangesToInsert.length === 0) {
+      return {
+        data: [],
+        skippedRanges,
+        alreadyCoveredByFullChapter: false,
+        queuedOffline: true,
+        error: null,
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const createdLogs: DailyLog[] = rangesToInsert.map((range) => ({
+      id: generateUuidV4(),
+      user_id: params.userId,
+      plan_id: null,
+      plan_portion_id: null,
+      book_code: params.bookCode,
+      chapter: params.chapter,
+      start_verse: range.startVerse,
+      end_verse: range.endVerse,
+      log_date: logDate,
+      is_free_reading: true,
+      created_at: nowIso,
+    }));
+
+    await mergeCachedDailyLogs(params.userId, createdLogs);
+    for (const log of createdLogs) {
+      await enqueueOfflineMutation(params.userId, log.id, {
+        type: 'DAILY_LOG_CREATE_FREE',
+        payload: { log },
+      });
+    }
+
+    return {
+      data: createdLogs,
+      skippedRanges,
+      alreadyCoveredByFullChapter: false,
+      queuedOffline: true,
+      error: null,
+    };
+  };
+
+  if (!getGlobalOnlineState()) {
+    return enqueueOfflineRanges();
+  }
+
+  try {
+    const { data: existingRows, error: fetchError } = await supabase
+      .from('daily_logs')
+      .select('chapter, start_verse, end_verse')
+      .eq('user_id', params.userId)
+      .eq('book_code', params.bookCode)
+      .eq('chapter', params.chapter)
+      .eq('log_date', logDate)
+      .returns<
+        Array<{ chapter: number; start_verse?: number | null; end_verse?: number | null }>
+      >();
+
+    if (fetchError) {
+      if (isLikelyNetworkError(fetchError)) {
+        return enqueueOfflineRanges();
+      }
+      return {
+        data: [],
+        skippedRanges: [],
+        alreadyCoveredByFullChapter: false,
+        error: fetchError.message,
+      };
+    }
+
+    const alreadyLoggedSignatures = new Set<string>([
+      ...(params.existingSignatures ?? []),
+      ...(existingRows ?? []).map((row) =>
+        buildDailyLogSignature(params.bookCode, row.chapter, row.start_verse, row.end_verse)
+      ),
+    ]);
+
+    if (alreadyLoggedSignatures.has(fullChapterSignature)) {
+      return {
+        data: [],
+        skippedRanges: normalizedRanges,
+        alreadyCoveredByFullChapter: true,
+        queuedOffline: false,
+        error: null,
+      };
+    }
+
+    const rangesToInsert: VerseRange[] = [];
+    const skippedRanges: VerseRange[] = [];
+
+    for (const range of normalizedRanges) {
+      const sig = buildDailyLogSignature(
+        params.bookCode,
+        params.chapter,
+        range.startVerse,
+        range.endVerse
+      );
+      if (alreadyLoggedSignatures.has(sig)) {
+        skippedRanges.push(range);
+      } else {
+        rangesToInsert.push(range);
+      }
+    }
+
+    if (rangesToInsert.length === 0) {
+      return {
+        data: [],
+        skippedRanges,
+        alreadyCoveredByFullChapter: false,
+        queuedOffline: false,
+        error: null,
+      };
+    }
+
+    const rows = rangesToInsert.map((range) => ({
+      id: generateUuidV4(),
+      user_id: params.userId,
+      book_code: params.bookCode,
+      chapter: params.chapter,
+      start_verse: range.startVerse,
+      end_verse: range.endVerse,
+      log_date: logDate,
+      is_free_reading: true,
+      plan_id: null,
+      plan_portion_id: null,
+    }));
+
+    const { data: inserted, error: insertError } = await supabase
+      .from('daily_logs')
+      .insert(rows)
+      .select('*')
+      .returns<DailyLog[]>();
+
+    if (insertError) {
+      if (isLikelyNetworkError(insertError)) {
+        return enqueueOfflineRanges();
+      }
+      return {
+        data: [],
+        skippedRanges,
+        alreadyCoveredByFullChapter: false,
+        error: insertError.message,
+      };
+    }
+
+    const saved = inserted ?? [];
+    await mergeCachedDailyLogs(params.userId, saved);
+
+    return {
+      data: saved,
+      skippedRanges,
+      alreadyCoveredByFullChapter: false,
+      queuedOffline: false,
+      error: null,
+    };
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return enqueueOfflineRanges();
+    }
+    return {
+      data: [],
+      skippedRanges: [],
+      alreadyCoveredByFullChapter: false,
+      error: err instanceof Error ? err.message : 'No se pudieron registrar los versículos.',
     };
   }
 }

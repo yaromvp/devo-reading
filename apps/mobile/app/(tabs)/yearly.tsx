@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
+  BIBLE_BOOKS,
   calculateCanonOverview,
   filterLogsByCanonScope,
   getLocalDateString,
@@ -22,6 +23,13 @@ import {
   type CanonScope,
   type DailyLog,
 } from '@reading-devo/shared';
+
+const BOOK_SEARCH_HAYSTACK_BY_CODE = new Map<string, string>(
+  BIBLE_BOOKS.map((book) => [
+    book.code,
+    `${normalizeSearchText(book.name)} ${normalizeSearchText(book.shortName)} ${normalizeSearchText(book.code)} ${normalizeSearchText(book.section)}`,
+  ])
+);
 import {
   BookChaptersModal,
   type BookModalFeedback,
@@ -197,12 +205,7 @@ export default function YearlyCanonScreen() {
 
       if (!normalizedQuery) return true;
 
-      return (
-        normalizeSearchText(book.name).includes(normalizedQuery) ||
-        normalizeSearchText(book.shortName).includes(normalizedQuery) ||
-        normalizeSearchText(book.code).includes(normalizedQuery) ||
-        normalizeSearchText(book.section).includes(normalizedQuery)
-      );
+      return (BOOK_SEARCH_HAYSTACK_BY_CODE.get(book.code) ?? '').includes(normalizedQuery);
     });
 
     return groupBooksByTestamentAndSection(visibleBooks);

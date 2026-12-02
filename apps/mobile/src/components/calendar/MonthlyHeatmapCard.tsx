@@ -157,7 +157,7 @@ export function MonthlyHeatmapCard({
         <LegendSwatch color={statusTheme.completed.cellBackground} label="Completado" />
         <LegendSwatch
           color={statusTheme.grace_catchup.cellBackground}
-          label="Grace Catch-up"
+          label="Modo Gracia"
         />
         <LegendSwatch
           color={statusTheme.partial.cellBackground}

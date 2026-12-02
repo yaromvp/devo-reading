@@ -44,12 +44,12 @@ interface PrayerFormModalProps {
   onSubmit: (values: PrayerFormSubmitValues) => Promise<void>;
 }
 
-type ModalStep =
-  | 'form'
-  | 'book_picker'
-  | 'chapter_picker'
-  | 'start_verse_picker'
-  | 'end_verse_picker';
+type ModalStep = 'form' | 'book_picker' | 'chapter_picker' | 'verse_picker';
+
+const PRECOMPUTED_BOOK_HAYSTACKS = BIBLE_BOOKS.map((book) => ({
+  book,
+  haystack: normalizeSearchText(`${book.name} ${book.shortName} ${book.code} ${book.section}`),
+}));
 
 export function PrayerFormModal({
   visible,
@@ -67,12 +67,16 @@ export function PrayerFormModal({
   const [details, setDetails] = useState('');
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  // Estado estricto del pasaje bíblico (solo seleccionable, sin texto libre)
+  // Estado simplificado del pasaje bíblico (`startVerse == null` => capítulo completo)
   const [selectedBook, setSelectedBook] = useState<BibleBook | null>(null);
   const [selectedChapter, setSelectedChapter] = useState<number>(1);
-  const [useVerses, setUseVerses] = useState<boolean>(false);
-  const [startVerse, setStartVerse] = useState<number>(1);
+  const [startVerse, setStartVerse] = useState<number | null>(null);
   const [endVerse, setEndVerse] = useState<number | null>(null);
+
+  // Borrador de cuadrícula inteligente para selección de rango de versículos
+  const [draftStartVerse, setDraftStartVerse] = useState<number | null>(null);
+  const [draftEndVerse, setDraftEndVerse] = useState<number | null>(null);
+  const [hasPickedVerseInSession, setHasPickedVerseInSession] = useState(false);
 
   // Filtros internos del selector de libros
   const [bookSearch, setBookSearch] = useState('');
@@ -92,20 +96,12 @@ export function PrayerFormModal({
     if (parsed) {
       setSelectedBook(parsed.book);
       setSelectedChapter(parsed.chapter);
-      if (parsed.startVerse !== null) {
-        setUseVerses(true);
-        setStartVerse(parsed.startVerse);
-        setEndVerse(parsed.endVerse);
-      } else {
-        setUseVerses(false);
-        setStartVerse(1);
-        setEndVerse(null);
-      }
+      setStartVerse(parsed.startVerse);
+      setEndVerse(parsed.endVerse);
     } else {
       setSelectedBook(null);
       setSelectedChapter(1);
-      setUseVerses(false);
-      setStartVerse(1);
+      setStartVerse(null);
       setEndVerse(null);
     }
 
@@ -120,106 +116,154 @@ export function PrayerFormModal({
     return getChapterVerseCount(selectedBook.code, selectedChapter) ?? 1;
   }, [selectedBook, selectedChapter]);
 
+  const hasCustomVerses = startVerse !== null;
+
+  const verseFieldLabel = useMemo(() => {
+    if (startVerse === null) return 'Todo';
+    if (endVerse !== null && endVerse > startVerse) {
+      return `${startVerse}–${endVerse}`;
+    }
+    return `${startVerse}`;
+  }, [endVerse, startVerse]);
+
   const formattedPassage = useMemo(() => {
     if (!selectedBook) return '';
-    const suffix = useVerses ? formatVerseRangeSuffix(startVerse, endVerse) : '';
+    const suffix = formatVerseRangeSuffix(startVerse, endVerse);
     return `${selectedBook.name} ${selectedChapter}${suffix}`;
-  }, [endVerse, selectedBook, selectedChapter, startVerse, useVerses]);
+  }, [endVerse, selectedBook, selectedChapter, startVerse]);
 
   const filteredBooks = useMemo(() => {
     const q = normalizeSearchText(bookSearch);
-    return BIBLE_BOOKS.filter((book) => {
-      if (bookTestament !== 'ALL' && book.testament !== bookTestament) return false;
-      if (!q) return true;
-      return (
-        normalizeSearchText(book.name).includes(q) ||
-        normalizeSearchText(book.shortName).includes(q) ||
-        normalizeSearchText(book.section).includes(q)
-      );
-    });
+    const list: BibleBook[] = [];
+    for (const entry of PRECOMPUTED_BOOK_HAYSTACKS) {
+      if (bookTestament !== 'ALL' && entry.book.testament !== bookTestament) continue;
+      if (q && !entry.haystack.includes(q)) continue;
+      list.push(entry.book);
+    }
+    return list;
   }, [bookSearch, bookTestament]);
 
-  const numberPickerConfig = useMemo(() => {
-    if (!selectedBook) return null;
+  const chapterOptions = useMemo(() => {
+    if (!selectedBook) return [];
+    return Array.from({ length: selectedBook.chapters }, (_, i) => i + 1);
+  }, [selectedBook]);
 
-    if (step === 'chapter_picker') {
-      return {
-        title: `Capítulo de ${selectedBook.name}`,
-        subtitle: `Elige un capítulo existente (1–${selectedBook.chapters})`,
-        options: Array.from({ length: selectedBook.chapters }, (_, i) => i + 1),
-        selectedValue: selectedChapter as number | null,
-        allowClear: false,
-        clearLabel: '',
-      };
-    }
-
-    if (step === 'start_verse_picker') {
-      return {
-        title: `Versículo inicial — ${selectedBook.name} ${selectedChapter}`,
-        subtitle: `Elige un versículo existente (1–${maxVerses})`,
-        options: Array.from({ length: maxVerses }, (_, i) => i + 1),
-        selectedValue: startVerse as number | null,
-        allowClear: false,
-        clearLabel: '',
-      };
-    }
-
-    if (step === 'end_verse_picker') {
-      return {
-        title: `Versículo final — ${selectedBook.name} ${selectedChapter}`,
-        subtitle: `Elige hasta qué versículo (${startVerse}–${maxVerses}) o deja solo el versículo ${startVerse}`,
-        options: Array.from(
-          { length: Math.max(0, maxVerses - startVerse + 1) },
-          (_, i) => startVerse + i
-        ),
-        selectedValue: endVerse,
-        allowClear: true,
-        clearLabel: `Solo versículo ${startVerse} (sin rango)`,
-      };
-    }
-
-    return null;
-  }, [endVerse, maxVerses, selectedBook, selectedChapter, startVerse, step]);
+  const verseOptions = useMemo(
+    () => Array.from({ length: maxVerses }, (_, i) => i + 1),
+    [maxVerses]
+  );
 
   function handleSelectBook(book: BibleBook) {
     setSelectedBook(book);
     setSelectedChapter(1);
-    setUseVerses(false);
-    setStartVerse(1);
+    setStartVerse(null);
     setEndVerse(null);
+    setBookSearch('');
     setStep('form');
   }
 
   function handleClearPassage() {
     setSelectedBook(null);
     setSelectedChapter(1);
-    setUseVerses(false);
-    setStartVerse(1);
+    setStartVerse(null);
     setEndVerse(null);
   }
 
-  function handleSelectNumber(value: number | null) {
-    if (step === 'chapter_picker' && value !== null) {
-      setSelectedChapter(value);
-      const nextMaxV = selectedBook ? (getChapterVerseCount(selectedBook.code, value) ?? 1) : 1;
-      setStartVerse((prev) => Math.min(nextMaxV, Math.max(1, prev)));
-      setEndVerse((prev) => {
-        if (prev === null) return null;
-        if (prev > nextMaxV) return null;
-        return prev;
-      });
-    } else if (step === 'start_verse_picker' && value !== null) {
-      setStartVerse(value);
-      setEndVerse((prev) => (prev !== null && prev <= value ? null : prev));
-    } else if (step === 'end_verse_picker') {
-      if (value === null || value <= startVerse) {
+  function handleSelectChapter(chapterNumber: number) {
+    setSelectedChapter(chapterNumber);
+    if (selectedBook && startVerse !== null) {
+      const nextMaxV = getChapterVerseCount(selectedBook.code, chapterNumber) ?? 1;
+      if (startVerse > nextMaxV) {
+        setStartVerse(null);
         setEndVerse(null);
-      } else {
-        setEndVerse(value);
+      } else if (endVerse !== null && endVerse > nextMaxV) {
+        setEndVerse(nextMaxV > startVerse ? nextMaxV : null);
       }
     }
     setStep('form');
   }
+
+  function handleOpenVersePicker() {
+    if (!selectedBook) return;
+    setDraftStartVerse(startVerse);
+    setDraftEndVerse(endVerse);
+    setHasPickedVerseInSession(false);
+    setStep('verse_picker');
+  }
+
+  function handleVerseGridPress(value: number) {
+    if (!hasPickedVerseInSession) {
+      setDraftStartVerse(value);
+      setDraftEndVerse(null);
+      setHasPickedVerseInSession(true);
+      return;
+    }
+
+    if (draftStartVerse !== null && draftEndVerse === null) {
+      // Doble toque sobre el mismo versículo: aplica de inmediato como versículo único
+      if (value === draftStartVerse) {
+        setStartVerse(value);
+        setEndVerse(null);
+        setStep('form');
+        return;
+      }
+
+      setDraftStartVerse(Math.min(draftStartVerse, value));
+      setDraftEndVerse(Math.max(draftStartVerse, value));
+      return;
+    }
+
+    setDraftStartVerse(value);
+    setDraftEndVerse(null);
+  }
+
+  function handleApplyVerseDraft() {
+    if (draftStartVerse === null) {
+      setStartVerse(null);
+      setEndVerse(null);
+    } else {
+      setStartVerse(draftStartVerse);
+      setEndVerse(
+        draftEndVerse !== null && draftEndVerse > draftStartVerse ? draftEndVerse : null
+      );
+    }
+    setStep('form');
+  }
+
+  function handleUseFullChapterInPicker() {
+    setStartVerse(null);
+    setEndVerse(null);
+    setStep('form');
+  }
+
+  const verseDraftPreview = useMemo(() => {
+    if (!selectedBook) return '';
+    if (draftStartVerse === null) {
+      return `${selectedBook.name} ${selectedChapter} · Capítulo completo`;
+    }
+    if (draftEndVerse !== null && draftEndVerse > draftStartVerse) {
+      return `${selectedBook.name} ${selectedChapter}:${draftStartVerse}–${draftEndVerse}`;
+    }
+    return `${selectedBook.name} ${selectedChapter}:${draftStartVerse}`;
+  }, [draftEndVerse, draftStartVerse, selectedBook, selectedChapter]);
+
+  const verseDraftHint = useMemo(() => {
+    if (!hasPickedVerseInSession) {
+      return 'Toca un versículo. Toca otro distinto para crear un rango.';
+    }
+    if (draftStartVerse !== null && draftEndVerse === null) {
+      return `Toca otro número para crear rango desde ${draftStartVerse}, o toca ${draftStartVerse} de nuevo para aplicar.`;
+    }
+    return 'Rango listo. Pulsa Aplicar o toca otro número para elegir de nuevo.';
+  }, [draftEndVerse, draftStartVerse, hasPickedVerseInSession]);
+
+  const applyVerseButtonLabel = useMemo(() => {
+    if (draftStartVerse === null) return 'Usar capítulo completo';
+    if (draftEndVerse !== null && draftEndVerse > draftStartVerse) {
+      return `Aplicar v. ${draftStartVerse}–${draftEndVerse}`;
+    }
+    return `Aplicar v. ${draftStartVerse}`;
+  }, [draftEndVerse, draftStartVerse]);
 
   async function handleSave() {
     const trimmedTitle = title.trim();
@@ -257,19 +301,22 @@ export function PrayerFormModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.sheet}>
-          {/* VISTA 1: Selector estricto de los 66 libros */}
+          {/* VISTA 1: Selector de libros */}
           {step === 'book_picker' ? (
             <>
               <View style={styles.headerRow}>
                 <Pressable
                   style={styles.backBtn}
-                  onPress={() => setStep('form')}
+                  onPress={() => {
+                    setBookSearch('');
+                    setStep('form');
+                  }}
                   hitSlop={8}
                 >
                   <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
                   <Text style={styles.backBtnText}>Volver</Text>
                 </Pressable>
-                <Text style={styles.subHeading}>Elegir libro bíblico</Text>
+                <Text style={styles.subHeading}>Elegir libro</Text>
                 <View style={styles.headerSpacer} />
               </View>
 
@@ -293,8 +340,8 @@ export function PrayerFormModal({
                 {(
                   [
                     { id: 'ALL', label: 'Todos (66)' },
-                    { id: 'AT', label: 'Antiguo Test.' },
-                    { id: 'NT', label: 'Nuevo Test.' },
+                    { id: 'AT', label: 'Antiguo (39)' },
+                    { id: 'NT', label: 'Nuevo (27)' },
                   ] as const
                 ).map((item) => {
                   const active = bookTestament === item.id;
@@ -303,6 +350,8 @@ export function PrayerFormModal({
                       key={item.id}
                       style={[styles.testamentChip, active && styles.testamentChipActive]}
                       onPress={() => setBookTestament(item.id)}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: active }}
                     >
                       <Text
                         style={[
@@ -357,8 +406,8 @@ export function PrayerFormModal({
                 }
               />
             </>
-          ) : numberPickerConfig ? (
-            /* VISTA 2: Cuadrícula estricta de capítulos o versículos */
+          ) : step === 'chapter_picker' && selectedBook ? (
+            /* VISTA 2: Cuadrícula rápida de capítulos (1 toque) */
             <>
               <View style={styles.headerRow}>
                 <Pressable
@@ -369,49 +418,31 @@ export function PrayerFormModal({
                   <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
                   <Text style={styles.backBtnText}>Volver</Text>
                 </Pressable>
+                <Text style={styles.subHeading}>Capítulo · {selectedBook.name}</Text>
                 <View style={styles.headerSpacer} />
               </View>
 
-              <View style={styles.gridHeaderBlock}>
-                <Text style={styles.subHeading}>{numberPickerConfig.title}</Text>
-                <Text style={styles.gridSubtitle}>{numberPickerConfig.subtitle}</Text>
-              </View>
-
-              {numberPickerConfig.allowClear ? (
-                <Pressable
-                  style={[
-                    styles.clearOptionBtn,
-                    numberPickerConfig.selectedValue === null && styles.clearOptionBtnActive,
-                  ]}
-                  onPress={() => handleSelectNumber(null)}
-                >
-                  <Text
-                    style={[
-                      styles.clearOptionText,
-                      numberPickerConfig.selectedValue === null && styles.clearOptionTextActive,
-                    ]}
-                  >
-                    {numberPickerConfig.clearLabel}
-                  </Text>
-                  {numberPickerConfig.selectedValue === null ? (
-                    <Ionicons name="checkmark-circle" size={18} color={colors.primaryText} />
-                  ) : null}
-                </Pressable>
-              ) : null}
+              <Text style={styles.gridSubtitle}>
+                Toca un capítulo (1–{selectedBook.chapters})
+              </Text>
 
               <FlatList
-                data={numberPickerConfig.options}
+                data={chapterOptions}
                 keyExtractor={(item) => String(item)}
                 numColumns={5}
                 style={styles.pickerList}
+                initialNumToRender={45}
+                maxToRenderPerBatch={35}
                 contentContainerStyle={styles.gridContent}
                 columnWrapperStyle={styles.gridRow}
                 renderItem={({ item }) => {
-                  const isSelected = numberPickerConfig.selectedValue === item;
+                  const isSelected = item === selectedChapter;
                   return (
                     <Pressable
                       style={[styles.gridCell, isSelected && styles.gridCellSelected]}
-                      onPress={() => handleSelectNumber(item)}
+                      onPress={() => handleSelectChapter(item)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
                     >
                       <Text
                         style={[
@@ -425,6 +456,96 @@ export function PrayerFormModal({
                   );
                 }}
               />
+            </>
+          ) : step === 'verse_picker' && selectedBook ? (
+            /* VISTA 3: Cuadrícula inteligente de versículos (1 toque o rango en 2 toques) */
+            <>
+              <View style={styles.headerRow}>
+                <Pressable
+                  style={styles.backBtn}
+                  onPress={() => setStep('form')}
+                  hitSlop={8}
+                >
+                  <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
+                  <Text style={styles.backBtnText}>Volver</Text>
+                </Pressable>
+                <Text style={styles.subHeading}>
+                  Versículos · {selectedBook.name} {selectedChapter}
+                </Text>
+                <View style={styles.headerSpacer} />
+              </View>
+
+              <View style={styles.gridHeaderBlock}>
+                <View style={styles.modalPreviewPill}>
+                  <Ionicons name="bookmark-outline" size={13} color={colors.primaryText} />
+                  <Text style={styles.modalPreviewText}>{verseDraftPreview}</Text>
+                </View>
+                <Text style={styles.gridSubtitle}>{verseDraftHint}</Text>
+              </View>
+
+              <FlatList
+                data={verseOptions}
+                keyExtractor={(item) => String(item)}
+                numColumns={5}
+                style={styles.pickerList}
+                initialNumToRender={45}
+                maxToRenderPerBatch={35}
+                contentContainerStyle={styles.gridContent}
+                columnWrapperStyle={styles.gridRow}
+                extraData={{ draftStartVerse, draftEndVerse }}
+                renderItem={({ item }) => {
+                  const isEndpoint = item === draftStartVerse || item === draftEndVerse;
+                  const isInRange =
+                    draftStartVerse !== null &&
+                    draftEndVerse !== null &&
+                    item > draftStartVerse &&
+                    item < draftEndVerse;
+
+                  return (
+                    <Pressable
+                      style={[
+                        styles.gridCell,
+                        isInRange && styles.gridCellInRange,
+                        isEndpoint && styles.gridCellSelected,
+                      ]}
+                      onPress={() => handleVerseGridPress(item)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isEndpoint || isInRange }}
+                    >
+                      <Text
+                        style={[
+                          styles.gridCellText,
+                          isInRange && styles.gridCellTextInRange,
+                          isEndpoint && styles.gridCellTextSelected,
+                        ]}
+                      >
+                        {item}
+                      </Text>
+                    </Pressable>
+                  );
+                }}
+              />
+
+              <View style={styles.footerRow}>
+                <Pressable
+                  style={styles.cancelBtn}
+                  onPress={handleUseFullChapterInPicker}
+                  accessibilityRole="button"
+                  accessibilityLabel="Usar capítulo completo"
+                >
+                  <Text style={styles.cancelBtnText}>Todo el cap.</Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.submitBtn}
+                  onPress={handleApplyVerseDraft}
+                  accessibilityRole="button"
+                  accessibilityLabel={applyVerseButtonLabel}
+                >
+                  <Ionicons name="checkmark" size={17} color={colors.onPrimary} />
+                  <Text style={styles.submitBtnText}>{applyVerseButtonLabel}</Text>
+                </Pressable>
+              </View>
             </>
           ) : (
             /* VISTA PRINCIPAL: Formulario de Petición */
@@ -478,7 +599,7 @@ export function PrayerFormModal({
                   />
                 </View>
 
-                {/* Selector estricto de pasaje bíblico (solo selección de lista/cuadrícula) */}
+                {/* Selector unificado compacto: [Libro] [Cap.] [Vers.] */}
                 <View style={styles.passageCard}>
                   <View style={styles.labelRow}>
                     <Text style={styles.label}>Pasaje bíblico vinculado (opcional)</Text>
@@ -498,6 +619,8 @@ export function PrayerFormModal({
                       style={styles.selectPassageBtn}
                       onPress={() => setStep('book_picker')}
                       disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityLabel="Seleccionar libro, capítulo y versículo"
                     >
                       <Ionicons name="book-outline" size={18} color={colors.primaryText} />
                       <Text style={styles.selectPassagePlaceholder}>
@@ -507,114 +630,122 @@ export function PrayerFormModal({
                     </Pressable>
                   ) : (
                     <View style={styles.selectedPassageBlock}>
-                      {/* Vista previa del pasaje validado */}
-                      <View style={styles.previewPill}>
-                        <Ionicons name="book" size={14} color={colors.accentText} />
-                        <Text style={styles.previewPillText}>{formattedPassage}</Text>
-                      </View>
-
-                      {/* Fila Libro + Capítulo */}
-                      <View style={styles.selectorsRow}>
-                        <View style={styles.selectorColWide}>
-                          <Text style={styles.subLabel}>Libro</Text>
-                          <Pressable
-                            style={styles.dropdownBtn}
-                            onPress={() => setStep('book_picker')}
-                            disabled={saving}
-                          >
-                            <Text style={styles.dropdownValue} numberOfLines={1}>
+                      <View style={styles.unifiedRow}>
+                        {/* Libro */}
+                        <Pressable
+                          style={[styles.selectorCell, styles.bookCell]}
+                          onPress={() => setStep('book_picker')}
+                          disabled={saving}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Libro: ${selectedBook.name}`}
+                        >
+                          <Text style={styles.cellLabel}>Libro</Text>
+                          <View style={styles.cellValueRow}>
+                            <Text style={styles.cellValue} numberOfLines={1}>
                               {selectedBook.name}
                             </Text>
-                            <Ionicons name="chevron-down" size={16} color={colors.primaryText} />
-                          </Pressable>
-                        </View>
-
-                        <View style={styles.selectorColNarrow}>
-                          <Text style={styles.subLabel}>Capítulo</Text>
-                          <Pressable
-                            style={styles.dropdownBtn}
-                            onPress={() => setStep('chapter_picker')}
-                            disabled={saving}
-                          >
-                            <Text style={styles.dropdownValue}>Cap. {selectedChapter}</Text>
-                            <Ionicons name="chevron-down" size={16} color={colors.primaryText} />
-                          </Pressable>
-                        </View>
-                      </View>
-
-                      {/* Alcance: Capítulo completo vs Versículo(s) */}
-                      <View style={styles.modeRow}>
-                        <Pressable
-                          style={[styles.modePill, !useVerses && styles.modePillActive]}
-                          onPress={() => {
-                            setUseVerses(false);
-                            setEndVerse(null);
-                          }}
-                          disabled={saving}
-                        >
-                          <Text
-                            style={[
-                              styles.modePillText,
-                              !useVerses && styles.modePillTextActive,
-                            ]}
-                          >
-                            Capítulo completo
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          style={[styles.modePill, useVerses && styles.modePillActive]}
-                          onPress={() => {
-                            setUseVerses(true);
-                            setStartVerse((prev) => Math.min(maxVerses, Math.max(1, prev)));
-                          }}
-                          disabled={saving}
-                        >
-                          <Text
-                            style={[
-                              styles.modePillText,
-                              useVerses && styles.modePillTextActive,
-                            ]}
-                          >
-                            Versículo(s)
-                          </Text>
-                        </Pressable>
-                      </View>
-
-                      {useVerses ? (
-                        <View style={styles.selectorsRow}>
-                          <View style={styles.selectorColEqual}>
-                            <Text style={styles.subLabel}>Desde versículo</Text>
-                            <Pressable
-                              style={styles.dropdownBtn}
-                              onPress={() => setStep('start_verse_picker')}
-                              disabled={saving}
-                            >
-                              <Text style={styles.dropdownValue}>Vers. {startVerse}</Text>
-                              <Ionicons name="chevron-down" size={16} color={colors.primaryText} />
-                            </Pressable>
+                            <Ionicons
+                              name="chevron-down"
+                              size={14}
+                              color={colors.textSecondary}
+                            />
                           </View>
+                        </Pressable>
 
-                          <View style={styles.selectorColEqual}>
-                            <Text style={styles.subLabel}>Hasta (opcional)</Text>
-                            <Pressable
-                              style={styles.dropdownBtn}
-                              onPress={() => setStep('end_verse_picker')}
-                              disabled={saving}
-                            >
+                        {/* Capítulo */}
+                        <Pressable
+                          style={[
+                            styles.selectorCell,
+                            styles.chapterCell,
+                            selectedBook.chapters <= 1 && styles.selectorCellStatic,
+                          ]}
+                          onPress={() => setStep('chapter_picker')}
+                          disabled={saving || selectedBook.chapters <= 1}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Capítulo: ${selectedChapter}`}
+                        >
+                          <Text style={styles.cellLabel}>Cap.</Text>
+                          <View style={styles.cellValueRow}>
+                            <Text style={styles.cellValue} numberOfLines={1}>
+                              {selectedChapter}
+                            </Text>
+                            {selectedBook.chapters > 1 ? (
+                              <Ionicons
+                                name="chevron-down"
+                                size={14}
+                                color={colors.textSecondary}
+                              />
+                            ) : null}
+                          </View>
+                        </Pressable>
+
+                        {/* Versículo(s) */}
+                        <View
+                          style={[
+                            styles.selectorCell,
+                            styles.verseCell,
+                            styles.verseCellWrap,
+                            hasCustomVerses && styles.selectorCellHighlighted,
+                          ]}
+                        >
+                          <Pressable
+                            style={styles.verseCellMainPress}
+                            onPress={handleOpenVersePicker}
+                            disabled={saving}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Versículos: ${verseFieldLabel}`}
+                          >
+                            <Text style={styles.cellLabel}>Vers.</Text>
+                            <View style={styles.cellValueRow}>
                               <Text
                                 style={[
-                                  styles.dropdownValue,
-                                  endVerse === null && styles.dropdownPlaceholder,
+                                  styles.cellValue,
+                                  !hasCustomVerses && styles.cellValuePlaceholder,
+                                  hasCustomVerses && styles.cellValueHighlighted,
                                 ]}
                                 numberOfLines={1}
                               >
-                                {endVerse !== null ? `Vers. ${endVerse}` : 'Solo 1 vers.'}
+                                {verseFieldLabel}
                               </Text>
-                              <Ionicons name="chevron-down" size={16} color={colors.primaryText} />
+                              {!hasCustomVerses ? (
+                                <Ionicons
+                                  name="chevron-down"
+                                  size={14}
+                                  color={colors.textSecondary}
+                                />
+                              ) : null}
+                            </View>
+                          </Pressable>
+
+                          {hasCustomVerses ? (
+                            <Pressable
+                              style={styles.clearVerseBtn}
+                              onPress={() => {
+                                setStartVerse(null);
+                                setEndVerse(null);
+                              }}
+                              disabled={saving}
+                              hitSlop={6}
+                              accessibilityRole="button"
+                              accessibilityLabel="Volver a capítulo completo"
+                            >
+                              <Ionicons
+                                name="close-circle"
+                                size={16}
+                                color={colors.primaryText}
+                              />
                             </Pressable>
-                          </View>
+                          ) : null}
                         </View>
-                      ) : null}
+                      </View>
+
+                      <View style={styles.previewRow}>
+                        <Ionicons name="book" size={13} color={colors.accentText} />
+                        <Text style={styles.previewText} numberOfLines={1}>
+                          {formattedPassage}
+                          {!hasCustomVerses ? ` · Capítulo completo (${maxVerses} vers.)` : ''}
+                        </Text>
+                      </View>
                     </View>
                   )}
                 </View>
@@ -690,14 +821,16 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
     },
     subHeading: {
-      fontSize: 16,
+      fontSize: 15,
       fontWeight: '700',
       color: colors.textPrimary,
+      flex: 1,
+      textAlign: 'center',
     },
     backBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: 4,
       paddingVertical: 4,
     },
     backBtnText: {
@@ -734,12 +867,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: 13,
       fontWeight: '600',
       color: colors.textPrimary,
-    },
-    subLabel: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.textSecondary,
-      marginBottom: 4,
     },
     clearLink: {
       fontSize: 12,
@@ -787,84 +914,95 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
     },
     selectedPassageBlock: {
-      gap: 10,
-    },
-    previewPill: {
-      alignSelf: 'flex-start',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: colors.accentSoft,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 999,
-    },
-    previewPillText: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.accentText,
-    },
-    selectorsRow: {
-      flexDirection: 'row',
       gap: 8,
     },
-    selectorColWide: {
-      flex: 1.4,
-    },
-    selectorColNarrow: {
-      flex: 1,
-    },
-    selectorColEqual: {
-      flex: 1,
-    },
-    dropdownBtn: {
+    unifiedRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 6,
+      gap: 7,
+    },
+    selectorCell: {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 10,
+      borderRadius: 11,
       paddingHorizontal: 10,
-      paddingVertical: 10,
+      paddingVertical: 8,
+      minHeight: 52,
+      justifyContent: 'center',
+      gap: 2,
     },
-    dropdownValue: {
+    bookCell: {
+      flex: 1.55,
+    },
+    chapterCell: {
+      flex: 0.9,
+    },
+    verseCell: {
+      flex: 1.1,
+    },
+    verseCellWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 0,
+      paddingVertical: 0,
+      overflow: 'hidden',
+    },
+    verseCellMainPress: {
+      flex: 1,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      justifyContent: 'center',
+      gap: 2,
+    },
+    clearVerseBtn: {
+      paddingRight: 7,
+      paddingVertical: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    selectorCellStatic: {
+      backgroundColor: colors.surfaceMuted,
+    },
+    selectorCellHighlighted: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryBorder,
+    },
+    cellLabel: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.3,
+    },
+    cellValueRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 3,
+    },
+    cellValue: {
       flex: 1,
       fontSize: 13,
       fontWeight: '700',
       color: colors.textPrimary,
     },
-    dropdownPlaceholder: {
+    cellValuePlaceholder: {
       color: colors.textSecondary,
       fontWeight: '600',
     },
-    modeRow: {
+    cellValueHighlighted: {
+      color: colors.primaryText,
+    },
+    previewRow: {
       flexDirection: 'row',
-      backgroundColor: colors.surfaceMuted,
-      borderRadius: 10,
-      padding: 3,
-      gap: 4,
-    },
-    modePill: {
-      flex: 1,
-      paddingVertical: 7,
-      borderRadius: 8,
       alignItems: 'center',
+      gap: 6,
     },
-    modePillActive: {
-      backgroundColor: colors.surface,
-    },
-    modePillText: {
+    previewText: {
+      flex: 1,
       fontSize: 12,
       fontWeight: '600',
       color: colors.textSecondary,
-    },
-    modePillTextActive: {
-      color: colors.primaryText,
-      fontWeight: '700',
     },
     // Estilos del selector de libros y cuadrícula
     searchRow: {
@@ -909,7 +1047,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.onPrimary,
     },
     pickerList: {
-      maxHeight: 380,
+      maxHeight: 360,
     },
     bookRow: {
       flexDirection: 'row',
@@ -951,35 +1089,29 @@ function createStyles(colors: ThemeColors) {
       textAlign: 'center',
     },
     gridHeaderBlock: {
-      gap: 2,
+      gap: 6,
+    },
+    modalPreviewPill: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.primaryLight,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    modalPreviewText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
     },
     gridSubtitle: {
       fontSize: 12,
       color: colors.textSecondary,
-    },
-    clearOptionBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.background,
-    },
-    clearOptionBtnActive: {
-      backgroundColor: colors.primaryLight,
-      borderColor: colors.primaryText,
-    },
-    clearOptionText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
-    clearOptionTextActive: {
-      color: colors.primaryText,
-      fontWeight: '700',
+      lineHeight: 17,
     },
     gridContent: {
       gap: 8,
@@ -990,7 +1122,7 @@ function createStyles(colors: ThemeColors) {
     },
     gridCell: {
       flex: 1,
-      maxWidth: '20%',
+      maxWidth: '19%',
       aspectRatio: 1.15,
       borderRadius: 10,
       borderWidth: 1,
@@ -998,6 +1130,10 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    gridCellInRange: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryBorder,
     },
     gridCellSelected: {
       backgroundColor: colors.primary,
@@ -1007,6 +1143,9 @@ function createStyles(colors: ThemeColors) {
       fontSize: 14,
       fontWeight: '700',
       color: colors.textPrimary,
+    },
+    gridCellTextInRange: {
+      color: colors.primaryText,
     },
     gridCellTextSelected: {
       color: colors.onPrimary,
@@ -1033,7 +1172,7 @@ function createStyles(colors: ThemeColors) {
       paddingTop: 6,
     },
     cancelBtn: {
-      paddingHorizontal: 16,
+      paddingHorizontal: 14,
       paddingVertical: 13,
       borderRadius: 12,
       backgroundColor: colors.surfaceMuted,
@@ -1041,7 +1180,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
     },
     cancelBtnText: {
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: '700',
       color: colors.textSecondary,
     },
@@ -1050,7 +1189,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
+      gap: 7,
       paddingVertical: 13,
       borderRadius: 12,
       backgroundColor: colors.primary,

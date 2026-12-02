@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   PLAN_CATEGORY_LABELS,
   mergeGeneratedDays,
@@ -50,7 +50,7 @@ function triggerDownload(filename: string, content: string, mimeType: string) {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function slugifyFileName(title: string): string {
@@ -98,24 +98,54 @@ export function PlanEditorView({
   const [importOpen, setImportOpen] = useState(openImportOnMount);
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const loadPlan = useCallback(async (targetId: string) => {
-    setLoading(true);
-    setLoadError(null);
-    const res = await fetchAdminPlanDetail(targetId);
-    setLoading(false);
+  const loadRequestIdRef = useRef(0);
 
-    if (res.error || !res.data) {
-      setLoadError(res.error ?? 'No se pudo cargar el plan.');
-      return;
+  const loadPlan = useCallback(async (targetId: string, options?: { silent?: boolean }) => {
+    const requestId = ++loadRequestIdRef.current;
+    if (!options?.silent) {
+      setLoading(true);
     }
+    setLoadError(null);
+    try {
+      const res = await fetchAdminPlanDetail(targetId);
+      if (loadRequestIdRef.current !== requestId) return;
 
-    setCurrentPlanId(res.data.plan.id);
-    setMetadata(res.data.metadata);
-    setDays(res.data.days);
-    setOriginalDays(res.data.originalDays);
-    setEnrolledUsersCount(res.data.enrolledUsersCount);
-    setIsDirty(false);
+      if (res.error || !res.data) {
+        if (!options?.silent) {
+          setLoadError(res.error ?? 'No se pudo cargar el plan.');
+        }
+        return;
+      }
+
+      setCurrentPlanId(res.data.plan.id);
+      setMetadata(res.data.metadata);
+      setDays(res.data.days);
+      setOriginalDays(res.data.originalDays);
+      setEnrolledUsersCount(res.data.enrolledUsersCount);
+      setIsDirty(false);
+    } catch (err) {
+      if (loadRequestIdRef.current !== requestId) return;
+      if (!options?.silent) {
+        setLoadError(err instanceof Error ? err.message : 'No se pudo cargar el plan.');
+      }
+    } finally {
+      if (loadRequestIdRef.current === requestId && !options?.silent) {
+        setLoading(false);
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isDirty]);
 
   useEffect(() => {
     if (planId) {
@@ -218,26 +248,34 @@ export function PlanEditorView({
     }
 
     setTogglingPublish(true);
-    const res = await togglePlanPublished(currentPlanId, nextPublished);
-    setTogglingPublish(false);
+    try {
+      const res = await togglePlanPublished(currentPlanId, nextPublished);
+      if (res.error) {
+        setSaveError(res.error);
+        return;
+      }
 
-    if (res.error) {
-      setSaveError(res.error);
-      return;
+      setMetadata((prev) => ({ ...prev, is_published: nextPublished }));
+      setSaveSuccess(
+        nextPublished
+          ? 'Plan publicado. Ya está disponible en la pestaña Planes de la app móvil.'
+          : isDirty
+            ? 'Plan cambiado a Borrador. Aún tienes cambios sin guardar en el editor.'
+            : 'Plan cambiado a Borrador. Se ocultó del catálogo de la app móvil.'
+      );
+      onSaved({
+        planId: currentPlanId,
+        title: metadata.title.trim(),
+        isPublished: nextPublished,
+        isNew: false,
+      });
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'No se pudo cambiar el estado de publicación.'
+      );
+    } finally {
+      setTogglingPublish(false);
     }
-
-    setMetadata((prev) => ({ ...prev, is_published: nextPublished }));
-    setSaveSuccess(
-      nextPublished
-        ? 'Plan publicado. Ya está disponible en la pestaña Planes de la app móvil.'
-        : 'Plan cambiado a Borrador. Se ocultó del catálogo de la app móvil.'
-    );
-    onSaved({
-      planId: currentPlanId,
-      title: metadata.title.trim(),
-      isPublished: nextPublished,
-      isNew: false,
-    });
   }
 
   async function handleSave(overridePublished?: boolean) {
@@ -263,33 +301,41 @@ export function PlanEditorView({
     setSaveError(null);
     setSaveSuccess(null);
 
-    const res = await savePlanWithSchedule({
-      planId: currentPlanId,
-      authorId,
-      metadata: effectiveMeta,
-      days,
-      originalDays,
-    });
+    try {
+      const res = await savePlanWithSchedule({
+        planId: currentPlanId,
+        authorId,
+        metadata: effectiveMeta,
+        days,
+        originalDays,
+      });
 
-    setSaving(false);
+      if (res.error || !res.planId) {
+        if (res.planId && !currentPlanId) {
+          setCurrentPlanId(res.planId);
+        }
+        setSaveError(res.error ?? 'No se pudo guardar el plan.');
+        return;
+      }
 
-    if (res.error || !res.planId) {
-      setSaveError(res.error ?? 'No se pudo guardar el plan.');
-      return;
+      // Recarga silenciosa para sincronizar IDs reales sin desmontar el editor ni perder el scroll
+      await loadPlan(res.planId, { silent: true });
+      setSaveSuccess(
+        effectiveMeta.is_published
+          ? 'Plan guardado y publicado. Ya está disponible en la pestaña Planes de la app móvil.'
+          : 'Borrador guardado correctamente (oculto en la app móvil hasta publicarlo).'
+      );
+      onSaved({
+        planId: res.planId,
+        title: effectiveMeta.title.trim(),
+        isPublished: effectiveMeta.is_published,
+        isNew: wasNew,
+      });
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'No se pudo guardar el plan.');
+    } finally {
+      setSaving(false);
     }
-
-    await loadPlan(res.planId);
-    setSaveSuccess(
-      effectiveMeta.is_published
-        ? 'Plan guardado y publicado. Ya está disponible en la pestaña Planes de la app móvil.'
-        : 'Borrador guardado correctamente (oculto en la app móvil hasta publicarlo).'
-    );
-    onSaved({
-      planId: res.planId,
-      title: effectiveMeta.title.trim(),
-      isPublished: effectiveMeta.is_published,
-      isNew: wasNew,
-    });
   }
 
   function handleExport(kind: 'json' | 'csv') {
@@ -482,7 +528,14 @@ export function PlanEditorView({
               onChange={(e) => updateMeta('title', e.target.value)}
               minLength={3}
               maxLength={120}
-              aria-describedby={titleErrorId}
+              aria-invalid={
+                metadata.title.length > 0 && metadata.title.trim().length < 3 ? 'true' : 'false'
+              }
+              aria-describedby={
+                metadata.title.length > 0 && metadata.title.trim().length < 3
+                  ? titleErrorId
+                  : undefined
+              }
               disabled={saving}
               required
             />
@@ -535,7 +588,18 @@ export function PlanEditorView({
               placeholder="https://..."
               value={metadata.cover_image_url}
               onChange={(e) => updateMeta('cover_image_url', e.target.value)}
-              aria-describedby={coverErrorId}
+              aria-invalid={
+                metadata.cover_image_url.trim().length > 0 &&
+                !/^https?:\/\/\S+/.test(metadata.cover_image_url.trim())
+                  ? 'true'
+                  : 'false'
+              }
+              aria-describedby={
+                metadata.cover_image_url.trim().length > 0 &&
+                !/^https?:\/\/\S+/.test(metadata.cover_image_url.trim())
+                  ? coverErrorId
+                  : undefined
+              }
               disabled={saving}
             />
             <span id={coverErrorId} className="field-error-msg">
@@ -618,6 +682,7 @@ export function PlanEditorView({
       <PlanDaysEditor
         days={days}
         highlightedDayNumber={highlightedDayNumber}
+        onClearHighlight={() => setHighlightedDayNumber(null)}
         disabled={saving}
         onChangeDays={handleChangeDays}
         onOpenGenerator={() => setGeneratorOpen(true)}

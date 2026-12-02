@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -35,30 +35,61 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const onConfirmRef = useRef(onConfirm);
   const onCancelRef = useRef(onCancel);
+  const busyRef = useRef(busy);
+  const closingProgrammaticallyRef = useRef(false);
   onConfirmRef.current = onConfirm;
   onCancelRef.current = onCancel;
+  busyRef.current = busy;
+
+  const [renderContent, setRenderContent] = useState(open);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open) {
+      setRenderContent(true);
+      closingProgrammaticallyRef.current = false;
       if (!dialog.open) {
         dialog.returnValue = '';
         dialog.showModal();
       }
-    } else if (dialog.open) {
+      return;
+    }
+
+    if (dialog.open) {
+      closingProgrammaticallyRef.current = true;
       dialog.close('');
     }
+
+    const timer = window.setTimeout(() => {
+      if (!dialog.open) {
+        setRenderContent(false);
+      }
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [open]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
+    const handleCancel = (event: Event) => {
+      if (busyRef.current) {
+        event.preventDefault();
+      }
+    };
+
     const handleClose = () => {
       const choice = dialog.returnValue;
       dialog.returnValue = '';
+      if (closingProgrammaticallyRef.current) {
+        closingProgrammaticallyRef.current = false;
+        return;
+      }
       if (choice === 'confirm') {
         onConfirmRef.current();
       } else {
@@ -66,8 +97,10 @@ export function ConfirmDialog({
       }
     };
 
+    dialog.addEventListener('cancel', handleCancel);
     dialog.addEventListener('close', handleClose);
     return () => {
+      dialog.removeEventListener('cancel', handleCancel);
       dialog.removeEventListener('close', handleClose);
     };
   }, []);
@@ -78,9 +111,9 @@ export function ConfirmDialog({
       className="modal-dialog modal-dialog-confirm"
       aria-labelledby={titleId}
       aria-describedby={descId}
-      {...({ closedby: 'closerequest' } as Record<string, string>)}
+      {...({ closedby: busy ? 'none' : 'closerequest' } as Record<string, string>)}
     >
-      {open ? (
+      {renderContent ? (
         <form method="dialog" className="modal-surface">
           <div className="modal-header">
             <h2 id={titleId}>{title}</h2>

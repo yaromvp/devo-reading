@@ -14,6 +14,7 @@ import {
 } from '../offline/offlineCache';
 import { enqueueOfflineMutation, readOfflineQueue } from '../offline/offlineQueue';
 import { generateUuidV4 } from '../offline/uuid';
+import { reconcileEnrollmentAfterPlanLogRemoval } from './planService';
 
 const LOGS_PAGE_SIZE = 1000;
 const MAX_PAGINATION_PAGES = 25; // hasta 25,000 registros de lectura
@@ -290,11 +291,13 @@ export async function unmarkCanonChapterLogs(
   }
 
   try {
-    const { error } = await supabase
+    const { data: deletedRows, error } = await supabase
       .from('daily_logs')
       .delete()
       .eq('user_id', userId)
-      .in('id', uniqueIds);
+      .in('id', uniqueIds)
+      .select('*')
+      .returns<DailyLog[]>();
 
     if (error) {
       if (isLikelyNetworkError(error)) {
@@ -304,6 +307,14 @@ export async function unmarkCanonChapterLogs(
     }
 
     await removeCachedDailyLogsByIds(userId, uniqueIds);
+
+    // Reconciliar inscripciones de plan si alguno de los registros eliminados pertenecía a un plan
+    for (const removedLog of deletedRows ?? []) {
+      if (!removedLog.is_free_reading && removedLog.plan_id && removedLog.plan_portion_id) {
+        await reconcileEnrollmentAfterPlanLogRemoval(userId, removedLog);
+      }
+    }
+
     return { queuedOffline: false, error: null };
   } catch (err) {
     if (isLikelyNetworkError(err)) {

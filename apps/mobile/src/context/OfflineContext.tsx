@@ -64,7 +64,14 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const [syncVersion, setSyncVersion] = useState(0);
 
   const prevOnlineRef = useRef<boolean>(isOnline);
+  const isOnlineRef = useRef<boolean>(isOnline);
+  const queueRef = useRef<OfflineQueueItem[]>(queue);
+  const userIdRef = useRef<string | null>(userId);
   const clearBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  isOnlineRef.current = isOnline;
+  queueRef.current = queue;
+  userIdRef.current = userId;
 
   const updateOnlineStatus = useCallback((nextOnline: boolean) => {
     setGlobalOnlineState(nextOnline);
@@ -117,6 +124,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     [refreshProfile, scheduleClearSyncMessage, userId]
   );
 
+  const triggerSyncRef = useRef(triggerSync);
+  triggerSyncRef.current = triggerSync;
+
   // Monitoreo de conectividad (expo-network + eventos web online/offline + AppState)
   useEffect(() => {
     let mounted = true;
@@ -140,7 +150,15 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
-        void checkNetwork();
+        void checkNetwork().then(() => {
+          if (
+            userIdRef.current &&
+            isOnlineRef.current &&
+            queueRef.current.some((item) => item.status === 'pending')
+          ) {
+            void triggerSyncRef.current({ silent: true });
+          }
+        });
       }
     });
 
@@ -188,8 +206,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       setQueue(storedQueue);
       setLastSyncedAt(storedSyncedAt);
 
-      if (isOnline && storedQueue.some((item) => item.status === 'pending')) {
-        void triggerSync({ silent: true });
+      if (isOnlineRef.current && storedQueue.some((item) => item.status === 'pending')) {
+        void triggerSyncRef.current({ silent: true });
       }
     };
 
@@ -205,33 +223,23 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       unsubscribe();
     };
-  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   // Auto-sincronizar en cuanto vuelve la conexión
   useEffect(() => {
     const wasOffline = !prevOnlineRef.current;
     prevOnlineRef.current = isOnline;
 
-    if (isOnline && userId && (wasOffline || queue.some((item) => item.status === 'pending'))) {
-      if (queue.some((item) => item.status === 'pending')) {
-        void triggerSync({ silent: true });
+    const hasPending = queueRef.current.some((item) => item.status === 'pending');
+    if (isOnline && userId && (wasOffline || hasPending)) {
+      if (hasPending) {
+        void triggerSyncRef.current({ silent: true });
       } else if (wasOffline) {
         // Incluso sin cola pendiente, notificar a las pantallas para refrescar datos frescos
         setSyncVersion((prev) => prev + 1);
       }
     }
-  }, [isOnline, userId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Auto-sincronizar al volver la app a primer plano si hay elementos pendientes
-  useEffect(() => {
-    if (!userId) return;
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && isOnline && queue.some((item) => item.status === 'pending')) {
-        void triggerSync({ silent: true });
-      }
-    });
-    return () => sub.remove();
-  }, [isOnline, queue, triggerSync, userId]);
+  }, [isOnline, userId]);
 
   const retryFailedItems = useCallback(async () => {
     if (!userId) return;

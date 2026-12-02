@@ -34,7 +34,7 @@ export function GraceCatchUpBanner({
             <Ionicons name="heart-outline" size={20} color={colors.graceText} />
           </View>
           <View style={styles.textBlock}>
-            <Text style={styles.behindTitle}>Modo Gracia (Grace Catch-up)</Text>
+            <Text style={styles.behindTitle}>Modo Gracia</Text>
             <Text style={styles.behindSubtitle}>
               {behindPlans.length === 1
                 ? `Tienes ${primaryPlan.schedule.behindDays} ${
@@ -50,7 +50,7 @@ export function GraceCatchUpBanner({
           onPress={() => onOpenCatchUp(primaryPlan.plan.id)}
         >
           <Ionicons name="sparkles-outline" size={17} color={colors.onPrimary} />
-          <Text style={styles.catchUpBtnText}>Ponerse al día (Grace Catch-up)</Text>
+          <Text style={styles.catchUpBtnText}>Ponerse al día (Modo Gracia)</Text>
         </Pressable>
       </View>
     );
@@ -75,7 +75,7 @@ export function GraceCatchUpBanner({
       <View style={styles.textBlock}>
         <Text style={styles.emptyPlanTitle}>Lectura a tu ritmo</Text>
         <Text style={styles.emptyPlanSubtitle}>
-          Tu calendario registra todas tus lecturas libres. Si deseas seguimiento diario con Grace Catch-up, explora un plan.
+          Tu calendario registra todas tus lecturas libres. Si deseas seguimiento diario con Modo Gracia, explora un plan.
         </Text>
       </View>
       <Pressable style={styles.exploreBtn} onPress={onExplorePlans}>

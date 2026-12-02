@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -20,6 +19,7 @@ import {
 } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { confirmAction } from '@/utils/confirmDialog';
 
 const PAGE_SIZE = 7;
 
@@ -98,17 +98,13 @@ export function GraceCatchUpModal({
     currentPlanState !== null && currentPlanState.overdueDays.length > visibleLimit;
 
   function confirmReschedule(planState: GraceCatchUpPlanState) {
-    Alert.alert(
-      'Reajustar fechas con Gracia',
-      `Tu Día ${planState.enrollment.current_day} de "${planState.plan.title}" pasará a corresponder a hoy. No perderás ningún capítulo ya leído ni tu avance actual.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Reajustar ahora',
-          onPress: () => onRescheduleWithGrace(planState),
-        },
-      ]
-    );
+    confirmAction({
+      title: 'Reajustar fechas con Gracia',
+      message: `Tu Día ${planState.enrollment.current_day} de "${planState.plan.title}" pasará a corresponder a hoy. No perderás ningún capítulo ya leído ni tu avance actual.`,
+      confirmLabel: 'Reajustar ahora',
+      cancelLabel: 'Cancelar',
+      onConfirm: () => onRescheduleWithGrace(planState),
+    });
   }
 
   return (
@@ -127,7 +123,7 @@ export function GraceCatchUpModal({
                 <Ionicons name="heart" size={18} color={colors.graceText} />
               </View>
               <View style={styles.headerTextBlock}>
-                <Text style={styles.title}>Grace Catch-up</Text>
+                <Text style={styles.title}>Modo Gracia</Text>
                 <Text style={styles.subtitle}>Retoma tu plan con paz y sin frustración</Text>
               </View>
             </View>
@@ -243,7 +239,7 @@ export function GraceCatchUpModal({
                 </Text>
                 <Text style={styles.colorNote}>
                   Los días que completes desde aquí se reflejarán en el calendario con el tono
-                  distintivo de Grace Catch-up.
+                  distintivo de Modo Gracia.
                 </Text>
               </View>
 

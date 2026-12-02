@@ -25,7 +25,7 @@ const LIGHT_CALENDAR_STATUS_THEME: Record<DayCompletionStatus, CalendarStatusVis
   },
   grace_catchup: {
     label: 'Al día con Gracia',
-    shortLabel: 'Grace Catch-up',
+    shortLabel: 'Modo Gracia',
     cellBackground: LightColors.grace,
     cellBorder: LightColors.grace,
     cellText: '#FFFFFF',
@@ -88,7 +88,7 @@ const DARK_CALENDAR_STATUS_THEME: Record<DayCompletionStatus, CalendarStatusVisu
   },
   grace_catchup: {
     label: 'Al día con Gracia',
-    shortLabel: 'Grace Catch-up',
+    shortLabel: 'Modo Gracia',
     cellBackground: '#2F6F7E',
     cellBorder: '#2F6F7E',
     cellText: '#FFFFFF',

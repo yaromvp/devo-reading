@@ -17,6 +17,7 @@ metro-health-check*
 
 # Vite / Web
 apps/admin/dist/
+.test-dist/
 
 # Environment variables
 .env

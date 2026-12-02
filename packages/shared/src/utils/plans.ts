@@ -1,6 +1,6 @@
 import { BIBLE_BOOK_MAP } from '../data/bibleCanon';
 import type { PlanCategory, PlanPortion } from '../types/database';
-import { expandChapterRange } from './bible';
+import { expandChapterRange, formatVerseRangeSuffix } from './bible';
 
 export const PLAN_CATEGORY_LABELS: Record<PlanCategory, string> = {
   book_study: 'Estudio de Libro',
@@ -65,14 +65,7 @@ export function formatPlanPortionLabel(
     return `${bookName} ${portion.start_chapter}–${portion.end_chapter}`;
   }
 
-  if (portion.start_verse != null) {
-    if (portion.end_verse != null && portion.end_verse > portion.start_verse) {
-      return `${bookName} ${portion.start_chapter}:${portion.start_verse}–${portion.end_verse}`;
-    }
-    return `${bookName} ${portion.start_chapter}:${portion.start_verse}`;
-  }
-
-  return `${bookName} ${portion.start_chapter}`;
+  return `${bookName} ${portion.start_chapter}${formatVerseRangeSuffix(portion.start_verse, portion.end_verse)}`;
 }
 
 /**
@@ -124,8 +117,8 @@ export function calculatePlanProgress(
     };
   }
 
-  const completedDays = Math.max(0, Math.min(safeTotal, currentDay - 1));
-  const percentage = Math.round((completedDays / safeTotal) * 100);
+  const completedDays = Math.max(0, Math.min(safeTotal - 1, currentDay - 1));
+  const percentage = Math.min(99, Math.round((completedDays / safeTotal) * 100));
 
   return {
     completedDays,

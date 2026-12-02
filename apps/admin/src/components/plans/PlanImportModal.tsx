@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ChangeEvent } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useState, type ChangeEvent } from 'react';
 import {
   SAMPLE_PLAN_CSV,
   SAMPLE_PLAN_JSON,
@@ -32,7 +32,7 @@ function downloadTextFile(filename: string, content: string, mimeType: string) {
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function PlanImportModal({
@@ -53,13 +53,26 @@ export function PlanImportModal({
   const [applyMode, setApplyMode] = useState<PlanGeneratorApplyMode>('replace');
   const [applyMeta, setApplyMeta] = useState(true);
 
+  const deferredRawText = useDeferredValue(rawText);
+
+  useEffect(() => {
+    if (!open) {
+      setRawText('');
+      setFileName(null);
+      setFileReadError(null);
+    }
+  }, [open]);
+
   const parseResult = useMemo(() => {
-    if (!rawText.trim()) return null;
-    return format === 'csv' ? parsePlanImportCsv(rawText) : parsePlanImportJson(rawText);
-  }, [format, rawText]);
+    if (!open || !deferredRawText.trim()) return null;
+    return format === 'csv'
+      ? parsePlanImportCsv(deferredRawText)
+      : parsePlanImportJson(deferredRawText);
+  }, [deferredRawText, format, open]);
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
 
     const lower = file.name.toLowerCase();
@@ -75,7 +88,12 @@ export function PlanImportModal({
       const content = await file.text();
       setRawText(content);
     } catch {
-      setFileReadError('No se pudo leer el archivo seleccionado. Verifica los permisos o pega el contenido.');
+      setFileReadError(
+        'No se pudo leer el archivo seleccionado. Verifica los permisos o pega el contenido.'
+      );
+    } finally {
+      // Permite volver a seleccionar el mismo archivo tras editarlo localmente
+      input.value = '';
     }
   }
 

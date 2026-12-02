@@ -41,8 +41,8 @@ export interface OfflineSoapNoteUpdatePayload {
     note_date?: string;
     book_code?: string | null;
     chapter?: number | null;
-    scripture?: string;
-    observation?: string;
+    scripture?: string | null;
+    observation?: string | null;
     application?: string | null;
     prayer?: string | null;
     tags?: string[];
@@ -147,6 +147,7 @@ export function enqueueAndCoalesceMutation(
       if (existing.type === 'SOAP_NOTE_CREATE') {
         next[createIdx] = {
           ...existing,
+          attempts: 0,
           status: 'pending',
           lastError: null,
           payload: {
@@ -168,6 +169,7 @@ export function enqueueAndCoalesceMutation(
       if (existing.type === 'SOAP_NOTE_UPDATE') {
         next[updateIdx] = {
           ...existing,
+          attempts: 0,
           status: 'pending',
           lastError: null,
           payload: {
@@ -221,6 +223,7 @@ export function enqueueAndCoalesceMutation(
       if (existing.type === 'PRAYER_CREATE') {
         next[createIdx] = {
           ...existing,
+          attempts: 0,
           status: 'pending',
           lastError: null,
           payload: {
@@ -242,6 +245,7 @@ export function enqueueAndCoalesceMutation(
       if (existing.type === 'PRAYER_UPDATE') {
         next[updateIdx] = {
           ...existing,
+          attempts: 0,
           status: 'pending',
           lastError: null,
           payload: {
@@ -295,6 +299,7 @@ export function enqueueAndCoalesceMutation(
       if (existing.type === 'PROFILE_UPDATE') {
         next[profileIdx] = {
           ...existing,
+          attempts: 0,
           status: 'pending',
           lastError: null,
           payload: {
@@ -318,7 +323,8 @@ export function enqueueAndCoalesceMutation(
  */
 export function applyPendingDailyLogMutations(
   baseLogs: DailyLog[],
-  queue: OfflineQueueItem[]
+  queue: OfflineQueueItem[],
+  userId?: string
 ): DailyLog[] {
   const byId = new Map<string, DailyLog>();
   for (const log of baseLogs) {
@@ -326,6 +332,7 @@ export function applyPendingDailyLogMutations(
   }
 
   for (const item of queue) {
+    if (userId && item.userId !== userId) continue;
     if (item.type === 'DAILY_LOG_CREATE_FREE' || item.type === 'DAILY_LOG_CREATE_PLAN') {
       byId.set(item.payload.log.id, item.payload.log);
     } else if (item.type === 'DAILY_LOG_DELETE') {
@@ -344,7 +351,8 @@ export function applyPendingDailyLogMutations(
  */
 export function applyPendingSoapNoteMutations(
   baseNotes: DevotionalNote[],
-  queue: OfflineQueueItem[]
+  queue: OfflineQueueItem[],
+  userId?: string
 ): DevotionalNote[] {
   const byId = new Map<string, DevotionalNote>();
   for (const note of baseNotes) {
@@ -352,6 +360,7 @@ export function applyPendingSoapNoteMutations(
   }
 
   for (const item of queue) {
+    if (userId && item.userId !== userId) continue;
     if (item.type === 'SOAP_NOTE_CREATE') {
       byId.set(item.payload.note.id, item.payload.note);
     } else if (item.type === 'SOAP_NOTE_UPDATE') {
@@ -378,7 +387,8 @@ export function applyPendingSoapNoteMutations(
  */
 export function applyPendingPrayerMutations(
   basePrayers: PrayerRequest[],
-  queue: OfflineQueueItem[]
+  queue: OfflineQueueItem[],
+  userId?: string
 ): PrayerRequest[] {
   const byId = new Map<string, PrayerRequest>();
   for (const prayer of basePrayers) {
@@ -386,6 +396,7 @@ export function applyPendingPrayerMutations(
   }
 
   for (const item of queue) {
+    if (userId && item.userId !== userId) continue;
     if (item.type === 'PRAYER_CREATE') {
       byId.set(item.payload.prayer.id, item.payload.prayer);
     } else if (item.type === 'PRAYER_UPDATE') {

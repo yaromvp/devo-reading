@@ -1,5 +1,5 @@
 -- ============================================================================
--- Reading Devo — Seed 0001: Catálogo Inicial de Planes de Lectura
+-- Reading Devo — Seed 0001: Catálogo Inicial de Planes de Lectura (Idempotente)
 -- ============================================================================
 
 -- Plan 1: Proverbios en 31 Días (1 capítulo diario)
@@ -9,6 +9,13 @@ declare
   v_day_id uuid;
   i integer;
 begin
+  if exists (
+    select 1 from public.reading_plans
+    where title = 'Proverbios en 31 Días' and is_official = true
+  ) then
+    return;
+  end if;
+
   insert into public.reading_plans (title, description, category, total_days, is_published, is_official)
   values (
     'Proverbios en 31 Días',
@@ -37,6 +44,13 @@ declare
   v_day_id uuid;
   i integer;
 begin
+  if exists (
+    select 1 from public.reading_plans
+    where title = 'Conociendo a Jesús: Evangelio de Juan en 21 Días' and is_official = true
+  ) then
+    return;
+  end if;
+
   insert into public.reading_plans (title, description, category, total_days, is_published, is_official)
   values (
     'Conociendo a Jesús: Evangelio de Juan en 21 Días',

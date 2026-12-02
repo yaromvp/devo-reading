@@ -13,6 +13,7 @@
     "mobile:ios": "npm run ios --workspace=@reading-devo/mobile",
     "admin": "npm run dev --workspace=@reading-devo/admin",
     "admin:build": "npm run build --workspace=@reading-devo/admin",
+    "test": "npm test --workspace=@reading-devo/shared",
     "typecheck": "npm run typecheck --workspaces --if-present"
   }
 }

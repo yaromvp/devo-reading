@@ -577,19 +577,46 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
   }
 }
 
+const syncGenerationByUser = new Map<string, number>();
+
+function getUserSyncGeneration(userId: string): number {
+  return syncGenerationByUser.get(userId) ?? 0;
+}
+
+/**
+ * Cancela cualquier sincronización en vuelo para `userId` (p. ej. al cerrar sesión),
+ * evitando que una respuesta tardía vuelva a escribir datos privados en AsyncStorage.
+ */
+export function cancelUserSync(userId: string): void {
+  syncGenerationByUser.set(userId, getUserSyncGeneration(userId) + 1);
+  activeSyncByUser.delete(userId);
+}
+
 /**
  * Ejecuta la sincronización FIFO de todas las mutaciones pendientes de un usuario
- * con bloqueo *single-flight* para impedir ejecuciones concurrentes duplicadas.
+ * con bloqueo *single-flight*, relectura en vivo de la cola (sin snapshots obsoletos)
+ * y aborto inmediato si el usuario cierra sesión en medio del proceso.
  */
 export function syncUserQueue(userId: string): Promise<SyncRunResult> {
   const existing = activeSyncByUser.get(userId);
   if (existing) return existing;
 
+  const generation = getUserSyncGeneration(userId);
+  const isCancelled = () => getUserSyncGeneration(userId) !== generation;
+
   const runner = (async (): Promise<SyncRunResult> => {
     const initialQueue = await readOfflineQueue(userId);
-    const pendingItems = initialQueue.filter((item) => item.status === 'pending');
+    if (isCancelled()) {
+      return {
+        syncedCount: 0,
+        failedCount: 0,
+        remainingCount: 0,
+        abortedOffline: false,
+        lastError: null,
+      };
+    }
 
-    if (pendingItems.length === 0) {
+    if (!initialQueue.some((item) => item.status === 'pending')) {
       return {
         syncedCount: 0,
         failedCount: initialQueue.filter((i) => i.status === 'failed').length,
@@ -612,14 +639,52 @@ export function syncUserQueue(userId: string): Promise<SyncRunResult> {
     let syncedCount = 0;
     let abortedOffline = false;
     let lastError: string | null = null;
+    const deferredInPass = new Set<string>();
 
-    for (const item of pendingItems) {
+    while (true) {
+      if (isCancelled()) {
+        return {
+          syncedCount,
+          failedCount: 0,
+          remainingCount: 0,
+          abortedOffline: false,
+          lastError: null,
+        };
+      }
+
       if (!getGlobalOnlineState()) {
         abortedOffline = true;
         break;
       }
 
+      // Releer la cola viva en cada paso para respetar ediciones/borrados o nuevos ítems encolados
+      const liveQueue = await readOfflineQueue(userId);
+      if (isCancelled()) {
+        return {
+          syncedCount,
+          failedCount: 0,
+          remainingCount: 0,
+          abortedOffline: false,
+          lastError: null,
+        };
+      }
+
+      const item = liveQueue.find(
+        (candidate) => candidate.status === 'pending' && !deferredInPass.has(candidate.queueId)
+      );
+      if (!item) break;
+
       const result = await processSingleQueueItem(item);
+
+      if (isCancelled()) {
+        return {
+          syncedCount,
+          failedCount: 0,
+          remainingCount: 0,
+          abortedOffline: false,
+          lastError: null,
+        };
+      }
 
       if (result.ok) {
         await removeQueueItem(userId, item.queueId);
@@ -633,6 +698,7 @@ export function syncUserQueue(userId: string): Promise<SyncRunResult> {
         break;
       }
 
+      deferredInPass.add(item.queueId);
       const nextAttempts = item.attempts + 1;
       const reachedLimit = nextAttempts >= MAX_NON_NETWORK_RETRIES;
       await updateQueueItem(userId, item.queueId, {
@@ -641,6 +707,16 @@ export function syncUserQueue(userId: string): Promise<SyncRunResult> {
         lastError: result.errorMessage ?? 'Error al sincronizar',
       });
       lastError = result.errorMessage;
+    }
+
+    if (isCancelled()) {
+      return {
+        syncedCount,
+        failedCount: 0,
+        remainingCount: 0,
+        abortedOffline: false,
+        lastError: null,
+      };
     }
 
     if (syncedCount > 0) {

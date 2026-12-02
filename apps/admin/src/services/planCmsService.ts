@@ -225,21 +225,80 @@ export interface SavePlanParams {
 export async function savePlanWithSchedule(
   params: SavePlanParams
 ): Promise<{ planId: string | null; error: string | null }> {
-  const normalizedDays = renumberPlanDays(params.days);
-  const issues = validatePlanDraft(params.metadata, normalizedDays, {
-    forPublish: params.metadata.is_published,
-  });
-  const blockingError = issues.find((issue) => issue.level === 'error');
+  try {
+    const normalizedDays = renumberPlanDays(params.days);
+    const issues = validatePlanDraft(params.metadata, normalizedDays, {
+      forPublish: params.metadata.is_published,
+    });
+    const blockingError = issues.find((issue) => issue.level === 'error');
 
-  if (blockingError) {
-    return { planId: params.planId, error: blockingError.message };
-  }
+    if (blockingError) {
+      return { planId: params.planId, error: blockingError.message };
+    }
 
-  const nowIso = new Date().toISOString();
-  const totalDays = Math.max(1, normalizedDays.length);
-  const coverImageUrl = normalizeOptionalText(params.metadata.cover_image_url);
+    const coverImageUrl = normalizeOptionalText(params.metadata.cover_image_url);
 
-  let savedPlanId = params.planId;
+    // 0. Intentar guardado atómico transaccional vía RPC `save_plan_with_schedule` (migración 0006)
+    if (normalizedDays.length > 0) {
+      const rpcDaysPayload = normalizedDays.map((day) => ({
+        id: day.id ?? null,
+        day_number: day.day_number,
+        devotional_title: normalizeOptionalText(day.devotional_title),
+        devotional_text: normalizeOptionalText(day.devotional_text),
+        memory_verse: normalizeOptionalText(day.memory_verse),
+        portions: day.portions.map((portion) => {
+          const isSingleChapter = portion.start_chapter === portion.end_chapter;
+          const startVerse = isSingleChapter ? portion.start_verse : null;
+          const endVerse =
+            isSingleChapter &&
+            startVerse !== null &&
+            portion.end_verse !== null &&
+            portion.end_verse > startVerse
+              ? portion.end_verse
+              : null;
+
+          return {
+            id: portion.id ?? null,
+            book_code: portion.book_code,
+            start_chapter: portion.start_chapter,
+            end_chapter: portion.end_chapter,
+            start_verse: startVerse,
+            end_verse: endVerse,
+          };
+        }),
+      }));
+
+      const rpcRes = await supabase.rpc('save_plan_with_schedule', {
+        p_plan_id: params.planId,
+        p_metadata: {
+          title: params.metadata.title.trim(),
+          description: params.metadata.description.trim(),
+          category: params.metadata.category,
+          cover_image_url: coverImageUrl,
+          is_published: params.metadata.is_published,
+          is_official: params.metadata.is_official,
+        },
+        p_days: rpcDaysPayload,
+      });
+
+      if (!rpcRes.error && rpcRes.data) {
+        return { planId: String(rpcRes.data), error: null };
+      }
+
+      const rpcMsg = rpcRes.error?.message?.toLowerCase() ?? '';
+      const rpcMissing =
+        rpcMsg.includes('could not find the function') ||
+        rpcMsg.includes('save_plan_with_schedule') ||
+        rpcMsg.includes('schema cache');
+
+      if (rpcRes.error && !rpcMissing) {
+        return { planId: params.planId, error: mapCmsError(rpcRes.error.message) };
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const totalDays = Math.max(1, normalizedDays.length);
+    let savedPlanId = params.planId;
 
   if (!savedPlanId) {
     const { data: created, error: createError } = await supabase
@@ -535,6 +594,10 @@ export async function savePlanWithSchedule(
   }
 
   return { planId: savedPlanId, error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'No se pudo guardar el plan de lectura.';
+    return { planId: params.planId, error: mapCmsError(message) };
+  }
 }
 
 /**

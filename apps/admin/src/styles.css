@@ -971,7 +971,7 @@
   }
 
   .btn-danger:hover:not(:disabled) {
-    filter: brightness(0.92);
+    background: color-mix(in oklab, var(--danger-btn) 86%, var(--text));
   }
 
   .btn-danger-outline {
@@ -1227,7 +1227,8 @@
     font-weight: 600;
     background: var(--primary-light);
     color: var(--primary-text);
-    white-space: nowrap;
+    white-space: normal;
+    line-height: 1.25;
   }
 
   .badge-success {

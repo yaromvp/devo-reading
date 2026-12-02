@@ -45,12 +45,22 @@ export function confirmAction(params: {
 /**
  * Muestra un aviso simple compatible con móvil y Expo Web.
  */
-export function showAlertMessage(title: string, message: string): void {
+export function showAlertMessage(
+  title: string,
+  message: string,
+  onDismiss?: () => void,
+  buttonLabel = 'Aceptar'
+): void {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.alert === 'function') {
     window.alert(`${title}\n\n${message}`);
+    onDismiss?.();
     return;
   }
-  Alert.alert(title, message);
+  Alert.alert(
+    title,
+    message,
+    onDismiss ? [{ text: buttonLabel, onPress: onDismiss }] : undefined
+  );
 }
 
 /**

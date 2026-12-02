@@ -17,6 +17,7 @@ export interface UserProfile {
   preferred_translation: string;
   daily_reminder_time?: string | null; // "07:00"
   created_at: string;
+  updated_at?: string;
 }
 
 export interface Group {

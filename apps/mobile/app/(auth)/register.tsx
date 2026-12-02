@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -17,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { showAlertMessage } from '@/utils/confirmDialog';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -69,15 +69,11 @@ export default function RegisterScreen() {
     }
 
     if (needsEmailConfirmation) {
-      Alert.alert(
+      showAlertMessage(
         'Revisa tu correo',
         'Creamos tu cuenta. Confirma tu correo electrónico desde el enlace que te enviamos y luego inicia sesión.',
-        [
-          {
-            text: 'Ir a iniciar sesión',
-            onPress: () => router.replace('/(auth)/login'),
-          },
-        ]
+        () => router.replace('/(auth)/login'),
+        'Ir a iniciar sesión'
       );
     }
   }

@@ -6,8 +6,20 @@ import type {
   PastoralGroupMetrics,
   PastoralMemberStatus,
 } from '../types/views';
+import {
+  diffCalendarDays,
+  parseIsoDateParts,
+  toLocalDateStringFromIsoOrTimestamp,
+} from './calendar';
 
 export const PASTORAL_INACTIVE_THRESHOLD_DAYS = 5;
+
+const MEMBER_STATUS_PRIORITY: Record<PastoralMemberStatus, number> = {
+  inactive: 4,
+  new_member: 3,
+  moderate: 2,
+  active: 1,
+};
 
 export interface RawPastoralSummaryRow {
   user_id: string;
@@ -37,24 +49,13 @@ export interface RawMyGroupRow {
   created_at: string;
 }
 
-function toUtcMidnightMs(dateIso: string): number | null {
-  const datePart = dateIso.trim().slice(0, 10);
-  const parts = datePart.split('-');
-  if (parts.length !== 3) return null;
-  const year = Number.parseInt(parts[0], 10);
-  const month = Number.parseInt(parts[1], 10);
-  const day = Number.parseInt(parts[2], 10);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+function diffDaysBetweenIsoDates(newerIso: string, olderIsoOrTimestamp: string): number | null {
+  const newerDate = toLocalDateStringFromIsoOrTimestamp(newerIso);
+  const olderDate = toLocalDateStringFromIsoOrTimestamp(olderIsoOrTimestamp);
+  if (!newerDate || !olderDate || !parseIsoDateParts(newerDate) || !parseIsoDateParts(olderDate)) {
     return null;
   }
-  return Date.UTC(year, month - 1, day);
-}
-
-function diffDaysBetweenIsoDates(newerIso: string, olderIso: string): number | null {
-  const newerMs = toUtcMidnightMs(newerIso);
-  const olderMs = toUtcMidnightMs(olderIso);
-  if (newerMs === null || olderMs === null) return null;
-  return Math.max(0, Math.round((newerMs - olderMs) / (1000 * 60 * 60 * 24)));
+  return Math.max(0, diffCalendarDays(olderDate, newerDate));
 }
 
 function toSafeNumber(value: number | string | null | undefined): number {
@@ -220,8 +221,19 @@ export function calculatePastoralDashboardOverview(
 
   for (const group of groupMetricsList) {
     for (const member of group.members) {
-      if (!uniqueMembersById.has(member.userId)) {
+      const existing = uniqueMembersById.get(member.userId);
+      if (!existing) {
         uniqueMembersById.set(member.userId, member);
+      } else {
+        // Deduplicación determinística: prioriza el estado de mayor prioridad pastoral (ej. inactive > new_member)
+        const incomingPriority = MEMBER_STATUS_PRIORITY[member.status];
+        const existingPriority = MEMBER_STATUS_PRIORITY[existing.status];
+        if (
+          incomingPriority > existingPriority ||
+          (member.needsFollowUp && !existing.needsFollowUp)
+        ) {
+          uniqueMembersById.set(member.userId, member);
+        }
       }
       if (member.needsFollowUp) {
         followUpAlerts.push({

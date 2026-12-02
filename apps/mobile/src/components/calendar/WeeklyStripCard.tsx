@@ -193,7 +193,7 @@ export function WeeklyStripCard({
 
       <View style={styles.legendRow}>
         <LegendItem color={statusTheme.completed.dotColor} label="Normal" />
-        <LegendItem color={statusTheme.grace_catchup.dotColor} label="Grace Catch-up" />
+        <LegendItem color={statusTheme.grace_catchup.dotColor} label="Modo Gracia" />
         <LegendItem color={statusTheme.partial.dotColor} label="Parcial" />
         <LegendItem color={statusTheme.free_only.dotColor} label="Libre" />
         <LegendItem color={colors.warning} label="Nota SOAP" isNoteDot />

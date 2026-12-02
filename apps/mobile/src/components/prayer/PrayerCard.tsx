@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { PrayerRequest } from '@reading-devo/shared';
@@ -23,7 +24,7 @@ function formatReadableDate(isoString?: string | null): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
-export function PrayerCard({
+export const PrayerCard = memo(function PrayerCard({
   prayer,
   isPendingSync = false,
   busy = false,
@@ -192,7 +193,7 @@ export function PrayerCard({
       </View>
     </View>
   );
-}
+});
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({

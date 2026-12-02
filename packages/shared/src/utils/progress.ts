@@ -1,25 +1,14 @@
 import { BIBLE_BOOKS, BIBLE_BOOK_MAP, TOTAL_BIBLE_CHAPTERS } from '../data/bibleCanon';
 import type { DailyLog } from '../types/database';
 import type { ActiveStreakStatus, BookProgress } from '../types/views';
-import { evaluateChapterVerseCoverage } from './bible';
-
-function toUtcMidnightMs(dateIso: string): number | null {
-  const parts = dateIso.split('-');
-  if (parts.length !== 3) return null;
-  const year = Number.parseInt(parts[0], 10);
-  const month = Number.parseInt(parts[1], 10);
-  const day = Number.parseInt(parts[2], 10);
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-    return null;
-  }
-  return Date.UTC(year, month - 1, day);
-}
+import { evaluateChapterCompletionFast } from './bible';
+import { diffCalendarDays, parseIsoDateParts } from './calendar';
 
 function diffDaysDesc(newerIso: string, olderIso: string): number {
-  const newerMs = toUtcMidnightMs(newerIso);
-  const olderMs = toUtcMidnightMs(olderIso);
-  if (newerMs === null || olderMs === null) return Number.POSITIVE_INFINITY;
-  return Math.round((newerMs - olderMs) / (1000 * 60 * 60 * 24));
+  if (!parseIsoDateParts(newerIso) || !parseIsoDateParts(olderIso)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return diffCalendarDays(olderIso, newerIso);
 }
 
 /**
@@ -63,8 +52,7 @@ export function calculateCanonProgress(logs: DailyLog[]): {
 
     if (bookChaptersMap) {
       for (const [chapter, chapterLogs] of bookChaptersMap.entries()) {
-        const coverage = evaluateChapterVerseCoverage(book.code, chapter, chapterLogs);
-        if (coverage?.isComplete) {
+        if (evaluateChapterCompletionFast(book.code, chapter, chapterLogs).isComplete) {
           completedChapters += 1;
         }
       }
@@ -109,7 +97,7 @@ export function calculateReadingStreak(
   if (dates.length === 0) return 0;
 
   const uniqueSorted = Array.from(new Set(dates))
-    .filter((dateIso) => toUtcMidnightMs(dateIso) !== null)
+    .filter((dateIso) => parseIsoDateParts(dateIso) !== null)
     .filter((dateIso) => (referenceDate ? dateIso <= referenceDate : true))
     .sort()
     .reverse();
@@ -148,7 +136,7 @@ export function calculateActiveStreakStatus(
   graceDays = 0
 ): ActiveStreakStatus {
   const uniqueAsc = Array.from(new Set(dates))
-    .filter((dateIso) => toUtcMidnightMs(dateIso) !== null && dateIso <= todayIso)
+    .filter((dateIso) => parseIsoDateParts(dateIso) !== null && dateIso <= todayIso)
     .sort();
 
   if (uniqueAsc.length === 0) {
@@ -177,7 +165,8 @@ export function calculateActiveStreakStatus(
 
   const lastReadingDate = uniqueAsc[uniqueAsc.length - 1];
   const hasReadToday = lastReadingDate === todayIso;
-  const currentStreak = calculateReadingStreak(uniqueAsc, graceDays, todayIso);
+  const gapFromToday = diffDaysDesc(todayIso, lastReadingDate);
+  const currentStreak = gapFromToday <= 1 + graceDays ? runningStreak : 0;
 
   return {
     currentStreak,

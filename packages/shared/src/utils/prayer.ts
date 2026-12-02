@@ -1,6 +1,7 @@
-import { BIBLE_BOOKS, type BibleBook } from '../data/bibleCanon';
+import { BIBLE_BOOK_MAP, type BibleBook } from '../data/bibleCanon';
 import type { PrayerRequest } from '../types/database';
 import { getChapterVerseCount, normalizeSearchText } from './bible';
+import { resolveBibleBookCode } from './planCms';
 
 export interface ParsedBiblePassage {
   book: BibleBook;
@@ -9,68 +10,58 @@ export interface ParsedBiblePassage {
   endVerse: number | null;
 }
 
+const PASSAGE_WITH_CHAPTER_REGEX =
+  /^((?:[1-3]\s*)?[a-zA-ZÀ-ÿ.\s]+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(\d+))?)?(?:\s*[-–]\s*\d+)?(?:\s+.*)?$/;
+
 /**
- * Parsea una cadena de pasaje bíblico formateada (p. ej. "Filipenses 4:6–7", "Salmos 23",
- * "1 Corintios 13:4-8", "Judas 1") a un libro/capítulo/versículos válidos del canon.
+ * Parsea una cadena de pasaje bíblico formateada (p. ej. "Filipenses 4:6–7", "Salmo 23",
+ * "1 Corintios 13:4-8", "Mateo 5–7", "Judas 1") a un libro/capítulo/versículos válidos del canon.
  */
 export function parseBiblePassageString(raw?: string | null): ParsedBiblePassage | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  const normalizedInput = normalizeSearchText(trimmed);
-
-  // Ordenar por longitud de nombre descendente para evitar que "Juan" coincida antes que "1 Juan"
-  const sortedBooks = [...BIBLE_BOOKS].sort((a, b) => b.name.length - a.name.length);
-
-  for (const book of sortedBooks) {
-    const candidates = [
-      normalizeSearchText(book.name),
-      normalizeSearchText(book.shortName),
-      normalizeSearchText(book.code),
-    ].sort((a, b) => b.length - a.length);
-
-    for (const candidate of candidates) {
-      if (
-        normalizedInput === candidate ||
-        normalizedInput.startsWith(`${candidate} `)
-      ) {
-        const rest = normalizedInput.slice(candidate.length).trim();
-        if (!rest) {
-          return { book, chapter: 1, startVerse: null, endVerse: null };
-        }
-
-        const match = rest.match(/^(\d+)(?::(\d+)(?:\s*[-–]\s*(\d+))?)?$/);
-        if (!match) {
-          return { book, chapter: 1, startVerse: null, endVerse: null };
-        }
-
-        const rawChapter = Number.parseInt(match[1], 10);
-        const chapter = Math.min(book.chapters, Math.max(1, rawChapter || 1));
-        const maxVerses = getChapterVerseCount(book.code, chapter) ?? 1;
-
-        let startVerse: number | null = null;
-        let endVerse: number | null = null;
-
-        if (match[2]) {
-          const parsedStart = Number.parseInt(match[2], 10);
-          if (Number.isFinite(parsedStart) && parsedStart >= 1) {
-            startVerse = Math.min(maxVerses, parsedStart);
-          }
-        }
-        if (match[3] && startVerse !== null) {
-          const parsedEnd = Number.parseInt(match[3], 10);
-          if (Number.isFinite(parsedEnd) && parsedEnd > startVerse) {
-            endVerse = Math.min(maxVerses, parsedEnd);
-          }
-        }
-
-        return { book, chapter, startVerse, endVerse };
-      }
+  // 1) Coincidencia exacta solo por libro (sin capítulo explícito -> cap. 1)
+  const exactBookCode = resolveBibleBookCode(trimmed);
+  if (exactBookCode) {
+    const book = BIBLE_BOOK_MAP.get(exactBookCode);
+    if (book) {
+      return { book, chapter: 1, startVerse: null, endVerse: null };
     }
   }
 
-  return null;
+  // 2) Libro + capítulo (+ versículos opcionales o rango de capítulos)
+  const match = PASSAGE_WITH_CHAPTER_REGEX.exec(trimmed);
+  if (!match) return null;
+
+  const bookCode = resolveBibleBookCode(match[1]);
+  if (!bookCode) return null;
+
+  const book = BIBLE_BOOK_MAP.get(bookCode);
+  if (!book) return null;
+
+  const rawChapter = Number.parseInt(match[2], 10);
+  const chapter = Math.min(book.chapters, Math.max(1, rawChapter || 1));
+  const maxVerses = getChapterVerseCount(book.code, chapter) ?? 1;
+
+  let startVerse: number | null = null;
+  let endVerse: number | null = null;
+
+  if (match[3]) {
+    const parsedStart = Number.parseInt(match[3], 10);
+    if (Number.isFinite(parsedStart) && parsedStart >= 1) {
+      startVerse = Math.min(maxVerses, parsedStart);
+    }
+  }
+  if (match[4] && startVerse !== null) {
+    const parsedEnd = Number.parseInt(match[4], 10);
+    if (Number.isFinite(parsedEnd) && parsedEnd > startVerse) {
+      endVerse = Math.min(maxVerses, parsedEnd);
+    }
+  }
+
+  return { book, chapter, startVerse, endVerse };
 }
 
 export type PrayerFilterStatus = 'all' | 'active' | 'answered';

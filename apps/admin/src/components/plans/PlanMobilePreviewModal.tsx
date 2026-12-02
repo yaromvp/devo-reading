@@ -29,7 +29,7 @@ export function PlanMobilePreviewModal({
   const selectedDay = days[safeIndex] ?? null;
 
   const chapterItems = useMemo(() => {
-    if (!selectedDay) return [];
+    if (!open || !selectedDay) return [];
     const mappedPortions: PlanPortion[] = selectedDay.portions.map((p, idx) => ({
       id: p.id ?? `preview-${idx}`,
       plan_day_id: selectedDay.id ?? 'preview-day',
@@ -40,7 +40,7 @@ export function PlanMobilePreviewModal({
       end_verse: p.end_verse,
     }));
     return expandPlanPortionChapters(mappedPortions);
-  }, [selectedDay]);
+  }, [open, selectedDay]);
 
   return (
     <ModalDialog open={open} titleId={titleId} onClose={onClose} size="wide">

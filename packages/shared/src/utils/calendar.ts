@@ -6,6 +6,7 @@ import type {
   MonthlyCalendarSummary,
   PlanScheduleStatus,
 } from '../types/views';
+import { getLocalDateString } from './bible';
 import { buildPlanChapterKey } from './plans';
 
 export const WEEKDAY_SHORT_MON_ES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
@@ -36,7 +37,7 @@ const MONTHS_FULL_ES = [
   'diciembre',
 ] as const;
 
-const MONTHS_SHORT_ES = [
+export const MONTHS_SHORT_ES = [
   'ene',
   'feb',
   'mar',
@@ -50,6 +51,8 @@ const MONTHS_SHORT_ES = [
   'nov',
   'dic',
 ] as const;
+
+const STRICT_ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const GRACE_CATCHUP_MIDNIGHT_TOLERANCE_MS = 30 * 1000;
 
@@ -73,25 +76,46 @@ export interface BuildCalendarDaySummariesParams {
 export function parseIsoDateParts(
   dateIso: string
 ): { year: number; month: number; day: number } | null {
-  const parts = dateIso.split('-');
-  if (parts.length !== 3) return null;
-  const year = Number.parseInt(parts[0], 10);
-  const month = Number.parseInt(parts[1], 10);
-  const day = Number.parseInt(parts[2], 10);
+  const match = STRICT_ISO_DATE_REGEX.exec(dateIso.trim());
+  if (!match) return null;
 
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10);
+  const day = Number.parseInt(match[3], 10);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+
+  // Verificar round-trip UTC para rechazar fechas inexistentes como 2026-02-31
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
   if (
-    !Number.isInteger(year) ||
-    !Number.isInteger(month) ||
-    !Number.isInteger(day) ||
-    month < 1 ||
-    month > 12 ||
-    day < 1 ||
-    day > 31
+    utcDate.getUTCFullYear() !== year ||
+    utcDate.getUTCMonth() !== month - 1 ||
+    utcDate.getUTCDate() !== day
   ) {
     return null;
   }
 
   return { year, month, day };
+}
+
+/**
+ * Convierte un string YYYY-MM-DD (sin cambios) o un timestamp ISO (`timestamptz`)
+ * a una fecha local YYYY-MM-DD, evitando desfases UTC nocturnos.
+ */
+export function toLocalDateStringFromIsoOrTimestamp(value?: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  if (parseIsoDateParts(trimmed)) {
+    return trimmed;
+  }
+
+  const parsedMs = Date.parse(trimmed);
+  if (!Number.isFinite(parsedMs)) return null;
+  return getLocalDateString(new Date(parsedMs));
 }
 
 export function formatIsoDateParts(year: number, month: number, day: number): string {
@@ -187,19 +211,26 @@ export function getMonthGrid(year: number, monthIndex0: number): CalendarMonthCe
   const { startDate, totalDays } = getMonthDateBounds(year, monthIndex0);
   const leadingOffset = getIsoWeekdayIndex(startDate);
   const totalCells = Math.ceil((leadingOffset + totalDays) / 7) * 7;
-  const gridStart = addDaysToDateString(startDate, -leadingOffset);
+  const startParts = parseIsoDateParts(startDate);
+  const targetMonth = monthIndex0 + 1;
 
   const cells: CalendarMonthCell[] = [];
+  if (!startParts) return cells;
+
+  const baseUtcMs = Date.UTC(startParts.year, startParts.month - 1, startParts.day - leadingOffset);
+  const dayMs = 24 * 60 * 60 * 1000;
+
   for (let i = 0; i < totalCells; i++) {
-    const date = addDaysToDateString(gridStart, i);
-    const parts = parseIsoDateParts(date);
-    const inCurrentMonth =
-      parts !== null && parts.year === year && parts.month === monthIndex0 + 1;
+    const utcDate = new Date(baseUtcMs + i * dayMs);
+    const cellYear = utcDate.getUTCFullYear();
+    const cellMonth = utcDate.getUTCMonth() + 1;
+    const cellDay = utcDate.getUTCDate();
+    const date = formatIsoDateParts(cellYear, cellMonth, cellDay);
 
     cells.push({
       date,
-      dayNumber: parts?.day ?? 1,
-      inCurrentMonth,
+      dayNumber: cellDay,
+      inCurrentMonth: cellYear === year && cellMonth === targetMonth,
     });
   }
 
@@ -307,17 +338,40 @@ export function buildCalendarDaySummaries({
   // para reconocer correctamente días de plan completados entre dos fechas.
   const sortedDatesAsc = Array.from(new Set([...dates, ...Array.from(logsByDate.keys())])).sort();
   const cumulativeKeysByPlanDay = new Map<string, Set<string>>();
-  const dateStatusMap = new Map<string, DayCompletionStatus>();
+  const dateMetricsMap = new Map<
+    string,
+    {
+      status: DayCompletionStatus;
+      planChaptersRead: number;
+      freeChaptersRead: number;
+      graceCatchUpChaptersRead: number;
+    }
+  >();
 
   for (const date of sortedDatesAsc) {
     const dayLogs = logsByDate.get(date) ?? [];
     let planChaptersRead = 0;
     let freeChaptersRead = 0;
+    let graceCatchUpChaptersRead = 0;
 
     const touchedPlanDayIds = new Set<string>();
     const graceTouchedPlanDayIds = new Set<string>();
     let hasUnresolvedNormalPlanLog = false;
     let hasUnresolvedGracePlanLog = false;
+
+    // Precalcular límite local del día una sola vez por fecha
+    const dateParts = parseIsoDateParts(date);
+    const localEndOfDayCutoffMs = dateParts
+      ? new Date(
+          dateParts.year,
+          dateParts.month - 1,
+          dateParts.day,
+          23,
+          59,
+          59,
+          999
+        ).getTime() + GRACE_CATCHUP_MIDNIGHT_TOLERANCE_MS
+      : null;
 
     for (const log of dayLogs) {
       if (log.is_free_reading) {
@@ -326,7 +380,14 @@ export function buildCalendarDaySummaries({
       }
 
       planChaptersRead++;
-      const isGrace = isGraceCatchUpLog(log);
+      let isGrace = false;
+      if (localEndOfDayCutoffMs !== null && log.created_at) {
+        const createdMs = Date.parse(log.created_at);
+        isGrace = Number.isFinite(createdMs) && createdMs > localEndOfDayCutoffMs;
+      }
+      if (isGrace) {
+        graceCatchUpChaptersRead++;
+      }
 
       if (log.plan_portion_id) {
         const planDayId = portionToPlanDayId[log.plan_portion_id];
@@ -390,28 +451,21 @@ export function buildCalendarDaySummaries({
       status = 'free_only';
     }
 
-    dateStatusMap.set(date, status);
+    dateMetricsMap.set(date, {
+      status,
+      planChaptersRead,
+      freeChaptersRead,
+      graceCatchUpChaptersRead,
+    });
   }
 
   const summaries: Record<string, CalendarDaySummary> = {};
 
   for (const date of dates) {
-    const dayLogs = logsByDate.get(date) ?? [];
-    let planChaptersRead = 0;
-    let freeChaptersRead = 0;
-    let graceCatchUpChaptersRead = 0;
-
-    for (const log of dayLogs) {
-      if (log.is_free_reading) {
-        freeChaptersRead++;
-      } else {
-        planChaptersRead++;
-        if (isGraceCatchUpLog(log)) {
-          graceCatchUpChaptersRead++;
-        }
-      }
-    }
-
+    const metrics = dateMetricsMap.get(date);
+    const planChaptersRead = metrics?.planChaptersRead ?? 0;
+    const freeChaptersRead = metrics?.freeChaptersRead ?? 0;
+    const graceCatchUpChaptersRead = metrics?.graceCatchUpChaptersRead ?? 0;
     const notesCount = notesCountByDate.get(date) ?? 0;
 
     summaries[date] = {
@@ -422,7 +476,7 @@ export function buildCalendarDaySummaries({
       graceCatchUpChaptersRead,
       hasDevotionalNote: notesCount > 0,
       notesCount,
-      status: dateStatusMap.get(date) ?? (date > todayIso ? 'upcoming' : 'missed'),
+      status: metrics?.status ?? (date > todayIso ? 'upcoming' : 'missed'),
     };
   }
 

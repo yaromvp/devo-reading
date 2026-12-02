@@ -1,7 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -30,6 +29,7 @@ import {
   setPlanActiveState,
 } from '@/services/planService';
 import type { ThemeColors } from '@/theme/colors';
+import { confirmAction } from '@/utils/confirmDialog';
 
 interface DetailFeedback {
   type: 'success' | 'error';
@@ -52,6 +52,7 @@ export default function PlanDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState(false);
   const [feedback, setFeedback] = useState<DetailFeedback | null>(null);
+  const hasLoadedOnceRef = useRef(false);
 
   const loadDetail = useCallback(async () => {
     if (!planId) {
@@ -59,7 +60,9 @@ export default function PlanDetailScreen() {
       return;
     }
 
-    setLoading(true);
+    if (!hasLoadedOnceRef.current) {
+      setLoading(true);
+    }
     try {
       const [detailRes, enrollmentRes] = await Promise.all([
         fetchPlanDetail(planId),
@@ -97,6 +100,7 @@ export default function PlanDetailScreen() {
         }
       }
     } finally {
+      hasLoadedOnceRef.current = true;
       setLoading(false);
     }
   }, [planId, userId]);
@@ -196,46 +200,131 @@ export default function PlanDetailScreen() {
   function handleConfirmLeave() {
     if (!userId || !enrollment || !plan) return;
 
-    Alert.alert(
-      'Abandonar plan',
-      `¿Seguro que deseas salir de "${plan.title}"? Tus capítulos ya leídos se conservarán en tu historial y en Biblia 66.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Abandonar',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setBusyAction(true);
-              setFeedback(null);
-              const { error } = await leaveUserPlan(userId, enrollment.id);
-              setBusyAction(false);
+    confirmAction({
+      title: 'Abandonar plan',
+      message: `¿Seguro que deseas salir de "${plan.title}"? Tus capítulos ya leídos se conservarán en tu historial y en Biblia.`,
+      confirmLabel: 'Abandonar',
+      cancelLabel: 'Cancelar',
+      destructive: true,
+      onConfirm: async () => {
+        setBusyAction(true);
+        setFeedback(null);
+        try {
+          const { error } = await leaveUserPlan(userId, enrollment.id);
+          if (error) {
+            setFeedback({
+              type: 'error',
+              text: `No se pudo abandonar el plan: ${error}`,
+            });
+            return;
+          }
 
-              if (error) {
-                setFeedback({
-                  type: 'error',
-                  text: `No se pudo abandonar el plan: ${error}`,
-                });
-                return;
-              }
-
-              setEnrollment(null);
-              setCompletedDayNumbers(null);
-              setFeedback({
-                type: 'success',
-                text: 'Saliste del plan. Puedes volver a inscribirte cuando gustes.',
-              });
-            })();
-          },
-        },
-      ]
-    );
+          setEnrollment(null);
+          setCompletedDayNumbers(null);
+          setFeedback({
+            type: 'success',
+            text: 'Saliste del plan. Puedes volver a inscribirte cuando gustes.',
+          });
+        } finally {
+          setBusyAction(false);
+        }
+      },
+    });
   }
 
   function handleGoToToday() {
     if (!plan) return;
     router.replace({ pathname: '/(tabs)', params: { mode: 'plan', planId: plan.id } });
   }
+
+  const isCompleted = Boolean(enrollment?.completed_at);
+  const isActive = Boolean(enrollment && enrollment.is_active && !isCompleted);
+  const isPaused = Boolean(enrollment && !enrollment.is_active && !isCompleted);
+  const fallbackProgress =
+    enrollment && plan
+      ? calculatePlanProgress(enrollment.current_day, plan.total_days, enrollment.completed_at)
+      : null;
+  const progress =
+    enrollment && fallbackProgress
+      ? completedDaySet && !isCompleted
+        ? {
+            completedDays: completedDaySet.size,
+            totalDays: fallbackProgress.totalDays,
+            percentage: Math.round((completedDaySet.size / fallbackProgress.totalDays) * 100),
+            isCompleted: false,
+          }
+        : fallbackProgress
+      : null;
+
+  const renderDayItem = useCallback(
+    ({ item }: { item: PlanDayWithPortions }) => {
+      const portionsSummary =
+        item.plan_portions.length > 0
+          ? item.plan_portions.map((p) => formatPlanPortionLabel(p)).join(' • ')
+          : 'Sin porciones configuradas';
+
+      const isDayDone = Boolean(
+        enrollment &&
+          (isCompleted ||
+            (completedDaySet
+              ? completedDaySet.has(item.day_number)
+              : item.day_number < enrollment.current_day))
+      );
+      const isCurrentDay = Boolean(
+        enrollment && !isCompleted && item.day_number === enrollment.current_day
+      );
+
+      return (
+        <View
+          style={[
+            styles.dayRow,
+            isCurrentDay && styles.dayRowCurrent,
+            isDayDone && styles.dayRowDone,
+          ]}
+        >
+          <View
+            style={[
+              styles.dayNumberBadge,
+              isCurrentDay && styles.dayNumberBadgeCurrent,
+              isDayDone && styles.dayNumberBadgeDone,
+            ]}
+          >
+            {isDayDone ? (
+              <Ionicons
+                name="checkmark"
+                size={16}
+                color={isDark ? colors.background : colors.onPrimary}
+              />
+            ) : (
+              <Text
+                style={[
+                  styles.dayNumberText,
+                  isCurrentDay && styles.dayNumberTextCurrent,
+                ]}
+              >
+                {item.day_number}
+              </Text>
+            )}
+          </View>
+
+          <View style={styles.dayBody}>
+            <View style={styles.dayTopLine}>
+              <Text style={styles.dayPortions}>{portionsSummary}</Text>
+              {isCurrentDay ? (
+                <View style={styles.currentDayPill}>
+                  <Text style={styles.currentDayPillText}>Día actual</Text>
+                </View>
+              ) : null}
+            </View>
+            {item.devotional_title ? (
+              <Text style={styles.daySubtitle}>{item.devotional_title}</Text>
+            ) : null}
+          </View>
+        </View>
+      );
+    },
+    [colors.background, colors.onPrimary, completedDaySet, enrollment, isCompleted, isDark, styles]
+  );
 
   if (loading) {
     return (
@@ -257,87 +346,6 @@ export default function PlanDetailScreen() {
         <Pressable style={styles.primaryBtn} onPress={() => router.back()}>
           <Text style={styles.primaryBtnText}>Volver al catálogo</Text>
         </Pressable>
-      </View>
-    );
-  }
-
-  const isCompleted = Boolean(enrollment?.completed_at);
-  const isActive = Boolean(enrollment && enrollment.is_active && !isCompleted);
-  const isPaused = Boolean(enrollment && !enrollment.is_active && !isCompleted);
-  const fallbackProgress = enrollment
-    ? calculatePlanProgress(enrollment.current_day, plan.total_days, enrollment.completed_at)
-    : null;
-  const progress =
-    enrollment && fallbackProgress
-      ? completedDaySet && !isCompleted
-        ? {
-            completedDays: completedDaySet.size,
-            totalDays: fallbackProgress.totalDays,
-            percentage: Math.round((completedDaySet.size / fallbackProgress.totalDays) * 100),
-            isCompleted: false,
-          }
-        : fallbackProgress
-      : null;
-
-  function renderDayItem({ item }: { item: PlanDayWithPortions }) {
-    const portionsSummary =
-      item.plan_portions.length > 0
-        ? item.plan_portions.map((p) => formatPlanPortionLabel(p)).join(' • ')
-        : 'Sin porciones configuradas';
-
-    const isDayDone = Boolean(
-      enrollment &&
-        (isCompleted ||
-          (completedDaySet
-            ? completedDaySet.has(item.day_number)
-            : item.day_number < enrollment.current_day))
-    );
-    const isCurrentDay = Boolean(
-      enrollment && !isCompleted && item.day_number === enrollment.current_day
-    );
-
-    return (
-      <View
-        style={[
-          styles.dayRow,
-          isCurrentDay && styles.dayRowCurrent,
-          isDayDone && styles.dayRowDone,
-        ]}
-      >
-        <View
-          style={[
-            styles.dayNumberBadge,
-            isCurrentDay && styles.dayNumberBadgeCurrent,
-            isDayDone && styles.dayNumberBadgeDone,
-          ]}
-        >
-          {isDayDone ? (
-            <Ionicons name="checkmark" size={16} color={isDark ? colors.background : colors.onPrimary} />
-          ) : (
-            <Text
-              style={[
-                styles.dayNumberText,
-                isCurrentDay && styles.dayNumberTextCurrent,
-              ]}
-            >
-              {item.day_number}
-            </Text>
-          )}
-        </View>
-
-        <View style={styles.dayBody}>
-          <View style={styles.dayTopLine}>
-            <Text style={styles.dayPortions}>{portionsSummary}</Text>
-            {isCurrentDay ? (
-              <View style={styles.currentDayPill}>
-                <Text style={styles.currentDayPillText}>Día actual</Text>
-              </View>
-            ) : null}
-          </View>
-          {item.devotional_title ? (
-            <Text style={styles.daySubtitle}>{item.devotional_title}</Text>
-          ) : null}
-        </View>
       </View>
     );
   }
