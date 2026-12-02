@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   BIBLE_BOOKS,
   BIBLE_BOOK_MAP,
@@ -10,6 +10,7 @@ import {
   type PlanDayDraft,
   type PlanPortionDraft,
 } from '@reading-devo/shared';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 const DAYS_PER_PAGE = 25;
 
@@ -82,10 +83,14 @@ export function PlanDaysEditor({
   onOpenGenerator,
   onOpenImport,
 }: PlanDaysEditorProps) {
+  const searchInputId = useId();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [expandedDevotionalIds, setExpandedDevotionalIds] = useState<Set<string>>(() => new Set());
-  const [verseEnabledPortionIds, setVerseEnabledPortionIds] = useState<Set<string>>(() => new Set());
+  const [verseEnabledPortionIds, setVerseEnabledPortionIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const filteredDays = useMemo(() => {
     const query = normalizeSearchText(searchTerm);
@@ -118,7 +123,6 @@ export function PlanDaysEditor({
     }
   }, [page, totalPages]);
 
-  // Al saltar a un día desde el panel de validación, ir a su página
   useEffect(() => {
     if (highlightedDayNumber === null) return;
     setSearchTerm('');
@@ -161,12 +165,8 @@ export function PlanDaysEditor({
     setPage(Math.ceil(nextDays.length / DAYS_PER_PAGE));
   }
 
-  function handleClearAllDays() {
-    if (days.length === 0) return;
-    const confirmed = window.confirm(
-      `¿Vaciar los ${days.length} días configurados actualmente? Podrás generar o importar nuevos días antes de guardar.`
-    );
-    if (!confirmed) return;
+  function handleConfirmClearAllDays() {
+    setConfirmClearOpen(false);
     onChangeDays([]);
     setPage(1);
   }
@@ -298,10 +298,10 @@ export function PlanDaysEditor({
   }
 
   return (
-    <div className="card">
+    <section className="card">
       <div className="card-header">
         <div>
-          <h3>Programación de Días y Porciones ({days.length})</h3>
+          <h2>Programación de Días y Porciones ({days.length})</h2>
           <p className="muted">
             Cada día puede incluir una o varias porciones bíblicas y un devocional guiado opcional.
           </p>
@@ -336,7 +336,7 @@ export function PlanDaysEditor({
             <button
               type="button"
               className="btn btn-ghost-danger btn-sm"
-              onClick={handleClearAllDays}
+              onClick={() => setConfirmClearOpen(true)}
               disabled={disabled}
             >
               Vaciar
@@ -346,7 +346,7 @@ export function PlanDaysEditor({
       </div>
 
       {days.length === 0 ? (
-        <div className="empty-state" style={{ marginTop: 16 }}>
+        <div className="empty-state mt-md">
           <strong>Este plan todavía no tiene días configurados.</strong> Usa el{' '}
           <strong>Generador asistido</strong> para repartir automáticamente un libro o rango
           bíblico, importa desde <strong>CSV / JSON</strong> o pulsa{' '}
@@ -355,10 +355,15 @@ export function PlanDaysEditor({
       ) : (
         <>
           {/* Barra de búsqueda y paginación */}
-          <div className="toolbar">
+          <search className="toolbar" aria-label="Filtrar días del plan">
+            <label htmlFor={searchInputId} className="visually-hidden">
+              Filtrar por número de día, libro o título devocional
+            </label>
             <input
+              id={searchInputId}
               type="search"
               className="search-input"
+              enterKeyHint="search"
               placeholder="Filtrar por número de día, libro o título..."
               value={searchTerm}
               onChange={(e) => {
@@ -368,16 +373,16 @@ export function PlanDaysEditor({
             />
 
             {totalPages > 1 ? (
-              <div className="cms-pagination">
+              <nav className="cms-pagination" aria-label="Paginación superior de días">
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={safePage <= 1}
                 >
-                  ← Anterior
+                  <span aria-hidden="true">←</span> Anterior
                 </button>
-                <span className="muted" style={{ fontSize: 13 }}>
+                <span className="muted text-sm tabular-nums">
                   Página <strong>{safePage}</strong> de {totalPages} ({filteredDays.length} días)
                 </span>
                 <button
@@ -386,11 +391,11 @@ export function PlanDaysEditor({
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={safePage >= totalPages}
                 >
-                  Siguiente →
+                  Siguiente <span aria-hidden="true">→</span>
                 </button>
-              </div>
+              </nav>
             ) : null}
-          </div>
+          </search>
 
           {filteredDays.length === 0 ? (
             <div className="empty-state">
@@ -398,7 +403,7 @@ export function PlanDaysEditor({
             </div>
           ) : (
             <div className="cms-days-list">
-              {visibleDays.map((day) => {
+              {visibleDays.map((day, visibleIdx) => {
                 const realIdx = days.findIndex((d) => d.tempId === day.tempId);
                 const hasDevotionalContent = Boolean(
                   day.devotional_title.trim() ||
@@ -414,16 +419,21 @@ export function PlanDaysEditor({
                     ? day.portions.map((p) => formatPlanPortionLabel(p)).join(' • ')
                     : 'Sin porciones asignadas';
 
+                const devoPanelId = `devo-panel-${day.tempId}`;
+                const devoTitleId = `devo-title-${day.tempId}`;
+                const devoVerseId = `devo-verse-${day.tempId}`;
+                const devoTextId = `devo-text-${day.tempId}`;
+
                 return (
-                  <div
+                  <article
                     key={day.tempId}
-                    className={`cms-day-card ${isHighlighted ? 'highlighted' : ''} ${
-                      day.portions.length === 0 ? 'has-warning' : ''
-                    }`}
+                    className={`cms-day-card ${visibleIdx >= 4 ? 'cms-day-card-deferred' : ''} ${
+                      isHighlighted ? 'highlighted' : ''
+                    } ${day.portions.length === 0 ? 'has-warning' : ''}`}
                   >
                     <div className="cms-day-header">
                       <div className="cms-day-title-group">
-                        <span className="cms-day-badge">Día {day.day_number}</span>
+                        <span className="cms-day-badge tabular-nums">Día {day.day_number}</span>
                         <span className="cms-day-summary">{daySummaryText}</span>
                       </div>
 
@@ -431,6 +441,8 @@ export function PlanDaysEditor({
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
+                          aria-expanded={isDevotionalOpen}
+                          aria-controls={devoPanelId}
                           onClick={() => toggleDevotional(day.tempId)}
                           disabled={disabled}
                         >
@@ -441,24 +453,23 @@ export function PlanDaysEditor({
                           className="btn btn-ghost btn-sm"
                           onClick={() => handleMoveDay(day.tempId, -1)}
                           disabled={disabled || realIdx <= 0}
-                          title="Mover día arriba"
                           aria-label={`Mover Día ${day.day_number} arriba`}
                         >
-                          ↑
+                          <span aria-hidden="true">↑</span>
                         </button>
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
                           onClick={() => handleMoveDay(day.tempId, 1)}
                           disabled={disabled || realIdx >= days.length - 1}
-                          title="Mover día abajo"
                           aria-label={`Mover Día ${day.day_number} abajo`}
                         >
-                          ↓
+                          <span aria-hidden="true">↓</span>
                         </button>
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
+                          aria-label={`Duplicar Día ${day.day_number}`}
                           onClick={() => handleDuplicateDay(day.tempId)}
                           disabled={disabled}
                         >
@@ -467,6 +478,7 @@ export function PlanDaysEditor({
                         <button
                           type="button"
                           className="btn btn-ghost-danger btn-sm"
+                          aria-label={`Quitar Día ${day.day_number}`}
                           onClick={() => handleDeleteDay(day.tempId)}
                           disabled={disabled}
                         >
@@ -482,7 +494,7 @@ export function PlanDaysEditor({
                           Este día no tiene pasajes. Añade al menos una porción bíblica.
                         </div>
                       ) : (
-                        day.portions.map((portion) => {
+                        day.portions.map((portion, pIdx) => {
                           const book = BIBLE_BOOK_MAP.get(portion.book_code);
                           const maxChapters = book?.chapters ?? 150;
                           const isSingleChapter = portion.start_chapter === portion.end_chapter;
@@ -506,11 +518,18 @@ export function PlanDaysEditor({
                             ? buildNumberRange(startVerseValue + 1, maxVerses)
                             : [];
 
+                          const bookFieldId = `book-${portion.tempId}`;
+                          const startChFieldId = `start-ch-${portion.tempId}`;
+                          const endChFieldId = `end-ch-${portion.tempId}`;
+                          const startVFieldId = `start-v-${portion.tempId}`;
+                          const endVFieldId = `end-v-${portion.tempId}`;
+
                           return (
                             <div key={portion.tempId} className="cms-portion-row">
                               <div className="cms-portion-field cms-portion-book">
-                                <label>Libro</label>
+                                <label htmlFor={bookFieldId}>Libro</label>
                                 <select
+                                  id={bookFieldId}
                                   value={portion.book_code}
                                   disabled={disabled}
                                   onChange={(e) => {
@@ -552,9 +571,9 @@ export function PlanDaysEditor({
                               </div>
 
                               <div className="cms-portion-field cms-portion-select-sm">
-                                <label>Cap. inicio</label>
+                                <label htmlFor={startChFieldId}>Cap. inicio</label>
                                 <select
-                                  aria-label="Capítulo inicial"
+                                  id={startChFieldId}
                                   value={portion.start_chapter}
                                   disabled={disabled}
                                   onChange={(e) => {
@@ -594,9 +613,9 @@ export function PlanDaysEditor({
                               </div>
 
                               <div className="cms-portion-field cms-portion-select-sm">
-                                <label>Cap. fin</label>
+                                <label htmlFor={endChFieldId}>Cap. fin</label>
                                 <select
-                                  aria-label="Capítulo final"
+                                  id={endChFieldId}
                                   value={portion.end_chapter}
                                   disabled={disabled}
                                   onChange={(e) => {
@@ -624,9 +643,9 @@ export function PlanDaysEditor({
                               {showVerses ? (
                                 <>
                                   <div className="cms-portion-field cms-portion-select-sm">
-                                    <label>v. inicio</label>
+                                    <label htmlFor={startVFieldId}>v. inicio</label>
                                     <select
-                                      aria-label="Versículo inicial"
+                                      id={startVFieldId}
                                       value={startVerseValue}
                                       disabled={disabled}
                                       onChange={(e) => {
@@ -649,9 +668,9 @@ export function PlanDaysEditor({
                                     </select>
                                   </div>
                                   <div className="cms-portion-field cms-portion-select-md">
-                                    <label>v. fin (opc.)</label>
+                                    <label htmlFor={endVFieldId}>v. fin (opc.)</label>
                                     <select
-                                      aria-label="Versículo final"
+                                      id={endVFieldId}
                                       value={portion.end_verse ?? ''}
                                       disabled={disabled}
                                       onChange={(e) => {
@@ -684,9 +703,9 @@ export function PlanDaysEditor({
                                     className={`btn btn-sm ${
                                       showVerses ? 'btn-secondary' : 'btn-ghost'
                                     }`}
+                                    aria-pressed={showVerses}
                                     onClick={() => handleToggleVerseInputs(day.tempId, portion)}
                                     disabled={disabled}
-                                    title="Especificar rango de versículos opcional"
                                   >
                                     {showVerses ? 'Cap. completo' : ':Versículos'}
                                   </button>
@@ -696,9 +715,9 @@ export function PlanDaysEditor({
                                   className="btn btn-ghost-danger btn-sm"
                                   onClick={() => handleRemovePortion(day.tempId, portion.tempId)}
                                   disabled={disabled}
-                                  title="Quitar porción"
+                                  aria-label={`Quitar porción ${pIdx + 1} del Día ${day.day_number}`}
                                 >
-                                  ✕
+                                  <span aria-hidden="true">✕</span>
                                 </button>
                               </div>
                             </div>
@@ -720,10 +739,11 @@ export function PlanDaysEditor({
 
                     {/* Campos devocionales opcionales */}
                     {isDevotionalOpen ? (
-                      <div className="cms-devotional-grid">
+                      <div id={devoPanelId} className="cms-devotional-grid">
                         <div className="field">
-                          <label>Título devocional (opcional)</label>
+                          <label htmlFor={devoTitleId}>Título devocional (opcional)</label>
                           <input
+                            id={devoTitleId}
                             type="text"
                             placeholder={`Ej. Día ${day.day_number} — ${daySummaryText}`}
                             value={day.devotional_title}
@@ -736,8 +756,11 @@ export function PlanDaysEditor({
                         </div>
 
                         <div className="field">
-                          <label>Versículo clave / para memorizar (opcional)</label>
+                          <label htmlFor={devoVerseId}>
+                            Versículo clave / para memorizar (opcional)
+                          </label>
                           <input
+                            id={devoVerseId}
                             type="text"
                             placeholder="Ej. Proverbios 3:5-6 — Confía en Jehová de todo tu corazón..."
                             value={day.memory_verse}
@@ -750,8 +773,11 @@ export function PlanDaysEditor({
                         </div>
 
                         <div className="field cms-devotional-full">
-                          <label>Reflexión o guía pastoral del día (opcional)</label>
+                          <label htmlFor={devoTextId}>
+                            Reflexión o guía pastoral del día (opcional)
+                          </label>
                           <textarea
+                            id={devoTextId}
                             rows={2}
                             placeholder="Breve introducción, pregunta de meditación o enfoque de oración para el lector..."
                             value={day.devotional_text}
@@ -764,23 +790,26 @@ export function PlanDaysEditor({
                         </div>
                       </div>
                     ) : null}
-                  </div>
+                  </article>
                 );
               })}
             </div>
           )}
 
           {totalPages > 1 ? (
-            <div className="cms-pagination" style={{ marginTop: 14, justifyContent: 'flex-end' }}>
+            <nav
+              className="cms-pagination mt-md justify-end"
+              aria-label="Paginación inferior de días"
+            >
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={safePage <= 1}
               >
-                ← Anterior
+                <span aria-hidden="true">←</span> Anterior
               </button>
-              <span className="muted" style={{ fontSize: 13 }}>
+              <span className="muted text-sm tabular-nums">
                 Página <strong>{safePage}</strong> de {totalPages}
               </span>
               <button
@@ -789,12 +818,23 @@ export function PlanDaysEditor({
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={safePage >= totalPages}
               >
-                Siguiente →
+                Siguiente <span aria-hidden="true">→</span>
               </button>
-            </div>
+            </nav>
           ) : null}
         </>
       )}
-    </div>
+
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="Vaciar días del plan"
+        message={`¿Vaciar los ${days.length} días configurados actualmente?`}
+        detail="Podrás generar o importar nuevos días antes de guardar los cambios."
+        confirmLabel="Vaciar días"
+        destructive
+        onConfirm={handleConfirmClearAllDays}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
+    </section>
   );
 }

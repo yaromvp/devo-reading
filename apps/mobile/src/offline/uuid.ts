@@ -3,6 +3,13 @@
  * Permite crear IDs idempotentes en modo offline para `daily_logs`, `devotional_notes` y `prayer_requests`.
  */
 export function generateUuidV4(): string {
+  if (
+    typeof globalThis.crypto !== 'undefined' &&
+    typeof globalThis.crypto.randomUUID === 'function'
+  ) {
+    return globalThis.crypto.randomUUID();
+  }
+
   const bytes = new Uint8Array(16);
 
   if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {

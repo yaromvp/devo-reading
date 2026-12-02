@@ -3,6 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <script>
+      try {
+        var savedScheme = localStorage.getItem('color-scheme');
+        if (savedScheme === 'light' || savedScheme === 'dark') {
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.content = savedScheme;
+        }
+      } catch (_err) {
+        // Ignorar si el almacenamiento está restringido por privacidad del navegador
+      }
+    </script>
     <title>Reading Devo — Panel Pastoral y Administración</title>
   </head>
   <body>

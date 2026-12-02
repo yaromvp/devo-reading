@@ -554,11 +554,20 @@ export function validatePlanDraft(
   }
 
   if (meta.cover_image_url.trim().length > 0) {
-    const url = meta.cover_image_url.trim();
-    if (!/^https?:\/\/.+/i.test(url)) {
+    const rawUrl = meta.cover_image_url.trim();
+    let isValidHttpUrl = false;
+    try {
+      const parsed = new URL(rawUrl);
+      isValidHttpUrl =
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        Boolean(parsed.hostname);
+    } catch {
+      isValidHttpUrl = false;
+    }
+    if (!isValidHttpUrl) {
       issues.push({
         level: 'error',
-        message: 'La URL de portada debe comenzar con http:// o https://.',
+        message: 'La URL de portada debe ser una dirección válida con http:// o https://.',
       });
     }
   }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import {
   PLAN_CATEGORY_OPTIONS,
   TOTAL_BIBLE_CHAPTERS,
@@ -9,6 +9,7 @@ import {
   type PlanCmsSummary,
 } from '@reading-devo/shared';
 import { PlanEditorView } from '../components/plans/PlanEditorView';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAdminAuth } from '../context/AuthContext';
 import {
   deletePlan,
@@ -42,6 +43,10 @@ function downloadJsonFile(filename: string, content: string) {
 export function PlansCmsPage() {
   const { profile } = useAdminAuth();
 
+  const searchId = useId();
+  const categorySelectId = useId();
+  const plansTableCaptionId = useId();
+
   const [view, setView] = useState<EditorMode>({ kind: 'catalog' });
   const [plans, setPlans] = useState<PlanCmsSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,6 +59,7 @@ export function PlansCmsPage() {
 
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [busyActionLabel, setBusyActionLabel] = useState<string | null>(null);
+  const [planToDelete, setPlanToDelete] = useState<PlanCmsSummary | null>(null);
 
   const loadPlans = useCallback(async () => {
     setLoading(true);
@@ -179,19 +185,8 @@ export function PlansCmsPage() {
     );
   }
 
-  async function handleDelete(plan: PlanCmsSummary) {
-    const enrollWarning =
-      plan.enrolled_users_count > 0
-        ? `\n\nATENCIÓN: Este plan tiene ${plan.enrolled_users_count} ${
-            plan.enrolled_users_count === 1 ? 'usuario inscrito' : 'usuarios inscritos'
-          }. Sus inscripciones se eliminarán (aunque su historial de capítulos leídos y Biblia 66 se mantienen intactos). Si solo quieres ocultarlo del catálogo, te recomendamos cambiarlo a Borrador.`
-        : '';
-
-    const confirmed = window.confirm(
-      `¿Seguro que deseas eliminar permanentemente el plan "${plan.title}"?${enrollWarning}`
-    );
-    if (!confirmed) return;
-
+  async function executeDeletePlan(plan: PlanCmsSummary) {
+    setPlanToDelete(null);
     setBusyPlanId(plan.id);
     setBusyActionLabel('delete');
     setFeedback(null);
@@ -237,7 +232,7 @@ export function PlansCmsPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <header className="page-header">
         <div>
           <h1>Catálogo de Planes (CMS)</h1>
           <p className="muted">
@@ -276,22 +271,20 @@ export function PlansCmsPage() {
             + Nuevo plan
           </button>
         </div>
-      </div>
+      </header>
 
       {loadError ? (
-        <div className="alert-error" style={{ marginTop: 16 }}>
+        <div className="alert-error mt-md" role="alert">
           {loadError}
         </div>
       ) : null}
 
       {feedback ? (
         <div
-          className={
-            feedback.type === 'error'
-              ? 'alert-error'
-              : 'empty-state empty-state-success'
-          }
-          style={{ marginTop: 16, display: 'flex', justifyContent: 'space-between', gap: 12 }}
+          className={`${
+            feedback.type === 'error' ? 'alert-error' : 'empty-state empty-state-success'
+          } alert-dismissible mt-md`}
+          role={feedback.type === 'error' ? 'alert' : 'status'}
         >
           <span>{feedback.text}</span>
           <button
@@ -308,13 +301,15 @@ export function PlansCmsPage() {
       <div className="grid-4">
         <div className="card kpi-card">
           <div className="muted">Planes en Catálogo</div>
-          <div className="stat-value">{loading && plans.length === 0 ? '—' : kpis.total}</div>
+          <div className="stat-value tabular-nums">
+            {loading && plans.length === 0 ? '—' : kpis.total}
+          </div>
           <div className="kpi-sub">Total registrados en Supabase</div>
         </div>
 
         <div className="card kpi-card">
           <div className="muted">Publicados (Móvil)</div>
-          <div className="stat-value stat-success">
+          <div className="stat-value stat-success tabular-nums">
             {loading && plans.length === 0 ? '—' : kpis.published}
           </div>
           <div className="kpi-sub">Visibles en pestaña Planes</div>
@@ -322,13 +317,15 @@ export function PlansCmsPage() {
 
         <div className="card kpi-card">
           <div className="muted">Borradores</div>
-          <div className="stat-value">{loading && plans.length === 0 ? '—' : kpis.drafts}</div>
+          <div className="stat-value tabular-nums">
+            {loading && plans.length === 0 ? '—' : kpis.drafts}
+          </div>
           <div className="kpi-sub">En preparación (solo admin)</div>
         </div>
 
         <div className="card kpi-card">
           <div className="muted">Inscripciones Totales</div>
-          <div className="stat-value">
+          <div className="stat-value tabular-nums">
             {loading && plans.length === 0 ? '—' : kpis.enrollments}
           </div>
           <div className="kpi-sub">Lectores inscritos en planes</div>
@@ -336,10 +333,10 @@ export function PlansCmsPage() {
       </div>
 
       {/* Tabla principal del CMS */}
-      <div className="card">
+      <section className="card">
         <div className="card-header">
           <div>
-            <h3>Planes de Lectura</h3>
+            <h2>Planes de Lectura</h2>
             <p className="muted">
               Activa el interruptor <strong>Publicado</strong> para mostrar un plan al instante en
               la app móvil.
@@ -347,17 +344,22 @@ export function PlansCmsPage() {
           </div>
         </div>
 
-        <div className="toolbar">
+        <search className="toolbar" aria-label="Buscar y filtrar planes de lectura">
+          <label htmlFor={searchId} className="visually-hidden">
+            Buscar plan por título o descripción
+          </label>
           <input
+            id={searchId}
             type="search"
             className="search-input"
+            enterKeyHint="search"
             placeholder="Buscar plan por título o descripción..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
 
           <div className="cms-catalog-filters">
-            <div className="filter-pills">
+            <div className="filter-pills" role="group" aria-label="Filtrar por estado de publicación">
               {(
                 [
                   ['all', `Todos (${kpis.total})`],
@@ -369,6 +371,7 @@ export function PlansCmsPage() {
                   key={value}
                   type="button"
                   className={`pill-btn ${statusFilter === value ? 'active' : ''}`}
+                  aria-pressed={statusFilter === value}
                   onClick={() => setStatusFilter(value)}
                 >
                   {label}
@@ -376,9 +379,12 @@ export function PlansCmsPage() {
               ))}
             </div>
 
+            <label htmlFor={categorySelectId} className="visually-hidden">
+              Filtrar por categoría
+            </label>
             <select
+              id={categorySelectId}
               className="cms-category-select"
-              aria-label="Filtrar por categoría"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as PlanCategory | 'all')}
             >
@@ -389,16 +395,16 @@ export function PlansCmsPage() {
               ))}
             </select>
           </div>
-        </div>
+        </search>
 
         {loading && plans.length === 0 ? (
-          <p className="muted" style={{ marginTop: 16 }}>
+          <p className="muted mt-md" role="status">
             Cargando planes del catálogo...
           </p>
         ) : plans.length === 0 ? (
           <div className="empty-hero">
             <h3>Aún no hay planes registrados</h3>
-            <p className="muted" style={{ maxWidth: 460 }}>
+            <p className="muted empty-hero-desc">
               Crea tu primer plan usando el generador asistido o importa una programación desde CSV
               / JSON para publicarlo en la app móvil.
             </p>
@@ -415,16 +421,24 @@ export function PlansCmsPage() {
             No se encontraron planes con los filtros seleccionados.
           </div>
         ) : (
-          <div className="table-wrap">
-            <table>
+          <div
+            className="table-wrap"
+            tabIndex={0}
+            role="region"
+            aria-labelledby={plansTableCaptionId}
+          >
+            <table className="responsive-table">
+              <caption id={plansTableCaptionId} className="visually-hidden">
+                Catálogo de planes de lectura bíblica del CMS
+              </caption>
               <thead>
                 <tr>
-                  <th>Plan</th>
-                  <th>Categoría</th>
-                  <th>Duración</th>
-                  <th>Inscritos</th>
-                  <th>Estado (Móvil)</th>
-                  <th>Acciones</th>
+                  <th scope="col">Plan</th>
+                  <th scope="col">Categoría</th>
+                  <th scope="col">Duración</th>
+                  <th scope="col">Inscritos</th>
+                  <th scope="col">Estado (Móvil)</th>
+                  <th scope="col">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -434,7 +448,7 @@ export function PlansCmsPage() {
 
                   return (
                     <tr key={plan.id}>
-                      <td>
+                      <th scope="row" data-label="Plan">
                         <div className="cms-plan-title-cell">
                           <button
                             type="button"
@@ -453,18 +467,18 @@ export function PlansCmsPage() {
                         {plan.description ? (
                           <div className="table-sub cms-plan-desc-preview">{plan.description}</div>
                         ) : null}
-                      </td>
+                      </th>
 
-                      <td>
+                      <td data-label="Categoría">
                         <span className="badge">{getPlanCategoryLabel(plan.category)}</span>
                       </td>
 
-                      <td>
+                      <td data-label="Duración" className="tabular-nums">
                         <strong>
                           {plan.total_days} {plan.total_days === 1 ? 'día' : 'días'}
                         </strong>
                         {daysMismatch ? (
-                          <div className="table-sub" style={{ color: 'var(--danger)' }}>
+                          <div className="table-sub text-danger">
                             {plan.configured_days_count} días configurados
                           </div>
                         ) : (
@@ -474,25 +488,24 @@ export function PlansCmsPage() {
                         )}
                       </td>
 
-                      <td>
+                      <td data-label="Inscritos" className="tabular-nums">
                         <strong>{plan.enrolled_users_count}</strong>{' '}
                         <span className="muted">
                           {plan.enrolled_users_count === 1 ? 'usuario' : 'usuarios'}
                         </span>
                       </td>
 
-                      <td>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={plan.is_published}
-                          className="cms-publish-toggle"
-                          disabled={isBusy}
-                          onClick={() => void handleTogglePublished(plan)}
-                        >
-                          <span
-                            className={`cms-switch-track ${plan.is_published ? 'checked' : ''}`}
-                            aria-hidden="true"
+                      <td data-label="Estado (Móvil)">
+                        <label className="cms-publish-toggle">
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            className="native-switch"
+                            checked={plan.is_published}
+                            disabled={isBusy}
+                            aria-label={`Publicar plan ${plan.title}`}
+                            onChange={() => void handleTogglePublished(plan)}
+                            {...({ switch: '' } as Record<string, string>)}
                           />
                           <span
                             className={`badge ${
@@ -505,14 +518,15 @@ export function PlansCmsPage() {
                                 ? 'Publicado'
                                 : 'Borrador'}
                           </span>
-                        </button>
+                        </label>
                       </td>
 
-                      <td>
+                      <td data-label="Acciones">
                         <div className="row-actions">
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
+                            aria-label={`Editar ${plan.title}`}
                             onClick={() => {
                               setFeedback(null);
                               setView({ kind: 'editor', planId: plan.id });
@@ -524,6 +538,7 @@ export function PlansCmsPage() {
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
+                            aria-label={`Duplicar ${plan.title}`}
                             onClick={() => void handleDuplicate(plan)}
                             disabled={isBusy}
                           >
@@ -532,6 +547,7 @@ export function PlansCmsPage() {
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
+                            aria-label={`Exportar JSON de ${plan.title}`}
                             onClick={() => void handleExportJson(plan)}
                             disabled={isBusy}
                           >
@@ -540,7 +556,8 @@ export function PlansCmsPage() {
                           <button
                             type="button"
                             className="btn btn-ghost-danger btn-sm"
-                            onClick={() => void handleDelete(plan)}
+                            aria-label={`Eliminar ${plan.title}`}
+                            onClick={() => setPlanToDelete(plan)}
                             disabled={isBusy}
                           >
                             {isBusy && busyActionLabel === 'delete' ? '...' : 'Eliminar'}
@@ -554,7 +571,34 @@ export function PlansCmsPage() {
             </table>
           </div>
         )}
-      </div>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(planToDelete)}
+        title="Eliminar plan permanentemente"
+        message={
+          planToDelete
+            ? `¿Seguro que deseas eliminar permanentemente el plan "${planToDelete.title}"?`
+            : ''
+        }
+        detail={
+          planToDelete && planToDelete.enrolled_users_count > 0
+            ? `ATENCIÓN: Este plan tiene ${planToDelete.enrolled_users_count} ${
+                planToDelete.enrolled_users_count === 1
+                  ? 'usuario inscrito'
+                  : 'usuarios inscritos'
+              }. Sus inscripciones se eliminarán (aunque su historial de capítulos leídos y Biblia 66 se mantienen intactos). Si solo quieres ocultarlo del catálogo, te recomendamos cambiarlo a Borrador.`
+            : 'Se eliminarán todos sus días y porciones configuradas.'
+        }
+        confirmLabel="Eliminar plan"
+        destructive
+        onConfirm={() => {
+          if (planToDelete) {
+            void executeDeletePlan(planToDelete);
+          }
+        }}
+        onCancel={() => setPlanToDelete(null)}
+      />
     </div>
   );
 }

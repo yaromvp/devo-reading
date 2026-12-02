@@ -73,7 +73,7 @@ function chunkArray<T>(items: T[], chunkSize: number): T[][] {
 }
 
 function sortPortionsCanonically(portions: PlanPortion[] | null | undefined): PlanPortion[] {
-  return [...(portions ?? [])].sort((a, b) => {
+  return (portions ?? []).toSorted((a, b) => {
     const orderA = BIBLE_BOOK_MAP.get(a.book_code)?.order ?? 999;
     const orderB = BIBLE_BOOK_MAP.get(b.book_code)?.order ?? 999;
     if (orderA !== orderB) return orderA - orderB;
@@ -152,8 +152,8 @@ export async function fetchAdminPlanDetail(planId: string): Promise<{
   }
 
   const row = data as unknown as RawPlanDetailRow;
-  const originalDays: PlanDayWithPortions[] = [...(row.plan_days ?? [])]
-    .sort((a, b) => a.day_number - b.day_number)
+  const originalDays: PlanDayWithPortions[] = (row.plan_days ?? [])
+    .toSorted((a, b) => a.day_number - b.day_number)
     .map((day) => ({
       ...day,
       plan_portions: sortPortionsCanonically(day.plan_portions),

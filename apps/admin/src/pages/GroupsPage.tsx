@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import {
   buildInviteShareMessage,
   calculateGroupPastoralMetrics,
@@ -10,6 +10,8 @@ import {
 import { EncouragementModal } from '../components/EncouragementModal';
 import { GroupFormModal } from '../components/GroupFormModal';
 import { MemberDetailModal } from '../components/MemberDetailModal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { CopyButton } from '../components/ui/CopyButton';
 import { useAdminAuth } from '../context/AuthContext';
 import {
   deleteGroup,
@@ -27,12 +29,20 @@ interface GroupsPageProps {
 
 type StatusFilter = 'all' | PastoralMemberStatus;
 
+type PendingConfirmAction =
+  | { kind: 'regenerate_code'; group: GroupWithMeta }
+  | { kind: 'delete_group'; group: GroupWithMeta }
+  | { kind: 'remove_member'; group: GroupWithMeta; member: MemberPastoralSummary };
+
 export function GroupsPage({
   initialSelectedGroupId,
   onClearInitialSelection,
 }: GroupsPageProps) {
   const { profile } = useAdminAuth();
   const isAdmin = profile?.role === 'admin';
+
+  const searchId = useId();
+  const membersTableCaptionId = useId();
 
   const [scope, setScope] = useState<AdminGroupScope>(isAdmin ? 'all' : 'mine');
   const [groups, setGroups] = useState<GroupWithMeta[]>([]);
@@ -43,14 +53,15 @@ export function GroupsPage({
   const [members, setMembers] = useState<MemberPastoralSummary[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [membersError, setMembersError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
-  const [copyFeedback, setCopyFeedback] = useState<'code' | 'invite' | null>(null);
   const [regeneratingCode, setRegeneratingCode] = useState(false);
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
   const [deletingGroup, setDeletingGroup] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmAction | null>(null);
 
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<GroupWithMeta | null>(null);
@@ -119,6 +130,7 @@ export function GroupsPage({
     }
     setSearchTerm('');
     setStatusFilter('all');
+    setActionError(null);
     void loadMembers(selectedGroupId);
   }, [loadMembers, selectedGroupId]);
 
@@ -126,6 +138,14 @@ export function GroupsPage({
     if (!selectedGroup) return null;
     return calculateGroupPastoralMetrics(selectedGroup, members);
   }, [members, selectedGroup]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { all: members.length, inactive: 0, active: 0, moderate: 0, new_member: 0 };
+    for (const member of members) {
+      counts[member.status] += 1;
+    }
+    return counts;
+  }, [members]);
 
   const filteredMembers = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -144,91 +164,99 @@ export function GroupsPage({
       });
   }, [members, searchTerm, statusFilter]);
 
-  async function handleCopyText(kind: 'code' | 'invite') {
-    if (!selectedGroup) return;
-    const text =
-      kind === 'code'
-        ? selectedGroup.inviteCode
-        : buildInviteShareMessage({
-            groupName: selectedGroup.name,
-            inviteCode: selectedGroup.inviteCode,
-          });
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyFeedback(kind);
-      setTimeout(() => setCopyFeedback(null), 2200);
-    } catch {
-      // Ignorar si portapapeles no disponible
-    }
-  }
+  const inviteShareMessage = useMemo(() => {
+    if (!selectedGroup) return '';
+    return buildInviteShareMessage({
+      groupName: selectedGroup.name,
+      inviteCode: selectedGroup.inviteCode,
+    });
+  }, [selectedGroup]);
 
-  async function handleRegenerateCode() {
-    if (!selectedGroup) return;
-    const confirmed = window.confirm(
-      '¿Regenerar el código de invitación? El código anterior dejará de funcionar para nuevos ingresos (los miembros actuales no se ven afectados).'
-    );
-    if (!confirmed) return;
+  async function executePendingConfirm(action: PendingConfirmAction) {
+    setPendingConfirm(null);
+    setActionError(null);
 
-    setRegeneratingCode(true);
-    const res = await regenerateGroupInviteCode(selectedGroup.id);
-    setRegeneratingCode(false);
+    if (action.kind === 'regenerate_code') {
+      setRegeneratingCode(true);
+      const res = await regenerateGroupInviteCode(action.group.id);
+      setRegeneratingCode(false);
 
-    if (res.error || !res.inviteCode) {
-      window.alert(res.error ?? 'No se pudo regenerar el código.');
+      if (res.error || !res.inviteCode) {
+        setActionError(res.error ?? 'No se pudo regenerar el código de invitación.');
+        return;
+      }
+
+      setGroups((prev) =>
+        prev.map((g) => (g.id === action.group.id ? { ...g, inviteCode: res.inviteCode! } : g))
+      );
       return;
     }
 
-    setGroups((prev) =>
-      prev.map((g) => (g.id === selectedGroup.id ? { ...g, inviteCode: res.inviteCode! } : g))
-    );
-  }
+    if (action.kind === 'delete_group') {
+      setDeletingGroup(true);
+      const res = await deleteGroup(action.group.id);
+      setDeletingGroup(false);
 
-  async function handleDeleteGroup() {
-    if (!selectedGroup) return;
-    const confirmed = window.confirm(
-      `¿Seguro que deseas eliminar el grupo "${selectedGroup.name}"? Se eliminarán las membresías del grupo (el historial de lectura personal de cada usuario se mantiene intacto).`
-    );
-    if (!confirmed) return;
+      if (res.error) {
+        setActionError(res.error);
+        return;
+      }
 
-    setDeletingGroup(true);
-    const res = await deleteGroup(selectedGroup.id);
-    setDeletingGroup(false);
-
-    if (res.error) {
-      window.alert(res.error);
+      await loadGroups(null);
       return;
     }
 
-    await loadGroups(null);
-  }
-
-  async function handleRemoveMember(member: MemberPastoralSummary) {
-    if (!selectedGroup) return;
-    const confirmed = window.confirm(
-      `¿Retirar a ${member.fullName} del grupo "${selectedGroup.name}"?`
-    );
-    if (!confirmed) return;
-
-    setRemovingUserId(member.userId);
-    const res = await removeGroupMember(selectedGroup.id, member.userId);
+    setRemovingUserId(action.member.userId);
+    const res = await removeGroupMember(action.group.id, action.member.userId);
     setRemovingUserId(null);
 
     if (res.error) {
-      window.alert(res.error);
+      setActionError(res.error);
       return;
     }
 
-    setMembers((prev) => prev.filter((item) => item.userId !== member.userId));
+    setMembers((prev) => prev.filter((item) => item.userId !== action.member.userId));
     setGroups((prev) =>
       prev.map((g) =>
-        g.id === selectedGroup.id ? { ...g, memberCount: Math.max(0, g.memberCount - 1) } : g
+        g.id === action.group.id ? { ...g, memberCount: Math.max(0, g.memberCount - 1) } : g
       )
     );
   }
 
+  const confirmDialogConfig = useMemo(() => {
+    if (!pendingConfirm) return null;
+    if (pendingConfirm.kind === 'regenerate_code') {
+      return {
+        title: 'Regenerar código de invitación',
+        message: `¿Regenerar el código del grupo "${pendingConfirm.group.name}"?`,
+        detail:
+          'El código anterior dejará de funcionar para nuevos ingresos. Los miembros actuales no se ven afectados.',
+        confirmLabel: 'Regenerar código',
+        destructive: false,
+      };
+    }
+    if (pendingConfirm.kind === 'delete_group') {
+      return {
+        title: 'Eliminar grupo',
+        message: `¿Seguro que deseas eliminar permanentemente el grupo "${pendingConfirm.group.name}"?`,
+        detail:
+          'Se eliminarán las membresías del grupo. El historial de lectura personal de cada usuario se mantiene intacto.',
+        confirmLabel: 'Eliminar grupo',
+        destructive: true,
+      };
+    }
+    return {
+      title: 'Retirar miembro del grupo',
+      message: `¿Retirar a ${pendingConfirm.member.fullName} del grupo "${pendingConfirm.group.name}"?`,
+      detail: 'El usuario conservará su historial personal de lectura y sus notas privadas.',
+      confirmLabel: 'Retirar miembro',
+      destructive: true,
+    };
+  }, [pendingConfirm]);
+
   return (
     <div>
-      <div className="page-header">
+      <header className="page-header">
         <div>
           <h1>Grupos y Discipulado</h1>
           <p className="muted">
@@ -243,6 +271,7 @@ export function GroupsPage({
               <button
                 type="button"
                 className={`seg-btn ${scope === 'all' ? 'active' : ''}`}
+                aria-pressed={scope === 'all'}
                 onClick={() => setScope('all')}
               >
                 Todos los grupos
@@ -250,6 +279,7 @@ export function GroupsPage({
               <button
                 type="button"
                 className={`seg-btn ${scope === 'mine' ? 'active' : ''}`}
+                aria-pressed={scope === 'mine'}
                 onClick={() => setScope('mine')}
               >
                 Mis grupos
@@ -268,18 +298,35 @@ export function GroupsPage({
             + Nuevo grupo
           </button>
         </div>
-      </div>
+      </header>
 
-      {groupsError ? <div className="alert-error" style={{ marginTop: 16 }}>{groupsError}</div> : null}
+      {groupsError ? (
+        <div className="alert-error mt-md" role="alert">
+          {groupsError}
+        </div>
+      ) : null}
+
+      {actionError ? (
+        <div className="alert-error alert-dismissible mt-md" role="alert">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setActionError(null)}
+          >
+            Cerrar
+          </button>
+        </div>
+      ) : null}
 
       {loadingGroups ? (
-        <div className="card">
+        <div className="card" role="status">
           <p className="muted">Cargando grupos de discipulado...</p>
         </div>
       ) : groups.length === 0 ? (
         <div className="card empty-hero">
-          <h3>Aún no tienes grupos creados</h3>
-          <p className="muted" style={{ maxWidth: 460 }}>
+          <h2>Aún no tienes grupos creados</h2>
+          <p className="muted empty-hero-desc">
             Crea tu primer grupo de discipulado o célula para generar un código de invitación. Tus
             miembros podrán unirse desde la app móvil en <strong>Perfil → Grupos</strong>.
           </p>
@@ -297,7 +344,7 @@ export function GroupsPage({
       ) : (
         <>
           {/* Selector de grupos */}
-          <div className="groups-strip">
+          <div className="groups-strip" role="group" aria-label="Seleccionar grupo">
             {groups.map((group) => {
               const active = group.id === selectedGroupId;
               return (
@@ -305,12 +352,13 @@ export function GroupsPage({
                   key={group.id}
                   type="button"
                   className={`group-tab-card ${active ? 'active' : ''}`}
+                  aria-pressed={active}
                   onClick={() => setSelectedGroupId(group.id)}
                 >
                   <div className="group-tab-name">{group.name}</div>
                   <div className="group-tab-meta">
-                    <span>{group.memberCount} miembros</span>
-                    <span>·</span>
+                    <span className="tabular-nums">{group.memberCount} miembros</span>
+                    <span aria-hidden="true">·</span>
                     <span className="mono">{group.inviteCode}</span>
                   </div>
                   {isAdmin && scope === 'all' ? (
@@ -323,7 +371,7 @@ export function GroupsPage({
 
           {/* Detalle del grupo seleccionado */}
           {selectedGroup ? (
-            <div className="card">
+            <section className="card">
               <div className="group-detail-header">
                 <div>
                   <div className="group-title-row">
@@ -333,11 +381,9 @@ export function GroupsPage({
                     ) : null}
                   </div>
                   {selectedGroup.description ? (
-                    <p className="muted" style={{ marginTop: 4 }}>
-                      {selectedGroup.description}
-                    </p>
+                    <p className="muted mt-2xs">{selectedGroup.description}</p>
                   ) : null}
-                  <p className="table-sub" style={{ marginTop: 4 }}>
+                  <p className="table-sub mt-2xs">
                     Líder: <strong>{selectedGroup.leaderName}</strong> ·{' '}
                     {metrics?.totalMembers ?? selectedGroup.memberCount} integrantes
                   </p>
@@ -365,7 +411,7 @@ export function GroupsPage({
                   <button
                     type="button"
                     className="btn btn-danger-outline btn-sm"
-                    onClick={() => void handleDeleteGroup()}
+                    onClick={() => setPendingConfirm({ kind: 'delete_group', group: selectedGroup })}
                     disabled={deletingGroup}
                   >
                     {deletingGroup ? 'Eliminando...' : 'Eliminar'}
@@ -380,24 +426,32 @@ export function GroupsPage({
                   <div className="invite-banner-code">{selectedGroup.inviteCode}</div>
                 </div>
                 <div className="row-actions">
-                  <button
-                    type="button"
+                  <CopyButton
+                    text={selectedGroup.inviteCode}
                     className="btn btn-secondary btn-sm"
-                    onClick={() => void handleCopyText('code')}
+                    copiedMessage={`Código ${selectedGroup.inviteCode} copiado`}
+                    failedMessage="No se pudo copiar el código"
+                    copiedChildren="✓ Código copiado"
+                    failedChildren="Error al copiar"
                   >
-                    {copyFeedback === 'code' ? '✓ Código copiado' : 'Copiar código'}
-                  </button>
-                  <button
-                    type="button"
+                    Copiar código
+                  </CopyButton>
+                  <CopyButton
+                    text={inviteShareMessage}
                     className="btn btn-primary btn-sm"
-                    onClick={() => void handleCopyText('invite')}
+                    copiedMessage="Mensaje de invitación copiado"
+                    failedMessage="No se pudo copiar la invitación"
+                    copiedChildren="✓ Invitación copiada"
+                    failedChildren="Error al copiar"
                   >
-                    {copyFeedback === 'invite' ? '✓ Invitación copiada' : 'Copiar invitación'}
-                  </button>
+                    Copiar invitación
+                  </CopyButton>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() => void handleRegenerateCode()}
+                    onClick={() =>
+                      setPendingConfirm({ kind: 'regenerate_code', group: selectedGroup })
+                    }
                     disabled={regeneratingCode}
                   >
                     {regeneratingCode ? 'Regenerando...' : 'Regenerar código'}
@@ -410,51 +464,55 @@ export function GroupsPage({
                 <div className="mini-kpi-row">
                   <div className="mini-kpi">
                     <span className="muted">Activos (7d)</span>
-                    <strong>
+                    <strong className="tabular-nums">
                       {metrics.activeMembersLast7Days} / {metrics.totalMembers}
                     </strong>
                   </div>
                   <div className="mini-kpi">
                     <span className="muted">Capítulos (7d)</span>
-                    <strong>{metrics.totalChaptersLast7Days}</strong>
+                    <strong className="tabular-nums">{metrics.totalChaptersLast7Days}</strong>
                   </div>
                   <div className="mini-kpi">
                     <span className="muted">Capítulos (30d)</span>
-                    <strong>{metrics.totalChaptersLast30Days}</strong>
+                    <strong className="tabular-nums">{metrics.totalChaptersLast30Days}</strong>
                   </div>
                   <div className="mini-kpi">
                     <span className="muted">Promedio días activos</span>
-                    <strong>{metrics.averageActiveDaysLast7Days} / 7</strong>
+                    <strong className="tabular-nums">
+                      {metrics.averageActiveDaysLast7Days} / 7
+                    </strong>
                   </div>
                   <div
                     className={`mini-kpi ${metrics.inactiveMembersCount > 0 ? 'mini-kpi-alert' : ''}`}
                   >
                     <span className="muted">Alertas (+5d)</span>
-                    <strong>{metrics.inactiveMembersCount}</strong>
+                    <strong className="tabular-nums">{metrics.inactiveMembersCount}</strong>
                   </div>
                 </div>
               ) : null}
 
               {/* Filtros y búsqueda */}
-              <div className="toolbar">
+              <search className="toolbar" aria-label="Buscar y filtrar miembros del grupo">
+                <label htmlFor={searchId} className="visually-hidden">
+                  Buscar miembro o plan
+                </label>
                 <input
+                  id={searchId}
                   type="search"
                   className="search-input"
+                  enterKeyHint="search"
                   placeholder="Buscar miembro o plan..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
-                <div className="filter-pills">
+                <div className="filter-pills" role="group" aria-label="Filtrar por estado">
                   {(
                     [
-                      ['all', `Todos (${members.length})`],
-                      [
-                        'inactive',
-                        `Requieren ánimo (${members.filter((m) => m.status === 'inactive').length})`,
-                      ],
-                      ['active', `Constantes (${members.filter((m) => m.status === 'active').length})`],
-                      ['moderate', `En ritmo (${members.filter((m) => m.status === 'moderate').length})`],
-                      ['new_member', `Nuevos (${members.filter((m) => m.status === 'new_member').length})`],
+                      ['all', `Todos (${statusCounts.all})`],
+                      ['inactive', `Requieren ánimo (${statusCounts.inactive})`],
+                      ['active', `Constantes (${statusCounts.active})`],
+                      ['moderate', `En ritmo (${statusCounts.moderate})`],
+                      ['new_member', `Nuevos (${statusCounts.new_member})`],
                     ] as Array<[StatusFilter, string]>
                   ).map(([value, label]) => (
                     <button
@@ -463,20 +521,21 @@ export function GroupsPage({
                       className={`pill-btn ${statusFilter === value ? 'active' : ''} ${
                         value === 'inactive' ? 'pill-alert' : ''
                       }`}
+                      aria-pressed={statusFilter === value}
                       onClick={() => setStatusFilter(value)}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-              </div>
+              </search>
 
               {membersError ? (
-                <div className="alert-error" style={{ marginTop: 12 }}>
+                <div className="alert-error mt-sm" role="alert">
                   {membersError}
                 </div>
               ) : loadingMembers ? (
-                <p className="muted" style={{ marginTop: 16 }}>
+                <p className="muted mt-md" role="status">
                   Cargando avance de los miembros...
                 </p>
               ) : members.length === 0 ? (
@@ -490,17 +549,25 @@ export function GroupsPage({
                   No se encontraron miembros que coincidan con el filtro seleccionado.
                 </div>
               ) : (
-                <div className="table-wrap">
-                  <table>
+                <div
+                  className="table-wrap"
+                  tabIndex={0}
+                  role="region"
+                  aria-labelledby={membersTableCaptionId}
+                >
+                  <table className="responsive-table">
+                    <caption id={membersTableCaptionId} className="visually-hidden">
+                      Integrantes y métricas de lectura del grupo {selectedGroup.name}
+                    </caption>
                     <thead>
                       <tr>
-                        <th>Miembro</th>
-                        <th>Modalidad / Plan</th>
-                        <th>Capítulos (7d / 30d)</th>
-                        <th>Días Activos (7d)</th>
-                        <th>Última Lectura</th>
-                        <th>Estado</th>
-                        <th>Acciones</th>
+                        <th scope="col">Miembro</th>
+                        <th scope="col">Modalidad / Plan</th>
+                        <th scope="col">Capítulos (7d / 30d)</th>
+                        <th scope="col">Días Activos (7d)</th>
+                        <th scope="col">Última Lectura</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Acciones</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -511,7 +578,7 @@ export function GroupsPage({
                             key={member.userId}
                             className={member.needsFollowUp ? 'row-alert' : undefined}
                           >
-                            <td>
+                            <th scope="row" data-label="Miembro">
                               <button
                                 type="button"
                                 className="member-link-btn"
@@ -529,18 +596,18 @@ export function GroupsPage({
                                   })}
                                 </div>
                               ) : null}
-                            </td>
-                            <td>
+                            </th>
+                            <td data-label="Modalidad / Plan">
                               <div>{member.activePlanTitle ?? 'Lectura libre (ritmo propio)'}</div>
                               {member.activePlanTitle && member.usesFreeReading ? (
                                 <span className="table-sub">+ también usa lectura libre</span>
                               ) : null}
                             </td>
-                            <td>
+                            <td data-label="Capítulos (7d / 30d)" className="tabular-nums">
                               <strong>{member.chaptersLast7Days}</strong>{' '}
                               <span className="muted">/ {member.chaptersLast30Days}</span>
                             </td>
-                            <td>
+                            <td data-label="Días Activos (7d)">
                               <div className="days-meter">
                                 <div className="days-dots" aria-hidden="true">
                                   {Array.from({ length: 7 }, (_, idx) => (
@@ -552,25 +619,28 @@ export function GroupsPage({
                                     />
                                   ))}
                                 </div>
-                                <span className="days-text">{member.activeDaysLast7Days} / 7</span>
+                                <span className="days-text tabular-nums">
+                                  {member.activeDaysLast7Days} / 7
+                                </span>
                               </div>
                             </td>
-                            <td>
+                            <td data-label="Última Lectura">
                               {formatLastReadingLabel(
                                 member.lastReadingDate,
                                 member.daysSinceLastReading
                               )}
                             </td>
-                            <td>
+                            <td data-label="Estado">
                               <span className={`badge ${statusMeta.className}`}>
                                 {statusMeta.label}
                               </span>
                             </td>
-                            <td>
+                            <td data-label="Acciones">
                               <div className="row-actions">
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
+                                  aria-label={`Ver calendario de ${member.fullName}`}
                                   onClick={() => setDetailMember(member)}
                                 >
                                   Ver calendario
@@ -580,6 +650,7 @@ export function GroupsPage({
                                   className={`btn btn-sm ${
                                     member.needsFollowUp ? 'btn-accent' : 'btn-secondary'
                                   }`}
+                                  aria-label={`Enviar ánimo a ${member.fullName}`}
                                   onClick={() => setEncourageMember(member)}
                                 >
                                   Enviar ánimo
@@ -587,7 +658,14 @@ export function GroupsPage({
                                 <button
                                   type="button"
                                   className="btn btn-ghost-danger btn-sm"
-                                  onClick={() => void handleRemoveMember(member)}
+                                  aria-label={`Remover a ${member.fullName} del grupo`}
+                                  onClick={() =>
+                                    setPendingConfirm({
+                                      kind: 'remove_member',
+                                      group: selectedGroup,
+                                      member,
+                                    })
+                                  }
                                   disabled={removingUserId === member.userId}
                                 >
                                   {removingUserId === member.userId ? '...' : 'Remover'}
@@ -601,7 +679,7 @@ export function GroupsPage({
                   </table>
                 </div>
               )}
-            </div>
+            </section>
           ) : null}
         </>
       )}
@@ -632,6 +710,21 @@ export function GroupsPage({
         member={encourageMember}
         groupName={selectedGroup?.name ?? ''}
         onClose={() => setEncourageMember(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingConfirm && confirmDialogConfig)}
+        title={confirmDialogConfig?.title ?? ''}
+        message={confirmDialogConfig?.message ?? ''}
+        detail={confirmDialogConfig?.detail}
+        confirmLabel={confirmDialogConfig?.confirmLabel}
+        destructive={confirmDialogConfig?.destructive}
+        onConfirm={() => {
+          if (pendingConfirm) {
+            void executePendingConfirm(pendingConfirm);
+          }
+        }}
+        onCancel={() => setPendingConfirm(null)}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import {
   PLAN_CATEGORY_LABELS,
   mergeGeneratedDays,
@@ -18,6 +18,7 @@ import {
   savePlanWithSchedule,
   togglePlanPublished,
 } from '../../services/planCmsService';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { PlanDaysEditor } from './PlanDaysEditor';
 import { PlanGeneratorModal } from './PlanGeneratorModal';
 import { PlanImportModal } from './PlanImportModal';
@@ -69,6 +70,14 @@ export function PlanEditorView({
   onBack,
   onSaved,
 }: PlanEditorViewProps) {
+  const titleInputId = useId();
+  const titleErrorId = useId();
+  const categoryInputId = useId();
+  const descInputId = useId();
+  const coverInputId = useId();
+  const coverErrorId = useId();
+  const officialCheckboxId = useId();
+
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(planId);
   const [metadata, setMetadata] = useState<PlanMetadataDraft>(DEFAULT_METADATA);
   const [days, setDays] = useState<PlanDayDraft[]>([]);
@@ -82,6 +91,7 @@ export function PlanEditorView({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
 
   const [highlightedDayNumber, setHighlightedDayNumber] = useState<number | null>(null);
   const [generatorOpen, setGeneratorOpen] = useState(false);
@@ -185,10 +195,8 @@ export function PlanEditorView({
 
   function handleBackClick() {
     if (isDirty) {
-      const confirmed = window.confirm(
-        'Tienes cambios sin guardar en este plan. ¿Seguro que deseas volver al catálogo?'
-      );
-      if (!confirmed) return;
+      setConfirmLeaveOpen(true);
+      return;
     }
     onBack();
   }
@@ -199,19 +207,16 @@ export function PlanEditorView({
     setSaveError(null);
     setSaveSuccess(null);
 
-    // Si es un plan nuevo aún no guardado en BD, alterna el estado local del formulario
     if (!currentPlanId) {
       updateMeta('is_published', nextPublished);
       return;
     }
 
-    // Si el usuario activa "Publicado" teniendo cambios sin guardar, guarda y publica todo junto
     if (nextPublished && isDirty) {
       await handleSave(true);
       return;
     }
 
-    // Plan existente: persistir inmediatamente el cambio de estado en Supabase
     setTogglingPublish(true);
     const res = await togglePlanPublished(currentPlanId, nextPublished);
     setTogglingPublish(false);
@@ -273,7 +278,6 @@ export function PlanEditorView({
       return;
     }
 
-    // Recargar snapshot fresco para que los UUIDs recién creados queden en memoria si sigue editando
     await loadPlan(res.planId);
     setSaveSuccess(
       effectiveMeta.is_published
@@ -303,7 +307,7 @@ export function PlanEditorView({
 
   if (loading) {
     return (
-      <div className="card">
+      <div className="card" role="status">
         <p className="muted">Cargando editor del plan...</p>
       </div>
     );
@@ -312,10 +316,12 @@ export function PlanEditorView({
   if (loadError) {
     return (
       <div className="card">
-        <div className="alert-error">{loadError}</div>
-        <div style={{ marginTop: 14 }}>
+        <div className="alert-error" role="alert">
+          {loadError}
+        </div>
+        <div className="mt-md">
           <button type="button" className="btn btn-secondary" onClick={onBack}>
-            ← Volver al catálogo
+            <span aria-hidden="true">←</span> Volver al catálogo
           </button>
         </div>
       </div>
@@ -325,10 +331,10 @@ export function PlanEditorView({
   return (
     <div>
       {/* Barra superior del editor */}
-      <div className="cms-editor-topbar">
+      <header className="cms-editor-topbar">
         <div className="cms-editor-title-block">
           <button type="button" className="btn btn-ghost btn-sm" onClick={handleBackClick}>
-            ← Volver al catálogo
+            <span aria-hidden="true">←</span> Volver al catálogo
           </button>
           <div className="cms-editor-heading-row">
             <h1>{currentPlanId ? metadata.title || 'Editar plan' : 'Nuevo plan de lectura'}</h1>
@@ -410,22 +416,22 @@ export function PlanEditorView({
             </>
           )}
         </div>
-      </div>
+      </header>
 
       {saveError ? (
-        <div className="alert-error" style={{ marginTop: 14 }}>
+        <div className="alert-error mt-md" role="alert">
           {saveError}
         </div>
       ) : null}
 
       {saveSuccess ? (
-        <div className="empty-state empty-state-success" style={{ marginTop: 14 }}>
+        <div className="empty-state empty-state-success mt-md" role="status">
           {saveSuccess}
         </div>
       ) : null}
 
       {enrolledUsersCount > 0 ? (
-        <div className="privacy-banner" style={{ marginTop: 14 }}>
+        <div className="privacy-banner mt-md">
           <strong>Plan con {enrolledUsersCount} inscritos:</strong> al guardar cambios, se preservan
           los identificadores de días y porciones existentes para no perder el avance registrado por
           los usuarios en sus dispositivos.
@@ -433,25 +439,23 @@ export function PlanEditorView({
       ) : null}
 
       {/* Tarjeta 1: Metadatos del Plan */}
-      <div className="card">
+      <section className="card">
         <div className="card-header">
           <div>
-            <h3>Información del Plan</h3>
+            <h2>Información del Plan</h2>
             <p className="muted">
               Datos visibles en el catálogo móvil y en el selector de plan sugerido para grupos.
             </p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={metadata.is_published}
-            className="cms-publish-toggle"
-            onClick={() => void handleTogglePublishSwitch()}
-            disabled={saving || togglingPublish}
-          >
-            <span
-              className={`cms-switch-track ${metadata.is_published ? 'checked' : ''}`}
-              aria-hidden="true"
+          <label className="cms-publish-toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              className="native-switch"
+              checked={metadata.is_published}
+              onChange={() => void handleTogglePublishSwitch()}
+              disabled={saving || togglingPublish}
+              {...({ switch: '' } as Record<string, string>)}
             />
             <span className="cms-switch-label">
               {togglingPublish
@@ -460,31 +464,40 @@ export function PlanEditorView({
                   ? 'Publicado (visible en móvil)'
                   : 'Borrador (oculto en móvil)'}
             </span>
-          </button>
+          </label>
         </div>
 
         <div className="cms-meta-grid">
           <div className="field">
-            <label htmlFor="plan-title">Título del plan *</label>
+            <label htmlFor={titleInputId}>
+              Título del plan <span aria-hidden="true">*</span>
+            </label>
             <input
-              id="plan-title"
+              id={titleInputId}
+              name="planTitle"
               type="text"
               autoComplete="off"
-              data-lpignore="true"
-              data-1p-ignore="true"
               placeholder="Ej. Evangelio de Marcos en 16 Días"
               value={metadata.title}
               onChange={(e) => updateMeta('title', e.target.value)}
+              minLength={3}
               maxLength={120}
+              aria-describedby={titleErrorId}
               disabled={saving}
               required
             />
+            <span id={titleErrorId} className="field-error-msg">
+              El título debe tener al menos 3 caracteres.
+            </span>
           </div>
 
           <div className="field">
-            <label htmlFor="plan-category">Categoría *</label>
+            <label htmlFor={categoryInputId}>
+              Categoría <span aria-hidden="true">*</span>
+            </label>
             <select
-              id="plan-category"
+              id={categoryInputId}
+              name="planCategory"
               value={metadata.category}
               onChange={(e) => updateMeta('category', e.target.value as PlanCategory)}
               disabled={saving}
@@ -498,9 +511,10 @@ export function PlanEditorView({
           </div>
 
           <div className="field cms-meta-full">
-            <label htmlFor="plan-description">Descripción</label>
+            <label htmlFor={descInputId}>Descripción</label>
             <textarea
-              id="plan-description"
+              id={descInputId}
+              name="planDescription"
               rows={3}
               placeholder="Describe el propósito espiritual del plan, el ritmo diario y a quién está dirigido..."
               value={metadata.description}
@@ -511,20 +525,28 @@ export function PlanEditorView({
           </div>
 
           <div className="field">
-            <label htmlFor="plan-cover">URL de imagen de portada (opcional)</label>
+            <label htmlFor={coverInputId}>URL de imagen de portada (opcional)</label>
             <input
-              id="plan-cover"
+              id={coverInputId}
+              name="coverImageUrl"
               type="url"
+              inputMode="url"
+              spellCheck={false}
               placeholder="https://..."
               value={metadata.cover_image_url}
               onChange={(e) => updateMeta('cover_image_url', e.target.value)}
+              aria-describedby={coverErrorId}
               disabled={saving}
             />
+            <span id={coverErrorId} className="field-error-msg">
+              Ingresa una URL válida con https:// o http://.
+            </span>
           </div>
 
-          <div className="field" style={{ justifyContent: 'flex-end' }}>
-            <label className="cms-checkbox-label" style={{ paddingBottom: 10 }}>
+          <div className="field field-align-end">
+            <label htmlFor={officialCheckboxId} className="cms-checkbox-label pb-xs">
               <input
+                id={officialCheckboxId}
                 type="checkbox"
                 checked={metadata.is_official}
                 onChange={(e) => updateMeta('is_official', e.target.checked)}
@@ -539,30 +561,33 @@ export function PlanEditorView({
         <div className="mini-kpi-row">
           <div className="mini-kpi">
             <span className="muted">Duración (días)</span>
-            <strong>{stats.totalDays}</strong>
+            <strong className="tabular-nums">{stats.totalDays}</strong>
           </div>
           <div className="mini-kpi">
             <span className="muted">Porciones</span>
-            <strong>{stats.totalPortions}</strong>
+            <strong className="tabular-nums">{stats.totalPortions}</strong>
           </div>
           <div className="mini-kpi">
             <span className="muted">Capítulos totales</span>
-            <strong>{stats.totalChapters}</strong>
+            <strong className="tabular-nums">{stats.totalChapters}</strong>
           </div>
           <div className="mini-kpi">
             <span className="muted">Promedio diario</span>
-            <strong>{stats.averageChaptersPerDay} cap./día</strong>
+            <strong className="tabular-nums">{stats.averageChaptersPerDay} cap./día</strong>
           </div>
           <div className="mini-kpi">
             <span className="muted">Libros cubiertos</span>
-            <strong>{stats.uniqueBooksCount} / 66</strong>
+            <strong className="tabular-nums">{stats.uniqueBooksCount} / 66</strong>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Panel de validación (si hay errores o advertencias) */}
       {errorIssues.length > 0 || warningIssues.length > 0 ? (
-        <div className={`card ${errorIssues.length > 0 ? 'cms-validation-error' : 'cms-validation-warn'}`}>
+        <div
+          className={`card ${errorIssues.length > 0 ? 'cms-validation-error' : 'cms-validation-warn'}`}
+          role={errorIssues.length > 0 ? 'alert' : 'status'}
+        >
           <strong>
             {errorIssues.length > 0
               ? `Validación: ${errorIssues.length} ${
@@ -620,6 +645,21 @@ export function PlanEditorView({
         metadata={metadata}
         days={days}
         onClose={() => setPreviewOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmLeaveOpen}
+        title="Cambios sin guardar"
+        message="Tienes cambios sin guardar en este plan. ¿Seguro que deseas volver al catálogo?"
+        detail="Los cambios que no hayas guardado se perderán."
+        confirmLabel="Salir sin guardar"
+        cancelLabel="Seguir editando"
+        destructive
+        onConfirm={() => {
+          setConfirmLeaveOpen(false);
+          onBack();
+        }}
+        onCancel={() => setConfirmLeaveOpen(false)}
       />
     </div>
   );

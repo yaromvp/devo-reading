@@ -1,11 +1,17 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useAdminAuth } from '../context/AuthContext';
 
 export function LoginPage() {
   const { signIn } = useAdminAuth();
 
+  const emailId = useId();
+  const passwordId = useId();
+  const passwordToggleWarnId = useId();
+  const errorId = useId();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,9 +33,11 @@ export function LoginPage() {
   }
 
   return (
-    <div className="auth-shell">
+    <main className="auth-shell">
       <div className="auth-card">
-        <div className="auth-brand">📖 Reading Devo</div>
+        <div className="auth-brand">
+          <span aria-hidden="true">📖</span> Reading Devo
+        </div>
         <h1 className="auth-title">Panel Pastoral y Discipulado</h1>
         <p className="muted">
           Inicia sesión con tu cuenta autorizada de <strong>Líder</strong> o{' '}
@@ -38,13 +46,20 @@ export function LoginPage() {
 
         <form className="auth-form" onSubmit={(e) => void handleSubmit(e)}>
           <div className="field">
-            <label htmlFor="admin-email">Correo electrónico</label>
+            <label htmlFor={emailId}>Correo electrónico</label>
             <input
-              id="admin-email"
+              id={emailId}
+              name="email"
               type="email"
-              autoComplete="email"
+              inputMode="email"
+              autoComplete="username"
+              spellCheck={false}
+              autoCapitalize="none"
+              enterKeyHint="next"
               placeholder="pastor@iglesia.org"
               value={email}
+              aria-invalid={error ? 'true' : undefined}
+              aria-describedby={error ? errorId : undefined}
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (error) setError(null);
@@ -55,13 +70,32 @@ export function LoginPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="admin-password">Contraseña</label>
+            <div className="field-label-row">
+              <label htmlFor={passwordId}>Contraseña</label>
+              <button
+                type="button"
+                className="password-toggle-btn"
+                aria-pressed={showPassword}
+                aria-describedby={passwordToggleWarnId}
+                onClick={() => setShowPassword((prev) => !prev)}
+                disabled={submitting}
+              >
+                {showPassword ? 'Ocultar' : 'Mostrar'}
+              </button>
+              <span id={passwordToggleWarnId} className="visually-hidden">
+                Mostrar u ocultar la contraseña en pantalla.
+              </span>
+            </div>
             <input
-              id="admin-password"
-              type="password"
+              id={passwordId}
+              name="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
+              enterKeyHint="done"
               placeholder="••••••••"
               value={password}
+              aria-invalid={error ? 'true' : undefined}
+              aria-describedby={error ? errorId : undefined}
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (error) setError(null);
@@ -71,7 +105,11 @@ export function LoginPage() {
             />
           </div>
 
-          {error ? <div className="alert-error">{error}</div> : null}
+          {error ? (
+            <div id={errorId} className="alert-error" role="alert">
+              {error}
+            </div>
+          ) : null}
 
           <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
             {submitting ? 'Verificando acceso...' : 'Entrar al Panel Pastoral'}
@@ -84,7 +122,7 @@ export function LoginPage() {
           visibles para líderes ni administradores.
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -99,21 +137,23 @@ export function UnauthorizedAccessView() {
   }
 
   return (
-    <div className="auth-shell">
+    <main className="auth-shell">
       <div className="auth-card">
-        <div className="auth-brand">📖 Reading Devo</div>
+        <div className="auth-brand">
+          <span aria-hidden="true">📖</span> Reading Devo
+        </div>
         <h1 className="auth-title">Acceso restringido</h1>
         <p className="muted">
           Has iniciado sesión como <strong>{profile?.email || user?.email}</strong>, pero tu cuenta
           actual tiene el rol <code>{profile?.role ?? 'user'}</code>.
         </p>
-        <p className="muted" style={{ marginTop: 10 }}>
+        <p className="muted mt-xs">
           El Panel Pastoral Web está reservado exclusivamente para cuentas con rol{' '}
           <strong>Líder</strong> o <strong>Administrador</strong>. Si necesitas acceso, solicita a
           un administrador que actualice tu rol en la congregación.
         </p>
 
-        <div className="row-actions" style={{ marginTop: 20 }}>
+        <div className="row-actions mt-lg">
           <button
             type="button"
             className="btn btn-secondary"
@@ -131,6 +171,6 @@ export function UnauthorizedAccessView() {
           </button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { GroupWithMeta } from '@reading-devo/shared';
 import {
   createGroup,
@@ -6,6 +6,7 @@ import {
   updateGroup,
   type AdminPlanOption,
 } from '../services/pastoralService';
+import { ModalDialog } from './ui/ModalDialog';
 
 interface GroupFormModalProps {
   open: boolean;
@@ -22,6 +23,12 @@ export function GroupFormModal({
   onClose,
   onSaved,
 }: GroupFormModalProps) {
+  const titleId = useId();
+  const nameId = useId();
+  const nameErrorId = useId();
+  const descId = useId();
+  const planId = useId();
+
   const isEditing = Boolean(initialGroup);
 
   const [name, setName] = useState('');
@@ -31,6 +38,7 @@ export function GroupFormModal({
   const [loadingPlans, setLoadingPlans] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nameInvalid, setNameInvalid] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -39,6 +47,7 @@ export function GroupFormModal({
     setDescription(initialGroup?.description ?? '');
     setActivePlanId(initialGroup?.activePlanId ?? '');
     setError(null);
+    setNameInvalid(false);
 
     let cancelled = false;
     setLoadingPlans(true);
@@ -55,15 +64,15 @@ export function GroupFormModal({
     };
   }, [initialGroup, open]);
 
-  if (!open) return null;
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (name.trim().length < 3) {
+      setNameInvalid(true);
       setError('El nombre del grupo debe tener al menos 3 caracteres.');
       return;
     }
 
+    setNameInvalid(false);
     setError(null);
     setSubmitting(true);
 
@@ -93,86 +102,126 @@ export function GroupFormModal({
   }
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div>
-            <h2>{isEditing ? 'Editar grupo' : 'Nuevo grupo de discipulado'}</h2>
-            <p className="muted">
-              {isEditing
-                ? 'Actualiza el nombre, descripción o plan sugerido del grupo.'
-                : 'Se generará automáticamente un código único de invitación para tus miembros.'}
-            </p>
-          </div>
-          <button type="button" className="icon-close" onClick={onClose} aria-label="Cerrar">
-            ✕
-          </button>
+    <ModalDialog
+      open={open}
+      titleId={titleId}
+      onClose={onClose}
+      closedBy={submitting ? 'none' : 'any'}
+    >
+      <div className="modal-header">
+        <div>
+          <h2 id={titleId}>{isEditing ? 'Editar grupo' : 'Nuevo grupo de discipulado'}</h2>
+          <p className="muted">
+            {isEditing
+              ? 'Actualiza el nombre, descripción o plan sugerido del grupo.'
+              : 'Se generará automáticamente un código único de invitación para tus miembros.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="icon-close"
+          onClick={onClose}
+          disabled={submitting}
+          aria-label="Cerrar diálogo"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+
+      <form className="modal-form" onSubmit={(e) => void handleSubmit(e)}>
+        <div className="field">
+          <label htmlFor={nameId}>
+            Nombre del grupo <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id={nameId}
+            name="groupName"
+            type="text"
+            placeholder="Ej. Jóvenes Zona Norte"
+            value={name}
+            minLength={3}
+            maxLength={80}
+            enterKeyHint="next"
+            autoFocus
+            aria-invalid={nameInvalid ? 'true' : undefined}
+            aria-describedby={nameInvalid ? nameErrorId : undefined}
+            onBlur={() => {
+              if (name.trim().length > 0 && name.trim().length < 3) {
+                setNameInvalid(true);
+              }
+            }}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setName(nextVal);
+              if (nameInvalid && nextVal.trim().length >= 3) {
+                setNameInvalid(false);
+              }
+              if (error) setError(null);
+            }}
+            disabled={submitting}
+            required
+          />
+          <span id={nameErrorId} className="field-error-msg">
+            Ingresa al menos 3 caracteres para el nombre del grupo.
+          </span>
         </div>
 
-        <form className="modal-form" onSubmit={(e) => void handleSubmit(e)}>
-          <div className="field">
-            <label htmlFor="group-name">Nombre del grupo *</label>
-            <input
-              id="group-name"
-              type="text"
-              placeholder="Ej. Jóvenes Zona Norte"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (error) setError(null);
-              }}
-              maxLength={80}
-              disabled={submitting}
-              required
-            />
-          </div>
+        <div className="field">
+          <label htmlFor={descId}>Descripción (opcional)</label>
+          <textarea
+            id={descId}
+            name="groupDescription"
+            rows={3}
+            placeholder="Ej. Célula semanal de discipulado y seguimiento de lectura bíblica"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={240}
+            disabled={submitting}
+          />
+        </div>
 
-          <div className="field">
-            <label htmlFor="group-description">Descripción (opcional)</label>
-            <textarea
-              id="group-description"
-              rows={3}
-              placeholder="Ej. Célula semanal de discipulado y seguimiento de lectura bíblica"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={240}
-              disabled={submitting}
-            />
-          </div>
+        <div className="field">
+          <label htmlFor={planId}>Plan de lectura sugerido (opcional)</label>
+          <select
+            id={planId}
+            name="activePlanId"
+            value={activePlanId}
+            onChange={(e) => setActivePlanId(e.target.value)}
+            disabled={submitting || loadingPlans}
+          >
+            <option value="">Sin plan fijo (ritmo libre o plan individual)</option>
+            {plans.map((plan) => (
+              <option key={plan.id} value={plan.id}>
+                {plan.title} ({plan.total_days} días)
+              </option>
+            ))}
+          </select>
+        </div>
 
-          <div className="field">
-            <label htmlFor="group-plan">Plan de lectura sugerido (opcional)</label>
-            <select
-              id="group-plan"
-              value={activePlanId}
-              onChange={(e) => setActivePlanId(e.target.value)}
-              disabled={submitting || loadingPlans}
-            >
-              <option value="">Sin plan fijo (ritmo libre o plan individual)</option>
-              {plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {plan.title} ({plan.total_days} días)
-                </option>
-              ))}
-            </select>
+        {error ? (
+          <div className="alert-error" role="alert">
+            {error}
           </div>
+        ) : null}
 
-          {error ? <div className="alert-error">{error}</div> : null}
-
-          <div className="modal-actions">
-            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={submitting}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting
-                ? 'Guardando...'
-                : isEditing
-                  ? 'Guardar cambios'
-                  : 'Crear grupo'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onClose}
+            disabled={submitting}
+          >
+            Cancelar
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            {submitting
+              ? 'Guardando...'
+              : isEditing
+                ? 'Guardar cambios'
+                : 'Crear grupo'}
+          </button>
+        </div>
+      </form>
+    </ModalDialog>
   );
 }

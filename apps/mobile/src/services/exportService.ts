@@ -204,10 +204,12 @@ function triggerWebHtmlPrint(html: string): Promise<boolean> {
     }
 
     const iframe = document.createElement('iframe');
+    iframe.title = 'Vista de impresión del diario espiritual';
     iframe.setAttribute('aria-hidden', 'true');
+    iframe.tabIndex = -1;
     iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
+    iframe.style.insetInlineEnd = '0';
+    iframe.style.insetBlockEnd = '0';
     iframe.style.width = '0';
     iframe.style.height = '0';
     iframe.style.border = '0';
@@ -218,31 +220,25 @@ function triggerWebHtmlPrint(html: string): Promise<boolean> {
     const cleanup = () => {
       if (cleanedUp) return;
       cleanedUp = true;
-      if (iframe.parentNode) {
-        iframe.parentNode.removeChild(iframe);
-      }
+      iframe.remove();
     };
 
-    document.body.appendChild(iframe);
-
-    const frameWindow = iframe.contentWindow;
-    const frameDoc = iframe.contentDocument ?? frameWindow?.document;
-
-    if (!frameWindow || !frameDoc) {
-      cleanup();
-      resolve(false);
-      return;
-    }
-
-    frameDoc.open();
-    frameDoc.write(html);
-    frameDoc.close();
-
     const executePrint = () => {
+      const frameWindow = iframe.contentWindow;
+      if (!frameWindow) {
+        cleanup();
+        resolve(false);
+        return;
+      }
+
       try {
-        frameWindow.addEventListener('afterprint', () => {
-          setTimeout(cleanup, 300);
-        });
+        frameWindow.addEventListener(
+          'afterprint',
+          () => {
+            setTimeout(cleanup, 300);
+          },
+          { once: true }
+        );
         frameWindow.focus();
         frameWindow.print();
         // Limpieza de respaldo si el navegador no dispara `afterprint`
@@ -254,8 +250,17 @@ function triggerWebHtmlPrint(html: string): Promise<boolean> {
       }
     };
 
-    // Esperar un frame para que el navegador calcule estilos y fuentes antes de imprimir
-    setTimeout(executePrint, 120);
+    iframe.addEventListener(
+      'load',
+      () => {
+        // Esperar un frame para que el navegador calcule estilos y fuentes antes de imprimir
+        setTimeout(executePrint, 120);
+      },
+      { once: true }
+    );
+
+    iframe.srcdoc = html;
+    document.body.appendChild(iframe);
   });
 }
 

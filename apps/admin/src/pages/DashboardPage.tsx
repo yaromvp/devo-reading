@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import {
   formatLastReadingLabel,
   type MemberPastoralSummary,
@@ -7,6 +7,7 @@ import {
 } from '@reading-devo/shared';
 import { EncouragementModal } from '../components/EncouragementModal';
 import { MemberDetailModal } from '../components/MemberDetailModal';
+import { CopyButton } from '../components/ui/CopyButton';
 import { useAdminAuth } from '../context/AuthContext';
 import { fetchPastoralOverview, type AdminGroupScope } from '../services/pastoralService';
 
@@ -19,13 +20,16 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
   const { profile } = useAdminAuth();
   const isAdmin = profile?.role === 'admin';
 
+  const alertsTableCaptionId = useId();
+  const groupsTableCaptionId = useId();
+  const progressLabelId = useId();
+
   const [scope, setScope] = useState<AdminGroupScope>(isAdmin ? 'all' : 'mine');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [groupMetrics, setGroupMetrics] = useState<PastoralGroupMetrics[]>([]);
   const [overview, setOverview] = useState<PastoralDashboardOverview | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
-  const [copiedCodeGroupId, setCopiedCodeGroupId] = useState<string | null>(null);
   const [detailTarget, setDetailTarget] = useState<{
     member: MemberPastoralSummary;
     groupName: string;
@@ -58,18 +62,6 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
     void loadDashboard();
   }, [loadDashboard]);
 
-  async function handleCopyCode(groupId: string, inviteCode: string) {
-    try {
-      await navigator.clipboard.writeText(inviteCode);
-      setCopiedCodeGroupId(groupId);
-      setTimeout(() => {
-        setCopiedCodeGroupId((curr) => (curr === groupId ? null : curr));
-      }, 2000);
-    } catch {
-      // Ignorar si portapapeles no disponible
-    }
-  }
-
   const activePercent =
     overview && overview.totalUniqueMembers > 0
       ? Math.round((overview.activeMembersLast7Days / overview.totalUniqueMembers) * 100)
@@ -77,7 +69,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
 
   return (
     <div>
-      <div className="page-header">
+      <header className="page-header">
         <div>
           <h1>Resumen Pastoral</h1>
           <p className="muted">
@@ -92,6 +84,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
               <button
                 type="button"
                 className={`seg-btn ${scope === 'all' ? 'active' : ''}`}
+                aria-pressed={scope === 'all'}
                 onClick={() => setScope('all')}
               >
                 Todos los grupos
@@ -99,6 +92,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
               <button
                 type="button"
                 className={`seg-btn ${scope === 'mine' ? 'active' : ''}`}
+                aria-pressed={scope === 'mine'}
                 onClick={() => setScope('mine')}
               >
                 Mis grupos
@@ -115,7 +109,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
             {loading ? 'Actualizando...' : 'Actualizar'}
           </button>
         </div>
-      </div>
+      </header>
 
       <div className="privacy-banner">
         <strong>Privacidad espiritual garantizada:</strong> Las métricas provienen únicamente del
@@ -123,26 +117,35 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
         oración nunca se consultan ni se exponen.
       </div>
 
-      {error ? <div className="alert-error" style={{ marginTop: 16 }}>{error}</div> : null}
+      {error ? (
+        <div className="alert-error mt-md" role="alert">
+          {error}
+        </div>
+      ) : null}
 
       {/* KPIs Principales */}
       <div className="grid-4">
         <div className="card kpi-card">
-          <div className="muted">Miembros Activos (7 días)</div>
-          <div className="stat-value">
+          <div id={progressLabelId} className="muted">
+            Miembros Activos (7 días)
+          </div>
+          <div className="stat-value tabular-nums">
             {loading && !overview
               ? '—'
               : `${overview?.activeMembersLast7Days ?? 0} / ${overview?.totalUniqueMembers ?? 0}`}
           </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${activePercent}%` }} />
-          </div>
-          <div className="kpi-sub">{activePercent}% de constancia semanal</div>
+          <progress
+            className="kpi-progress"
+            value={activePercent}
+            max={100}
+            aria-labelledby={progressLabelId}
+          />
+          <div className="kpi-sub tabular-nums">{activePercent}% de constancia semanal</div>
         </div>
 
         <div className="card kpi-card">
           <div className="muted">Capítulos Leídos (30 días)</div>
-          <div className="stat-value">
+          <div className="stat-value tabular-nums">
             {loading && !overview ? '—' : (overview?.totalChaptersLast30Days ?? 0)}
           </div>
           <div className="kpi-sub">
@@ -157,7 +160,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
         >
           <div className="muted">Requieren Seguimiento (+5 días)</div>
           <div
-            className={`stat-value ${
+            className={`stat-value tabular-nums ${
               (overview?.membersNeedingFollowUpCount ?? 0) > 0 ? 'stat-danger' : 'stat-success'
             }`}
           >
@@ -172,7 +175,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
 
         <div className="card kpi-card">
           <div className="muted">Grupos Activos</div>
-          <div className="stat-value">
+          <div className="stat-value tabular-nums">
             {loading && !overview ? '—' : (overview?.totalGroups ?? 0)}
           </div>
           <div className="kpi-sub">
@@ -182,17 +185,17 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
       </div>
 
       {/* Alertas de Acompañamiento (+5 días sin leer) */}
-      <div className="card">
+      <section className="card">
         <div className="card-header">
           <div>
-            <h3>Alertas de Acompañamiento (+5 días sin leer)</h3>
+            <h2>Alertas de Acompañamiento (+5 días sin leer)</h2>
             <p className="muted">
               Miembros que llevan 5 o más días sin registrar lectura (excluye ingresos recientes de
               menos de 5 días).
             </p>
           </div>
           {overview && overview.followUpAlerts.length > 0 ? (
-            <span className="badge badge-danger">
+            <span className="badge badge-danger tabular-nums">
               {overview.followUpAlerts.length}{' '}
               {overview.followUpAlerts.length === 1 ? 'alerta' : 'alertas'}
             </span>
@@ -200,7 +203,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
         </div>
 
         {loading && !overview ? (
-          <p className="muted" style={{ marginTop: 14 }}>
+          <p className="muted mt-md" role="status">
             Cargando alertas pastorales...
           </p>
         ) : !overview || overview.followUpAlerts.length === 0 ? (
@@ -209,21 +212,29 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
             en este momento.
           </div>
         ) : (
-          <div className="table-wrap">
-            <table>
+          <div
+            className="table-wrap"
+            tabIndex={0}
+            role="region"
+            aria-labelledby={alertsTableCaptionId}
+          >
+            <table className="responsive-table">
+              <caption id={alertsTableCaptionId} className="visually-hidden">
+                Alertas de acompañamiento pastoral de miembros con más de 5 días sin leer
+              </caption>
               <thead>
                 <tr>
-                  <th>Miembro</th>
-                  <th>Grupo</th>
-                  <th>Modalidad / Plan</th>
-                  <th>Última Lectura</th>
-                  <th>Acción rápida</th>
+                  <th scope="col">Miembro</th>
+                  <th scope="col">Grupo</th>
+                  <th scope="col">Modalidad / Plan</th>
+                  <th scope="col">Última Lectura</th>
+                  <th scope="col">Acción rápida</th>
                 </tr>
               </thead>
               <tbody>
                 {overview.followUpAlerts.map((alert) => (
                   <tr key={`${alert.groupId}-${alert.member.userId}`} className="row-alert">
-                    <td>
+                    <th scope="row" data-label="Miembro">
                       <button
                         type="button"
                         className="member-link-btn"
@@ -236,12 +247,12 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
                       >
                         {alert.member.fullName}
                       </button>
-                    </td>
-                    <td>{alert.groupName}</td>
-                    <td>
+                    </th>
+                    <td data-label="Grupo">{alert.groupName}</td>
+                    <td data-label="Modalidad / Plan">
                       {alert.member.activePlanTitle ?? 'Lectura libre (ritmo propio)'}
                     </td>
-                    <td>
+                    <td data-label="Última Lectura">
                       <span className="badge badge-danger">
                         {formatLastReadingLabel(
                           alert.member.lastReadingDate,
@@ -249,11 +260,12 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
                         )}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Acción rápida">
                       <div className="row-actions">
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
+                          aria-label={`Ver calendario de ${alert.member.fullName}`}
                           onClick={() =>
                             setDetailTarget({
                               member: alert.member,
@@ -266,6 +278,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
                         <button
                           type="button"
                           className="btn btn-accent btn-sm"
+                          aria-label={`Enviar ánimo a ${alert.member.fullName}`}
                           onClick={() =>
                             setEncourageTarget({
                               member: alert.member,
@@ -283,19 +296,19 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
             </table>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Resumen por Grupo */}
-      <div className="card">
+      <section className="card">
         <div className="card-header">
           <div>
-            <h3>Resumen por Grupo</h3>
+            <h2>Resumen por Grupo</h2>
             <p className="muted">Haz clic en un grupo para inspeccionar todos sus integrantes.</p>
           </div>
         </div>
 
         {loading && groupMetrics.length === 0 ? (
-          <p className="muted" style={{ marginTop: 14 }}>
+          <p className="muted mt-md" role="status">
             Cargando grupos...
           </p>
         ) : groupMetrics.length === 0 ? (
@@ -305,49 +318,72 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
             invitación.
           </div>
         ) : (
-          <div className="table-wrap">
-            <table>
+          <div
+            className="table-wrap"
+            tabIndex={0}
+            role="region"
+            aria-labelledby={groupsTableCaptionId}
+          >
+            <table className="responsive-table">
+              <caption id={groupsTableCaptionId} className="visually-hidden">
+                Resumen de actividad y constancia por grupo de discipulado
+              </caption>
               <thead>
                 <tr>
-                  <th>Grupo</th>
-                  {isAdmin && scope === 'all' ? <th>Líder</th> : null}
-                  <th>Código</th>
-                  <th>Activos (7d)</th>
-                  <th>Capítulos (7d / 30d)</th>
-                  <th>Alertas (+5d)</th>
-                  <th></th>
+                  <th scope="col">Grupo</th>
+                  {isAdmin && scope === 'all' ? <th scope="col">Líder</th> : null}
+                  <th scope="col">Código</th>
+                  <th scope="col">Activos (7d)</th>
+                  <th scope="col">Capítulos (7d / 30d)</th>
+                  <th scope="col">Alertas (+5d)</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Acciones</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {groupMetrics.map((gm) => (
                   <tr key={gm.groupId}>
-                    <td>
+                    <th scope="row" data-label="Grupo">
                       <strong>{gm.groupName}</strong>
                       {gm.activePlanTitle ? (
                         <div className="table-sub">Plan: {gm.activePlanTitle}</div>
                       ) : null}
-                    </td>
-                    {isAdmin && scope === 'all' ? <td>{gm.leaderName}</td> : null}
-                    <td>
-                      <button
-                        type="button"
+                    </th>
+                    {isAdmin && scope === 'all' ? (
+                      <td data-label="Líder">{gm.leaderName}</td>
+                    ) : null}
+                    <td data-label="Código">
+                      <CopyButton
+                        text={gm.inviteCode}
                         className="code-pill"
-                        onClick={() => void handleCopyCode(gm.groupId, gm.inviteCode)}
-                        title="Copiar código de invitación"
+                        ariaLabel={`Copiar código ${gm.inviteCode} del grupo ${gm.groupName}`}
+                        copiedMessage={`Código ${gm.inviteCode} copiado`}
+                        failedMessage="No se pudo copiar el código"
+                        copiedChildren={
+                          <>
+                            <span>{gm.inviteCode}</span>
+                            <span className="code-pill-hint">✓</span>
+                          </>
+                        }
+                        failedChildren={
+                          <>
+                            <span>{gm.inviteCode}</span>
+                            <span className="code-pill-hint">Error</span>
+                          </>
+                        }
                       >
                         <span>{gm.inviteCode}</span>
-                        <span className="code-pill-hint">
-                          {copiedCodeGroupId === gm.groupId ? '✓' : 'Copiar'}
-                        </span>
-                      </button>
+                        <span className="code-pill-hint">Copiar</span>
+                      </CopyButton>
                     </td>
-                    <td>
+                    <td data-label="Activos (7d)" className="tabular-nums">
                       {gm.activeMembersLast7Days} / {gm.totalMembers}
                     </td>
-                    <td>
+                    <td data-label="Capítulos (7d / 30d)" className="tabular-nums">
                       <strong>{gm.totalChaptersLast7Days}</strong> / {gm.totalChaptersLast30Days}
                     </td>
-                    <td>
+                    <td data-label="Alertas (+5d)">
                       <span
                         className={`badge ${
                           gm.inactiveMembersCount > 0 ? 'badge-danger' : 'badge-success'
@@ -358,13 +394,14 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
                           : 'Al día'}
                       </span>
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td data-label="Acciones" className="text-end">
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
+                        aria-label={`Ver detalle de ${gm.groupName}`}
                         onClick={() => onOpenGroup(gm.groupId)}
                       >
-                        Ver detalle →
+                        Ver detalle <span aria-hidden="true">→</span>
                       </button>
                     </td>
                   </tr>
@@ -373,7 +410,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
             </table>
           </div>
         )}
-      </div>
+      </section>
 
       <MemberDetailModal
         member={detailTarget?.member ?? null}

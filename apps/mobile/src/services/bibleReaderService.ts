@@ -325,6 +325,24 @@ export async function saveBibleReaderPreferences(
 }
 
 async function fetchJsonWithTimeout<T>(url: string): Promise<T> {
+  const hasNativeTimeout =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function';
+
+  if (hasNativeTimeout) {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    return (await response.json()) as T;
+  }
+
+  // Fallback para runtimes nativos sin AbortSignal.timeout()
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
@@ -478,13 +496,14 @@ export async function fetchBibleChapter(
       };
     }
 
-    const isAbort = err instanceof Error && err.name === 'AbortError';
+    const isTimeoutOrAbort =
+      err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
     return {
       data: null,
       resolvedTranslation: translation,
       fallbackNotice,
       fromCache: false,
-      error: isAbort
+      error: isTimeoutOrAbort
         ? 'La conexión tardó demasiado al descargar el capítulo. Intenta nuevamente.'
         : 'No se pudo conectar con el servicio bíblico en este momento. Verifica tu conexión o prueba otra traducción.',
     };

@@ -471,18 +471,27 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
   <title>Diario Espiritual — ${escapeHtml(dataset.periodLabel)}</title>
   <style>
     @page { margin: 18mm 15mm; }
-    * { box-sizing: border-box; }
+    :root { color-scheme: light; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       color: #1E2421;
       background: #FFFFFF;
       line-height: 1.55;
-      font-size: 13px;
+      font-size: 0.875rem;
+      overflow-wrap: break-word;
+    }
+    h1, h2 {
+      text-wrap: balance;
+    }
+    p, .soap-text {
+      text-wrap: pretty;
     }
     .cover {
       background: #FAF8F5;
