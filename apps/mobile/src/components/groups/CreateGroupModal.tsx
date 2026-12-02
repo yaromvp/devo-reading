@@ -17,7 +17,8 @@ import {
   fetchPublishedPlansSummary,
   type GroupPlanOption,
 } from '@/services/groupService';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 import { shareOrCopyMessage, showAlertMessage } from '@/utils/confirmDialog';
 
 interface CreateGroupModalProps {
@@ -33,6 +34,9 @@ export function CreateGroupModal({
   onClose,
   onCreated,
 }: CreateGroupModalProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
@@ -125,14 +129,14 @@ export function CreateGroupModal({
               {createdGroup ? '¡Grupo creado!' : 'Crear grupo de discipulado'}
             </Text>
             <Pressable onPress={onClose} hitSlop={10}>
-              <Ionicons name="close" size={24} color={Colors.textSecondary} />
+              <Ionicons name="close" size={24} color={colors.textSecondary} />
             </Pressable>
           </View>
 
           {createdGroup ? (
             <View style={styles.successBody}>
               <View style={styles.successIconWrap}>
-                <Ionicons name="people" size={30} color={Colors.primary} />
+                <Ionicons name="people" size={30} color={colors.primaryText} />
               </View>
               <Text style={styles.successName}>{createdGroup.name}</Text>
               <Text style={styles.successHint}>
@@ -149,14 +153,14 @@ export function CreateGroupModal({
                   <Ionicons
                     name={copied ? 'checkmark-outline' : 'copy-outline'}
                     size={18}
-                    color={Colors.primary}
+                    color={colors.primaryText}
                   />
                   <Text style={styles.secondaryActionText}>
                     {copied ? '¡Copiado!' : 'Copiar código'}
                   </Text>
                 </Pressable>
                 <Pressable style={styles.primaryActionBtn} onPress={handleShareInvite}>
-                  <Ionicons name="share-social-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name="share-social-outline" size={18} color={colors.onPrimary} />
                   <Text style={styles.primaryActionText}>Compartir</Text>
                 </Pressable>
               </View>
@@ -175,7 +179,7 @@ export function CreateGroupModal({
                 <TextInput
                   style={styles.input}
                   placeholder="Ej. Jóvenes Zona Norte"
-                  placeholderTextColor={Colors.textSecondary}
+                  placeholderTextColor={colors.textSecondary}
                   value={name}
                   onChangeText={(text) => {
                     setName(text);
@@ -191,7 +195,7 @@ export function CreateGroupModal({
                 <TextInput
                   style={[styles.input, styles.textArea]}
                   placeholder="Ej. Reunión semanal los jueves para compartir lectura bíblica"
-                  placeholderTextColor={Colors.textSecondary}
+                  placeholderTextColor={colors.textSecondary}
                   value={description}
                   onChangeText={setDescription}
                   multiline
@@ -205,7 +209,7 @@ export function CreateGroupModal({
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Plan de lectura sugerido (opcional)</Text>
                 {loadingPlans ? (
-                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <ActivityIndicator size="small" color={colors.primaryText} />
                 ) : (
                   <View style={styles.planChips}>
                     <Pressable
@@ -245,7 +249,7 @@ export function CreateGroupModal({
 
               {error ? (
                 <View style={styles.errorBox}>
-                  <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+                  <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
               ) : null}
@@ -256,7 +260,7 @@ export function CreateGroupModal({
                 disabled={submitting}
               >
                 {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <Text style={styles.submitBtnText}>Crear grupo y generar código</Text>
                 )}
@@ -269,141 +273,143 @@ export function CreateGroupModal({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(30, 36, 33, 0.48)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    maxHeight: '88%',
-    paddingBottom: 24,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  title: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary },
-  formContent: { padding: 20, gap: 16 },
-  fieldGroup: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: Colors.background,
-    color: Colors.textPrimary,
-    fontSize: 15,
-  },
-  textArea: { minHeight: 78 },
-  planChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  planChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-  },
-  planChipSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  planChipText: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
-  planChipTextSelected: { color: '#FFFFFF' },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FDF2F2',
-    borderColor: '#F3D0D0',
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-  },
-  errorText: { flex: 1, fontSize: 13, color: Colors.danger },
-  submitBtn: {
-    backgroundColor: Colors.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    marginTop: 4,
-  },
-  submitBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  btnDisabled: { opacity: 0.55 },
-  successBody: { padding: 20, alignItems: 'center', gap: 14 },
-  successIconWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successName: { fontSize: 19, fontWeight: '700', color: Colors.textPrimary, textAlign: 'center' },
-  successHint: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  codeBox: {
-    width: '100%',
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
-    gap: 4,
-  },
-  codeLabel: { fontSize: 11, fontWeight: '700', color: Colors.textSecondary, letterSpacing: 1 },
-  codeValue: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 4,
-  },
-  successActions: {
-    flexDirection: 'row',
-    gap: 10,
-    width: '100%',
-  },
-  secondaryActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-  },
-  secondaryActionText: { color: Colors.primary, fontWeight: '700', fontSize: 14 },
-  primaryActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-  },
-  primaryActionText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-  doneBtn: { paddingVertical: 10, paddingHorizontal: 24 },
-  doneBtnText: { color: Colors.textSecondary, fontWeight: '600', fontSize: 15 },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      maxHeight: '88%',
+      paddingBottom: 24,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      paddingVertical: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    title: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
+    formContent: { padding: 20, gap: 16 },
+    fieldGroup: { gap: 6 },
+    label: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      backgroundColor: colors.background,
+      color: colors.textPrimary,
+      fontSize: 15,
+    },
+    textArea: { minHeight: 78 },
+    planChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    planChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    planChipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    planChipText: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+    planChipTextSelected: { color: colors.onPrimary },
+    errorBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+      borderWidth: 1,
+      borderRadius: 10,
+      padding: 12,
+    },
+    errorText: { flex: 1, fontSize: 13, color: colors.danger },
+    submitBtn: {
+      backgroundColor: colors.primary,
+      paddingVertical: 14,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+      marginTop: 4,
+    },
+    submitBtnText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
+    btnDisabled: { opacity: 0.55 },
+    successBody: { padding: 20, alignItems: 'center', gap: 14 },
+    successIconWrap: {
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      backgroundColor: colors.primaryLight,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    successName: { fontSize: 19, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+    successHint: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 20,
+    },
+    codeBox: {
+      width: '100%',
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingVertical: 16,
+      alignItems: 'center',
+      gap: 4,
+    },
+    codeLabel: { fontSize: 11, fontWeight: '700', color: colors.textSecondary, letterSpacing: 1 },
+    codeValue: {
+      fontSize: 28,
+      fontWeight: '800',
+      color: colors.primaryText,
+      letterSpacing: 4,
+    },
+    successActions: {
+      flexDirection: 'row',
+      gap: 10,
+      width: '100%',
+    },
+    secondaryActionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      borderWidth: 1,
+      borderColor: colors.primaryText,
+      borderRadius: 12,
+      paddingVertical: 12,
+    },
+    secondaryActionText: { color: colors.primaryText, fontWeight: '700', fontSize: 14 },
+    primaryActionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 12,
+    },
+    primaryActionText: { color: colors.onPrimary, fontWeight: '700', fontSize: 14 },
+    doneBtn: { paddingVertical: 10, paddingHorizontal: 24 },
+    doneBtnText: { color: colors.textSecondary, fontWeight: '600', fontSize: 15 },
+  });
+}

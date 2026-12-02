@@ -27,6 +27,7 @@ import {
 } from '@/components/prayer/PrayerFormModal';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   createPrayerRequest,
   deletePrayerRequest,
@@ -35,7 +36,7 @@ import {
   reopenPrayerRequest,
   updatePrayerRequest,
 } from '@/services/prayerService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 interface PrayerFeedback {
   type: 'success' | 'info' | 'error';
@@ -50,6 +51,8 @@ interface PrayerFeedback {
 export default function PrayersTabScreen() {
   const { user, profile } = useAuth();
   const { pendingEntityIds, syncVersion } = useOffline();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{
     openNew?: string;
     prefillTitle?: string;
@@ -331,8 +334,8 @@ export default function PrayersTabScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void loadPrayers(true, false)}
-            tintColor={Colors.primary}
-            colors={[Colors.primary]}
+            tintColor={colors.primaryText}
+            colors={[colors.primaryText]}
           />
         }
       >
@@ -344,7 +347,7 @@ export default function PrayersTabScreen() {
             <View style={styles.heroTitleBlock}>
               <Text style={styles.heroTitle}>Cuaderno de Oración</Text>
               <View style={styles.privacyRow}>
-                <Ionicons name="lock-closed-outline" size={13} color={Colors.textSecondary} />
+                <Ionicons name="lock-closed-outline" size={13} color={colors.textSecondary} />
                 <Text style={styles.privacyHint}>
                   100% privado — solo tú ves tus peticiones y testimonios.
                 </Text>
@@ -356,10 +359,10 @@ export default function PrayersTabScreen() {
                 onPress={() => setExportModalVisible(true)}
                 accessibilityLabel="Exportar peticiones de oración"
               >
-                <Ionicons name="share-outline" size={18} color={Colors.primary} />
+                <Ionicons name="share-outline" size={18} color={colors.primaryText} />
               </Pressable>
               <Pressable style={styles.newBtn} onPress={handleOpenNew}>
-                <Ionicons name="add" size={18} color="#FFFFFF" />
+                <Ionicons name="add" size={18} color={colors.onPrimary} />
                 <Text style={styles.newBtnText}>Nueva</Text>
               </Pressable>
             </View>
@@ -384,17 +387,17 @@ export default function PrayersTabScreen() {
         {/* Búsqueda y Filtros */}
         <View style={styles.controlsBlock}>
           <View style={styles.searchBar}>
-            <Ionicons name="search-outline" size={17} color={Colors.textSecondary} />
+            <Ionicons name="search-outline" size={17} color={colors.textSecondary} />
             <TextInput
               style={styles.searchInput}
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder="Buscar por motivo, pasaje o testimonio..."
-              placeholderTextColor={Colors.textSecondary}
+              placeholderTextColor={colors.textSecondary}
             />
             {searchQuery.trim() !== '' ? (
               <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={17} color={Colors.textSecondary} />
+                <Ionicons name="close-circle" size={17} color={colors.textSecondary} />
               </Pressable>
             ) : null}
           </View>
@@ -446,10 +449,10 @@ export default function PrayersTabScreen() {
               size={18}
               color={
                 feedback.type === 'success'
-                  ? Colors.success
+                  ? colors.success
                   : feedback.type === 'info'
-                    ? Colors.grace
-                    : Colors.danger
+                    ? colors.graceText
+                    : colors.danger
               }
             />
             <Text
@@ -465,7 +468,7 @@ export default function PrayersTabScreen() {
               {feedback.text}
             </Text>
             <Pressable onPress={() => setFeedback(null)} hitSlop={8}>
-              <Ionicons name="close" size={16} color={Colors.textSecondary} />
+              <Ionicons name="close" size={16} color={colors.textSecondary} />
             </Pressable>
           </View>
         ) : null}
@@ -473,7 +476,7 @@ export default function PrayersTabScreen() {
         {/* Listado */}
         {loading && !hasLoadedOnceRef.current ? (
           <View style={styles.stateCard}>
-            <ActivityIndicator size="large" color={Colors.primary} />
+            <ActivityIndicator size="large" color={colors.primaryText} />
             <Text style={styles.stateText}>Cargando tu cuaderno de oración...</Text>
           </View>
         ) : visiblePrayers.length === 0 ? (
@@ -481,7 +484,7 @@ export default function PrayersTabScreen() {
             <Ionicons
               name={filter === 'answered' ? 'sparkles-outline' : 'heart-outline'}
               size={30}
-              color={Colors.primary}
+              color={colors.primaryText}
             />
             <Text style={styles.emptyTitle}>
               {searchQuery.trim()
@@ -505,7 +508,7 @@ export default function PrayersTabScreen() {
               </Pressable>
             ) : (
               <Pressable style={styles.emptyActionBtn} onPress={handleOpenNew}>
-                <Ionicons name="add" size={16} color={Colors.primary} />
+                <Ionicons name="add" size={16} color={colors.primaryText} />
                 <Text style={styles.emptyActionBtnText}>Agregar primera petición</Text>
               </Pressable>
             )}
@@ -564,202 +567,204 @@ export default function PrayersTabScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 36,
-    gap: 14,
-  },
-  heroCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 16,
-    gap: 14,
-  },
-  heroTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  heroTitleBlock: {
-    flex: 1,
-    gap: 4,
-  },
-  heroTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  privacyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  privacyHint: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    flex: 1,
-  },
-  heroActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  exportIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  newBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: 11,
-  },
-  newBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statBox: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statBoxAnswered: {
-    backgroundColor: '#EDF7F2',
-    borderColor: '#C5E6D6',
-  },
-  statNumber: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  statNumberAnswered: {
-    color: Colors.success,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  controlsBlock: {
-    gap: 10,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: Colors.textPrimary,
-  },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 12,
-    padding: 4,
-    gap: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 9,
-    alignItems: 'center',
-  },
-  segmentBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  segmentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  segmentTextActive: {
-    color: '#FFFFFF',
-  },
-  feedbackBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-  },
-  feedbackSuccess: { backgroundColor: '#EDF7F2', borderColor: '#C5E6D6' },
-  feedbackInfo: { backgroundColor: Colors.graceLight, borderColor: '#BBDCE4' },
-  feedbackError: { backgroundColor: '#FDF2F2', borderColor: '#F3D0D0' },
-  feedbackText: { flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 18 },
-  feedbackTextSuccess: { color: Colors.success },
-  feedbackTextInfo: { color: Colors.grace },
-  feedbackTextError: { color: Colors.danger },
-  listGap: {
-    gap: 12,
-  },
-  stateCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 26,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    textAlign: 'center',
-  },
-  stateText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  emptyActionBtn: {
-    marginTop: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: Colors.primaryLight,
-  },
-  emptyActionBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 36,
+      gap: 14,
+    },
+    heroCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 14,
+    },
+    heroTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    heroTitleBlock: {
+      flex: 1,
+      gap: 4,
+    },
+    heroTitle: {
+      fontSize: 20,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    privacyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    privacyHint: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      flex: 1,
+    },
+    heroActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    exportIconBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 11,
+      backgroundColor: colors.primaryLight,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    newBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 13,
+      paddingVertical: 9,
+      borderRadius: 11,
+    },
+    newBtnText: {
+      color: colors.onPrimary,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    statsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    statBox: {
+      flex: 1,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingVertical: 10,
+      alignItems: 'center',
+      gap: 2,
+    },
+    statBoxAnswered: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    statNumber: {
+      fontSize: 19,
+      fontWeight: '800',
+      color: colors.primaryText,
+    },
+    statNumberAnswered: {
+      color: colors.success,
+    },
+    statLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    controlsBlock: {
+      gap: 10,
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    segment: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 12,
+      padding: 4,
+      gap: 4,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: 9,
+      alignItems: 'center',
+    },
+    segmentBtnActive: {
+      backgroundColor: colors.primary,
+    },
+    segmentText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    segmentTextActive: {
+      color: colors.onPrimary,
+    },
+    feedbackBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 12,
+    },
+    feedbackSuccess: { backgroundColor: colors.successSoft, borderColor: colors.successBorder },
+    feedbackInfo: { backgroundColor: colors.graceLight, borderColor: colors.graceBorder },
+    feedbackError: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder },
+    feedbackText: { flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+    feedbackTextSuccess: { color: colors.success },
+    feedbackTextInfo: { color: colors.graceText },
+    feedbackTextError: { color: colors.danger },
+    listGap: {
+      gap: 12,
+    },
+    stateCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 26,
+      alignItems: 'center',
+      gap: 8,
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      textAlign: 'center',
+    },
+    stateText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    emptyActionBtn: {
+      marginTop: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderRadius: 10,
+      backgroundColor: colors.primaryLight,
+    },
+    emptyActionBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+  });
+}

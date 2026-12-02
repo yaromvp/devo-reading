@@ -11,8 +11,9 @@ import {
   type DevotionalNote,
   type GraceCatchUpPlanState,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
-import { CALENDAR_STATUS_THEME } from './calendarStatusTheme';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
+import { getCalendarStatusTheme } from './calendarStatusTheme';
 
 interface DayDetailCardProps {
   selectedDate: string;
@@ -37,10 +38,14 @@ export function DayDetailCard({
   onGoToToday,
   onOpenCatchUp,
 }: DayDetailCardProps) {
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const statusTheme = getCalendarStatusTheme(isDark);
+
   const isToday = selectedDate === todayIso;
   const isFuture = selectedDate > todayIso;
   const status = summary?.status ?? (isFuture ? 'upcoming' : 'missed');
-  const visual = CALENDAR_STATUS_THEME[status];
+  const visual = statusTheme[status];
 
   // Detecta si la fecha seleccionada corresponde a un día atrasado de algún plan activo
   const matchingOverdue = useMemo(() => {
@@ -118,7 +123,7 @@ export function DayDetailCard({
       {/* Sección: Capítulos leídos */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Ionicons name="book-outline" size={16} color={Colors.primary} />
+          <Ionicons name="book-outline" size={16} color={colors.primaryText} />
           <Text style={styles.sectionTitle}>Capítulos leídos</Text>
         </View>
 
@@ -133,7 +138,7 @@ export function DayDetailCard({
             </Text>
             {isToday ? (
               <Pressable style={styles.goTodayBtn} onPress={onGoToToday}>
-                <Ionicons name="sunny-outline" size={16} color="#FFFFFF" />
+                <Ionicons name="sunny-outline" size={16} color={colors.onPrimary} />
                 <Text style={styles.goTodayBtnText}>Registrar lectura en Hoy</Text>
               </Pressable>
             ) : null}
@@ -154,10 +159,10 @@ export function DayDetailCard({
                       size={18}
                       color={
                         isGrace
-                          ? Colors.grace
+                          ? colors.graceText
                           : log.is_free_reading
-                            ? Colors.accent
-                            : Colors.success
+                            ? colors.accent
+                            : colors.success
                       }
                     />
                     <View style={styles.logInfo}>
@@ -202,10 +207,10 @@ export function DayDetailCard({
       {/* Sección: Notas SOAP privadas del día */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Ionicons name="journal-outline" size={16} color={Colors.primary} />
+          <Ionicons name="journal-outline" size={16} color={colors.primaryText} />
           <Text style={styles.sectionTitle}>Diario devocional (SOAP)</Text>
           <View style={styles.privatePill}>
-            <Ionicons name="lock-closed-outline" size={11} color={Colors.textSecondary} />
+            <Ionicons name="lock-closed-outline" size={11} color={colors.textSecondary} />
             <Text style={styles.privatePillText}>Privado</Text>
           </View>
         </View>
@@ -232,7 +237,7 @@ export function DayDetailCard({
                     )}
 
                     {note.is_favorite ? (
-                      <Ionicons name="star" size={15} color={Colors.accent} />
+                      <Ionicons name="star" size={15} color={colors.accent} />
                     ) : null}
                   </View>
 
@@ -277,6 +282,8 @@ function SoapLine({
   label: string;
   text: string;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.soapLine}>
       <View style={styles.soapLetterBadge}>
@@ -290,316 +297,318 @@ function SoapLine({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 16,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  dateTitleBlock: {
-    flex: 1,
-    gap: 3,
-  },
-  dateLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  dateTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  todayBadge: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  todayBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  dateSubtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  statusBadgeDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  overdueBanner: {
-    backgroundColor: Colors.graceLight,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#BCDCE3',
-    gap: 10,
-  },
-  overdueTextBlock: {
-    gap: 2,
-  },
-  overdueTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.grace,
-  },
-  overdueHint: {
-    fontSize: 12,
-    color: '#254C56',
-    lineHeight: 17,
-  },
-  overdueBtn: {
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.grace,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  overdueBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  section: {
-    gap: 10,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  privatePill: {
-    marginLeft: 'auto',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  privatePillText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  emptyBox: {
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 10,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 19,
-  },
-  goTodayBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-  },
-  goTodayBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  logsList: {
-    gap: 8,
-  },
-  logRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: Colors.background,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  logLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  logInfo: {
-    flex: 1,
-    gap: 1,
-  },
-  logPassage: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  logPlanTitle: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  logBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  graceChip: {
-    backgroundColor: Colors.graceLight,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  graceChipText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.grace,
-  },
-  sourceChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  planChip: {
-    backgroundColor: Colors.primaryLight,
-  },
-  freeChip: {
-    backgroundColor: '#F7E6D5',
-  },
-  sourceChipText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  planChipText: {
-    color: Colors.primary,
-  },
-  freeChipText: {
-    color: '#8B5A2B',
-  },
-  emptyNotesText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    fontStyle: 'italic',
-  },
-  notesList: {
-    gap: 10,
-  },
-  noteCard: {
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 8,
-  },
-  noteTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  passagePill: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  passagePillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  noteFallbackTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  soapLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  soapLetterBadge: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  soapLetterText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  soapContent: {
-    flex: 1,
-    gap: 1,
-  },
-  soapLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  soapBody: {
-    fontSize: 13,
-    color: Colors.textPrimary,
-    lineHeight: 18,
-  },
-  tagsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    paddingTop: 4,
-  },
-  tagChip: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  tagChipText: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 16,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: 10,
+    },
+    dateTitleBlock: {
+      flex: 1,
+      gap: 3,
+    },
+    dateLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      flexWrap: 'wrap',
+    },
+    dateTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    todayBadge: {
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 999,
+    },
+    todayBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    dateSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    statusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    statusBadgeDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+    },
+    statusBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    overdueBanner: {
+      backgroundColor: colors.graceLight,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.graceBorder,
+      gap: 10,
+    },
+    overdueTextBlock: {
+      gap: 2,
+    },
+    overdueTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.graceText,
+    },
+    overdueHint: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      lineHeight: 17,
+    },
+    overdueBtn: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.grace,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 8,
+    },
+    overdueBtnText: {
+      color: colors.onPrimary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    section: {
+      gap: 10,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    sectionTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    privatePill: {
+      marginLeft: 'auto',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.surfaceMuted,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    privatePillText: {
+      fontSize: 10,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    emptyBox: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 10,
+    },
+    emptyText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 19,
+    },
+    goTodayBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: 10,
+    },
+    goTodayBtnText: {
+      color: colors.onPrimary,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    logsList: {
+      gap: 8,
+    },
+    logRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+      backgroundColor: colors.background,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    logLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    logInfo: {
+      flex: 1,
+      gap: 1,
+    },
+    logPassage: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    logPlanTitle: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    logBadges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    graceChip: {
+      backgroundColor: colors.graceLight,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    graceChipText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.graceText,
+    },
+    sourceChip: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    planChip: {
+      backgroundColor: colors.primaryLight,
+    },
+    freeChip: {
+      backgroundColor: colors.accentSoft,
+    },
+    sourceChipText: {
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    planChipText: {
+      color: colors.primaryText,
+    },
+    freeChipText: {
+      color: colors.accentText,
+    },
+    emptyNotesText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      fontStyle: 'italic',
+    },
+    notesList: {
+      gap: 10,
+    },
+    noteCard: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 8,
+    },
+    noteTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    passagePill: {
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    passagePillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    noteFallbackTitle: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    soapLine: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+    },
+    soapLetterBadge: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+    },
+    soapLetterText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.primaryText,
+    },
+    soapContent: {
+      flex: 1,
+      gap: 1,
+    },
+    soapLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    soapBody: {
+      fontSize: 13,
+      color: colors.textPrimary,
+      lineHeight: 18,
+    },
+    tagsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      paddingTop: 4,
+    },
+    tagChip: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 999,
+    },
+    tagChipText: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      fontWeight: '600',
+    },
+  });
+}

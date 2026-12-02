@@ -18,7 +18,8 @@ import {
   type CanonScope,
   type DailyLog,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 import { getChapterCellVisualStyle } from './canonProgressTheme';
 
 export interface BookModalFeedback {
@@ -70,13 +71,19 @@ export function BookChaptersModal({
   onMarkRemaining,
   onReadChapter,
 }: BookChaptersModalProps) {
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  const hasReadChapter = Boolean(onReadChapter);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmState | null>(null);
-  const [tapMode, setTapMode] = useState<'progress' | 'read'>('progress');
+  const [tapMode, setTapMode] = useState<'progress' | 'read'>(
+    hasReadChapter ? 'read' : 'progress'
+  );
 
   useEffect(() => {
     setPendingConfirm(null);
-    setTapMode('progress');
-  }, [visible, book?.code]);
+    setTapMode(hasReadChapter ? 'read' : 'progress');
+  }, [visible, book?.code, hasReadChapter]);
 
   const chaptersGrid = useMemo<BookChapterStatus[]>(() => {
     if (!book) return [];
@@ -271,6 +278,17 @@ export function BookChaptersModal({
     });
   }
 
+  const legendStyles = useMemo(
+    () => ({
+      none: getChapterCellVisualStyle('none', isDark),
+      partial: getChapterCellVisualStyle('partial_verses', isDark),
+      free: getChapterCellVisualStyle('free', isDark),
+      plan: getChapterCellVisualStyle('plan', isDark),
+      both: getChapterCellVisualStyle('both', isDark),
+    }),
+    [isDark]
+  );
+
   return (
     <Modal
       visible={visible && book !== null}
@@ -297,7 +315,7 @@ export function BookChaptersModal({
                 hitSlop={8}
                 accessibilityLabel="Cerrar detalle del libro"
               >
-                <Ionicons name="close" size={22} color={Colors.textPrimary} />
+                <Ionicons name="close" size={22} color={colors.textPrimary} />
               </Pressable>
             </View>
 
@@ -342,10 +360,14 @@ export function BookChaptersModal({
                     disabled={markingRemaining || busyChapter !== null}
                   >
                     {markingRemaining ? (
-                      <ActivityIndicator size="small" color={Colors.primary} />
+                      <ActivityIndicator size="small" color={colors.primaryText} />
                     ) : (
                       <>
-                        <Ionicons name="checkmark-done-outline" size={15} color={Colors.primary} />
+                        <Ionicons
+                          name="checkmark-done-outline"
+                          size={15}
+                          color={colors.primaryText}
+                        />
                         <Text style={styles.markAllText}>Marcar faltantes</Text>
                       </>
                     )}
@@ -372,7 +394,9 @@ export function BookChaptersModal({
                         : 'checkmark-done-circle-outline'
                     }
                     size={18}
-                    color={pendingConfirm.tone === 'warning' ? Colors.warning : Colors.primary}
+                    color={
+                      pendingConfirm.tone === 'warning' ? colors.warning : colors.primaryText
+                    }
                   />
                   <Text style={styles.confirmTitle}>{pendingConfirm.title}</Text>
                 </View>
@@ -414,30 +438,9 @@ export function BookChaptersModal({
               </View>
             ) : null}
 
-            {/* Selector rápido de modo: Marcar progreso vs Leer capítulo */}
+            {/* Selector rápido de modo: Leer capítulo vs Marcar progreso */}
             {onReadChapter ? (
               <View style={styles.tapModeRow}>
-                <Pressable
-                  style={[
-                    styles.tapModePill,
-                    tapMode === 'progress' && styles.tapModePillActive,
-                  ]}
-                  onPress={() => setTapMode('progress')}
-                >
-                  <Ionicons
-                    name="checkmark-done-outline"
-                    size={15}
-                    color={tapMode === 'progress' ? '#FFFFFF' : Colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.tapModeText,
-                      tapMode === 'progress' && styles.tapModeTextActive,
-                    ]}
-                  >
-                    Marcar progreso
-                  </Text>
-                </Pressable>
                 <Pressable
                   style={[
                     styles.tapModePill,
@@ -451,7 +454,7 @@ export function BookChaptersModal({
                   <Ionicons
                     name="book-outline"
                     size={15}
-                    color={tapMode === 'read' ? '#FFFFFF' : Colors.textSecondary}
+                    color={tapMode === 'read' ? colors.onPrimary : colors.textSecondary}
                   />
                   <Text
                     style={[
@@ -462,16 +465,57 @@ export function BookChaptersModal({
                     Leer capítulo
                   </Text>
                 </Pressable>
+                <Pressable
+                  style={[
+                    styles.tapModePill,
+                    tapMode === 'progress' && styles.tapModePillActive,
+                  ]}
+                  onPress={() => setTapMode('progress')}
+                >
+                  <Ionicons
+                    name="checkmark-done-outline"
+                    size={15}
+                    color={tapMode === 'progress' ? colors.onPrimary : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.tapModeText,
+                      tapMode === 'progress' && styles.tapModeTextActive,
+                    ]}
+                  >
+                    Marcar progreso
+                  </Text>
+                </Pressable>
               </View>
             ) : null}
 
             {/* Leyenda */}
             <View style={styles.legendRow}>
-              <LegendItem color={Colors.surface} borderColor={Colors.border} label="Pendiente" />
-              <LegendItem color="#FDF5E7" borderColor={Colors.warning} label="Parcial" />
-              <LegendItem color="#F6E8DA" borderColor={Colors.accent} label="Libre" />
-              <LegendItem color={Colors.primary} borderColor={Colors.primary} label="Plan" />
-              <LegendItem color={Colors.grace} borderColor={Colors.grace} label="Ambos" />
+              <LegendItem
+                color={legendStyles.none.backgroundColor}
+                borderColor={legendStyles.none.borderColor}
+                label="Pendiente"
+              />
+              <LegendItem
+                color={legendStyles.partial.backgroundColor}
+                borderColor={legendStyles.partial.borderColor}
+                label="Parcial"
+              />
+              <LegendItem
+                color={legendStyles.free.backgroundColor}
+                borderColor={legendStyles.free.borderColor}
+                label="Libre"
+              />
+              <LegendItem
+                color={legendStyles.plan.backgroundColor}
+                borderColor={legendStyles.plan.borderColor}
+                label="Plan"
+              />
+              <LegendItem
+                color={legendStyles.both.backgroundColor}
+                borderColor={legendStyles.both.borderColor}
+                label="Ambos"
+              />
             </View>
 
             {/* Feedback inline */}
@@ -497,10 +541,10 @@ export function BookChaptersModal({
                   size={17}
                   color={
                     feedback.type === 'error'
-                      ? Colors.danger
+                      ? colors.danger
                       : feedback.type === 'info'
-                        ? Colors.grace
-                        : Colors.success
+                        ? colors.graceText
+                        : colors.success
                   }
                 />
                 <Text
@@ -522,7 +566,7 @@ export function BookChaptersModal({
             >
               <View style={styles.chaptersGrid}>
                 {chaptersGrid.map((item) => {
-                  const visual = getChapterCellVisualStyle(item.source);
+                  const visual = getChapterCellVisualStyle(item.source, isDark);
                   const isBusy = busyChapter === item.chapter;
 
                   return (
@@ -546,8 +590,8 @@ export function BookChaptersModal({
                           size="small"
                           color={
                             item.source === 'plan' || item.source === 'both'
-                              ? '#FFFFFF'
-                              : Colors.primary
+                              ? colors.onPrimary
+                              : colors.primaryText
                           }
                         />
                       ) : (
@@ -589,6 +633,8 @@ function LegendItem({
   borderColor: string;
   label: string;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.legendItem}>
       <View style={[styles.legendSwatch, { backgroundColor: color, borderColor }]} />
@@ -597,320 +643,322 @@ function LegendItem({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    gap: 12,
-  },
-  headerText: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 21,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  summaryCard: {
-    marginHorizontal: 16,
-    marginTop: 14,
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 14,
-    gap: 10,
-  },
-  summaryTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  summaryFraction: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  summaryPct: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  summaryPctComplete: {
-    color: Colors.success,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: Colors.primary,
-  },
-  summaryBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  summaryHint: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-    flex: 1,
-  },
-  markAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: Colors.primaryLight,
-    borderWidth: 1,
-    borderColor: '#C5DCD2',
-  },
-  markAllBtnDisabled: {
-    opacity: 0.6,
-  },
-  markAllText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  confirmCard: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 13,
-    gap: 8,
-  },
-  confirmCardPrimary: {
-    backgroundColor: Colors.primaryLight,
-    borderColor: '#B8D4C7',
-  },
-  confirmCardWarning: {
-    backgroundColor: '#FDF6E9',
-    borderColor: '#EBD3A3',
-  },
-  confirmHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  confirmTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  confirmMessage: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: Colors.textSecondary,
-  },
-  confirmActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 2,
-  },
-  confirmCancelBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 9,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  confirmCancelText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  confirmActionBtn: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 9,
-  },
-  confirmPrimaryBtn: {
-    backgroundColor: Colors.primary,
-  },
-  confirmSecondaryBtn: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
-  confirmDangerBtn: {
-    backgroundColor: Colors.danger,
-  },
-  confirmActionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  confirmSecondaryText: {
-    color: Colors.primary,
-  },
-  legendRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 6,
-    gap: 8,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  legendSwatch: {
-    width: 13,
-    height: 13,
-    borderRadius: 4,
-    borderWidth: 1,
-  },
-  legendLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  feedbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    marginTop: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  feedbackSuccess: {
-    backgroundColor: '#EAF6F0',
-    borderColor: '#C4E4D4',
-  },
-  feedbackInfo: {
-    backgroundColor: Colors.graceLight,
-    borderColor: '#C2DFE5',
-  },
-  feedbackError: {
-    backgroundColor: '#FDECEC',
-    borderColor: '#F3C6C6',
-  },
-  feedbackText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  feedbackErrorText: {
-    color: Colors.danger,
-  },
-  gridScroll: {
-    flex: 1,
-  },
-  gridContent: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 28,
-    gap: 14,
-  },
-  chaptersGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -4,
-  },
-  chapterCell: {
-    width: '18%',
-    marginHorizontal: '1%',
-    marginBottom: 8,
-    aspectRatio: 1.08,
-    borderRadius: 11,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  chapterCellPressed: {
-    opacity: 0.75,
-    transform: [{ scale: 0.96 }],
-  },
-  chapterNumber: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  sourceDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 999,
-    position: 'absolute',
-    bottom: 6,
-  },
-  footerTip: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    paddingHorizontal: 8,
-  },
-  tapModeRow: {
-    flexDirection: 'row',
-    marginHorizontal: 16,
-    marginTop: 10,
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 11,
-    padding: 3,
-    gap: 4,
-  },
-  tapModePill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 9,
-  },
-  tapModePillActive: {
-    backgroundColor: Colors.primary,
-  },
-  tapModeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  tapModeTextActive: {
-    color: '#FFFFFF',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 18,
+      paddingTop: 14,
+      paddingBottom: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: 12,
+    },
+    headerText: {
+      flex: 1,
+    },
+    title: {
+      fontSize: 21,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    subtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    summaryCard: {
+      marginHorizontal: 16,
+      marginTop: 14,
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 10,
+    },
+    summaryTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    summaryFraction: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    summaryPct: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: colors.primaryText,
+    },
+    summaryPctComplete: {
+      color: colors.success,
+    },
+    progressTrack: {
+      height: 8,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 999,
+      backgroundColor: colors.primary,
+    },
+    summaryBottomRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    summaryHint: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '600',
+      flex: 1,
+    },
+    markAllBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.primaryLight,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+    },
+    markAllBtnDisabled: {
+      opacity: 0.6,
+    },
+    markAllText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    confirmCard: {
+      marginHorizontal: 16,
+      marginTop: 10,
+      borderRadius: 14,
+      borderWidth: 1,
+      padding: 13,
+      gap: 8,
+    },
+    confirmCardPrimary: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryBorder,
+    },
+    confirmCardWarning: {
+      backgroundColor: colors.warningSoft,
+      borderColor: colors.warningBorder,
+    },
+    confirmHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+    },
+    confirmTitle: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    confirmMessage: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.textSecondary,
+    },
+    confirmActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginTop: 2,
+    },
+    confirmCancelBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 9,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    confirmCancelText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    confirmActionBtn: {
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+      borderRadius: 9,
+    },
+    confirmPrimaryBtn: {
+      backgroundColor: colors.primary,
+    },
+    confirmSecondaryBtn: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.primaryText,
+    },
+    confirmDangerBtn: {
+      backgroundColor: colors.dangerSolid,
+    },
+    confirmActionText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    confirmSecondaryText: {
+      color: colors.primaryText,
+    },
+    legendRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      paddingHorizontal: 18,
+      paddingTop: 12,
+      paddingBottom: 6,
+      gap: 8,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    legendSwatch: {
+      width: 13,
+      height: 13,
+      borderRadius: 4,
+      borderWidth: 1,
+    },
+    legendLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    feedbackBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginHorizontal: 16,
+      marginTop: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    feedbackSuccess: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    feedbackInfo: {
+      backgroundColor: colors.graceLight,
+      borderColor: colors.graceBorder,
+    },
+    feedbackError: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    feedbackText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    feedbackErrorText: {
+      color: colors.danger,
+    },
+    gridScroll: {
+      flex: 1,
+    },
+    gridContent: {
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 28,
+      gap: 14,
+    },
+    chaptersGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      marginHorizontal: -4,
+    },
+    chapterCell: {
+      width: '18%',
+      marginHorizontal: '1%',
+      marginBottom: 8,
+      aspectRatio: 1.08,
+      borderRadius: 11,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    chapterCellPressed: {
+      opacity: 0.75,
+      transform: [{ scale: 0.96 }],
+    },
+    chapterNumber: {
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    sourceDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 999,
+      position: 'absolute',
+      bottom: 6,
+    },
+    footerTip: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      paddingHorizontal: 8,
+    },
+    tapModeRow: {
+      flexDirection: 'row',
+      marginHorizontal: 16,
+      marginTop: 10,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 11,
+      padding: 3,
+      gap: 4,
+    },
+    tapModePill: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 8,
+      borderRadius: 9,
+    },
+    tapModePillActive: {
+      backgroundColor: colors.primary,
+    },
+    tapModeText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    tapModeTextActive: {
+      color: colors.onPrimary,
+    },
+  });
+}

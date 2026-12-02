@@ -1,18 +1,27 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { ProfileHeaderButton } from '@/components/profile/ProfileHeaderButton';
-import { Colors } from '@/theme/colors';
+import { useTheme } from '@/context/ThemeContext';
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
+
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: Colors.background },
-        headerTitleStyle: { color: Colors.textPrimary, fontWeight: '700' },
+        headerStyle: { backgroundColor: colors.background },
+        headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
+        headerShadowVisible: false,
         headerRight: () => <ProfileHeaderButton />,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textSecondary,
-        tabBarStyle: { backgroundColor: Colors.surface, borderTopColor: Colors.border },
+        tabBarActiveTintColor: colors.primaryText,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+        },
+        sceneStyle: {
+          backgroundColor: colors.background,
+        },
       }}
     >
       <Tabs.Screen
@@ -23,7 +32,7 @@ export default function TabsLayout() {
             <Ionicons
               name="sunny-outline"
               size={size}
-              color={color ? String(color) : Colors.textSecondary}
+              color={color ? String(color) : colors.textSecondary}
             />
           ),
         }}
@@ -36,7 +45,7 @@ export default function TabsLayout() {
             <Ionicons
               name="calendar-outline"
               size={size}
-              color={color ? String(color) : Colors.textSecondary}
+              color={color ? String(color) : colors.textSecondary}
             />
           ),
         }}
@@ -49,7 +58,7 @@ export default function TabsLayout() {
             <Ionicons
               name="layers-outline"
               size={size}
-              color={color ? String(color) : Colors.textSecondary}
+              color={color ? String(color) : colors.textSecondary}
             />
           ),
         }}
@@ -62,7 +71,7 @@ export default function TabsLayout() {
             <Ionicons
               name="book-outline"
               size={size}
-              color={color ? String(color) : Colors.textSecondary}
+              color={color ? String(color) : colors.textSecondary}
             />
           ),
         }}
@@ -75,7 +84,7 @@ export default function TabsLayout() {
             <Ionicons
               name="heart-outline"
               size={size}
-              color={color ? String(color) : Colors.textSecondary}
+              color={color ? String(color) : colors.textSecondary}
             />
           ),
         }}

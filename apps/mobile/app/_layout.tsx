@@ -5,11 +5,12 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { OfflineProvider } from '@/context/OfflineContext';
+import { ThemeProvider, useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   configureNotificationRuntime,
   reconcileReminderWithProfile,
 } from '@/services/notificationService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -17,6 +18,8 @@ export const unstable_settings = {
 
 function RootNavigator() {
   const { session, profile, loading } = useAuth();
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const segments = useSegments();
   const router = useRouter();
 
@@ -59,8 +62,13 @@ function RootNavigator() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen
@@ -68,9 +76,9 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: 'Mi Perfil',
-            headerStyle: { backgroundColor: Colors.background },
-            headerTintColor: Colors.primary,
-            headerTitleStyle: { color: Colors.textPrimary, fontWeight: '700' },
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.primaryText,
+            headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
             headerBackTitle: 'Volver',
           }}
         />
@@ -79,9 +87,9 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: 'Detalle del Plan',
-            headerStyle: { backgroundColor: Colors.background },
-            headerTintColor: Colors.primary,
-            headerTitleStyle: { color: Colors.textPrimary, fontWeight: '700' },
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.primaryText,
+            headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
             headerBackTitle: 'Planes',
           }}
         />
@@ -91,7 +99,7 @@ function RootNavigator() {
       {(loading || isRedirecting) && (
         <View style={[StyleSheet.absoluteFill, styles.loadingOverlay]}>
           <Text style={styles.brand}>Reading Devo</Text>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       )}
     </View>
@@ -100,29 +108,33 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <OfflineProvider>
-        <RootNavigator />
-      </OfflineProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <OfflineProvider>
+          <RootNavigator />
+        </OfflineProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  loadingOverlay: {
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
-    zIndex: 100,
-  },
-  brand: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    loadingOverlay: {
+      backgroundColor: colors.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 16,
+      zIndex: 100,
+    },
+    brand: {
+      fontSize: 28,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+  });
+}

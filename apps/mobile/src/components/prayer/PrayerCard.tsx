@@ -1,7 +1,8 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { PrayerRequest } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 import { confirmAction } from '@/utils/confirmDialog';
 
 interface PrayerCardProps {
@@ -31,6 +32,9 @@ export function PrayerCard({
   onReopen,
   onDelete,
 }: PrayerCardProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   function handleConfirmDelete() {
     confirmAction({
       title: 'Eliminar petición',
@@ -65,7 +69,7 @@ export function PrayerCard({
             <Ionicons
               name={prayer.is_answered ? 'checkmark-circle' : 'heart-outline'}
               size={13}
-              color={prayer.is_answered ? Colors.success : Colors.primary}
+              color={prayer.is_answered ? colors.success : colors.primaryText}
             />
             <Text
               style={[
@@ -79,7 +83,7 @@ export function PrayerCard({
 
           {isPendingSync ? (
             <View style={styles.pendingPill}>
-              <Ionicons name="cloud-offline-outline" size={12} color="#8A5A12" />
+              <Ionicons name="cloud-offline-outline" size={12} color={colors.warningText} />
               <Text style={styles.pendingPillText}>Pendiente</Text>
             </View>
           ) : null}
@@ -94,7 +98,7 @@ export function PrayerCard({
       {/* Pasaje bíblico vinculado */}
       {prayer.linked_passage ? (
         <View style={styles.passageChip}>
-          <Ionicons name="book-outline" size={13} color={Colors.accent} />
+          <Ionicons name="book-outline" size={13} color={colors.accentText} />
           <Text style={styles.passageText}>{prayer.linked_passage}</Text>
         </View>
       ) : null}
@@ -106,7 +110,7 @@ export function PrayerCard({
       {prayer.is_answered ? (
         <View style={styles.testimonyBox}>
           <View style={styles.testimonyHeader}>
-            <Ionicons name="sparkles-outline" size={15} color={Colors.success} />
+            <Ionicons name="sparkles-outline" size={15} color={colors.success} />
             <Text style={styles.testimonyLabel}>
               {prayer.answered_at
                 ? `Contestada el ${formatReadableDate(prayer.answered_at)}`
@@ -132,7 +136,7 @@ export function PrayerCard({
               onPress={() => onMarkAnswered(prayer)}
               disabled={busy}
             >
-              <Ionicons name="create-outline" size={15} color={Colors.success} />
+              <Ionicons name="create-outline" size={15} color={colors.success} />
               <Text style={[styles.primaryActionText, styles.editTestimonyText]}>
                 Editar testimonio
               </Text>
@@ -144,7 +148,7 @@ export function PrayerCard({
               hitSlop={6}
               accessibilityLabel="Volver a marcar en oración"
             >
-              <Ionicons name="refresh-outline" size={18} color={Colors.textSecondary} />
+              <Ionicons name="refresh-outline" size={18} color={colors.textSecondary} />
             </Pressable>
           </>
         ) : (
@@ -154,10 +158,10 @@ export function PrayerCard({
             disabled={busy}
           >
             {busy ? (
-              <ActivityIndicator size="small" color={Colors.primary} />
+              <ActivityIndicator size="small" color={colors.primaryText} />
             ) : (
               <>
-                <Ionicons name="checkmark-done-outline" size={16} color={Colors.primary} />
+                <Ionicons name="checkmark-done-outline" size={16} color={colors.primaryText} />
                 <Text style={styles.primaryActionText}>Marcar contestada</Text>
               </>
             )}
@@ -172,7 +176,7 @@ export function PrayerCard({
             hitSlop={6}
             accessibilityLabel="Editar petición"
           >
-            <Ionicons name="pencil-outline" size={17} color={Colors.textSecondary} />
+            <Ionicons name="pencil-outline" size={17} color={colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -182,7 +186,7 @@ export function PrayerCard({
             hitSlop={6}
             accessibilityLabel="Eliminar petición"
           >
-            <Ionicons name="trash-outline" size={17} color={Colors.danger} />
+            <Ionicons name="trash-outline" size={17} color={colors.danger} />
           </Pressable>
         </View>
       </View>
@@ -190,173 +194,175 @@ export function PrayerCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 15,
-    gap: 10,
-  },
-  cardAnswered: {
-    borderColor: '#C5E6D6',
-    backgroundColor: '#FCFDFC',
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  badgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  statusActive: {
-    backgroundColor: Colors.primaryLight,
-  },
-  statusAnswered: {
-    backgroundColor: '#E8F5EE',
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  statusTextActive: {
-    color: Colors.primary,
-  },
-  statusTextAnswered: {
-    color: Colors.success,
-  },
-  pendingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: '#FEF6E7',
-    borderWidth: 1,
-    borderColor: '#F0D5A8',
-  },
-  pendingPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#8A5A12',
-  },
-  dateText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    lineHeight: 22,
-  },
-  passageChip: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FBF3E8',
-    borderWidth: 1,
-    borderColor: '#EBD3B4',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  passageText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.accent,
-  },
-  details: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-  },
-  testimonyBox: {
-    backgroundColor: '#EDF7F2',
-    borderWidth: 1,
-    borderColor: '#C5E6D6',
-    borderRadius: 12,
-    padding: 12,
-    gap: 6,
-  },
-  testimonyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  testimonyLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.success,
-  },
-  testimonyText: {
-    fontSize: 13,
-    color: Colors.textPrimary,
-    lineHeight: 19,
-  },
-  testimonyEmpty: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontStyle: 'italic',
-    lineHeight: 17,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: Colors.surfaceMuted,
-  },
-  primaryActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  editTestimonyBtn: {
-    backgroundColor: '#E8F5EE',
-  },
-  primaryActionText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  editTestimonyText: {
-    color: Colors.success,
-  },
-  rightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 15,
+      gap: 10,
+    },
+    cardAnswered: {
+      borderColor: colors.successBorder,
+      backgroundColor: colors.surface,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    badgesRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      flexWrap: 'wrap',
+    },
+    statusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    statusActive: {
+      backgroundColor: colors.primaryLight,
+    },
+    statusAnswered: {
+      backgroundColor: colors.successSoft,
+    },
+    statusText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    statusTextActive: {
+      color: colors.primaryText,
+    },
+    statusTextAnswered: {
+      color: colors.success,
+    },
+    pendingPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+      backgroundColor: colors.warningSoft,
+      borderWidth: 1,
+      borderColor: colors.warningBorder,
+    },
+    pendingPillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.warningText,
+    },
+    dateText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    title: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      lineHeight: 22,
+    },
+    passageChip: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    passageText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.accentText,
+    },
+    details: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      lineHeight: 20,
+    },
+    testimonyBox: {
+      backgroundColor: colors.successSoft,
+      borderWidth: 1,
+      borderColor: colors.successBorder,
+      borderRadius: 12,
+      padding: 12,
+      gap: 6,
+    },
+    testimonyHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    testimonyLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.success,
+    },
+    testimonyText: {
+      fontSize: 13,
+      color: colors.textPrimary,
+      lineHeight: 19,
+    },
+    testimonyEmpty: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontStyle: 'italic',
+      lineHeight: 17,
+    },
+    actionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      paddingTop: 6,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceMuted,
+    },
+    primaryActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    editTestimonyBtn: {
+      backgroundColor: colors.successSoft,
+    },
+    primaryActionText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    editTestimonyText: {
+      color: colors.success,
+    },
+    rightActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    iconBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 9,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });
+}

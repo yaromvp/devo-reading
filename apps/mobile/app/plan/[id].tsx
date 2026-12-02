@@ -19,6 +19,7 @@ import {
   type UserReadingPlan,
 } from '@reading-devo/shared';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   enrollInPlan,
   fetchCompletedPlanDayNumbers,
@@ -28,7 +29,7 @@ import {
   restartUserPlan,
   setPlanActiveState,
 } from '@/services/planService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 interface DetailFeedback {
   type: 'success' | 'error';
@@ -39,6 +40,8 @@ export default function PlanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const planId = typeof id === 'string' ? id : Array.isArray(id) ? id[0] : '';
   const userId = user?.id ?? null;
@@ -237,7 +240,7 @@ export default function PlanDetailScreen() {
   if (loading) {
     return (
       <View style={styles.centerBox}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.loadingText}>Cargando plan...</Text>
       </View>
     );
@@ -246,7 +249,7 @@ export default function PlanDetailScreen() {
   if (!plan) {
     return (
       <View style={styles.centerBox}>
-        <Ionicons name="alert-circle-outline" size={32} color={Colors.danger} />
+        <Ionicons name="alert-circle-outline" size={32} color={colors.danger} />
         <Text style={styles.errorTitle}>Plan no disponible</Text>
         <Text style={styles.loadingText}>
           {feedback?.text ?? 'No se encontró la información de este plan.'}
@@ -309,7 +312,7 @@ export default function PlanDetailScreen() {
           ]}
         >
           {isDayDone ? (
-            <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+            <Ionicons name="checkmark" size={16} color={isDark ? colors.background : colors.onPrimary} />
           ) : (
             <Text
               style={[
@@ -362,7 +365,7 @@ export default function PlanDetailScreen() {
                     : 'checkmark-circle-outline'
                 }
                 size={18}
-                color={feedback.type === 'error' ? Colors.danger : Colors.success}
+                color={feedback.type === 'error' ? colors.danger : colors.success}
               />
               <Text
                 style={[
@@ -389,7 +392,7 @@ export default function PlanDetailScreen() {
               </Text>
               {plan.is_official ? (
                 <View style={styles.officialBadge}>
-                  <Ionicons name="ribbon-outline" size={13} color={Colors.accent} />
+                  <Ionicons name="ribbon-outline" size={13} color={colors.accent} />
                   <Text style={styles.officialText}>Plan oficial</Text>
                 </View>
               ) : null}
@@ -434,10 +437,10 @@ export default function PlanDetailScreen() {
                   disabled={busyAction}
                 >
                   {busyAction ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <ActivityIndicator size="small" color={colors.onPrimary} />
                   ) : (
                     <>
-                      <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
+                      <Ionicons name="add-circle-outline" size={18} color={colors.onPrimary} />
                       <Text style={styles.primaryBtnText}>Inscribirme a este plan</Text>
                     </>
                   )}
@@ -450,7 +453,7 @@ export default function PlanDetailScreen() {
                       onPress={handleGoToToday}
                       disabled={busyAction}
                     >
-                      <Ionicons name="book-outline" size={18} color="#FFFFFF" />
+                      <Ionicons name="book-outline" size={18} color={colors.onPrimary} />
                       <Text style={styles.primaryBtnText}>
                         Ir a leer hoy (Día {enrollment.current_day})
                       </Text>
@@ -462,10 +465,10 @@ export default function PlanDetailScreen() {
                       disabled={busyAction}
                     >
                       {busyAction ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
+                        <ActivityIndicator size="small" color={colors.onPrimary} />
                       ) : (
                         <>
-                          <Ionicons name="play-outline" size={18} color="#FFFFFF" />
+                          <Ionicons name="play-outline" size={18} color={colors.onPrimary} />
                           <Text style={styles.primaryBtnText}>Reanudar plan</Text>
                         </>
                       )}
@@ -477,10 +480,10 @@ export default function PlanDetailScreen() {
                       disabled={busyAction}
                     >
                       {busyAction ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
+                        <ActivityIndicator size="small" color={colors.onPrimary} />
                       ) : (
                         <>
-                          <Ionicons name="refresh-outline" size={18} color="#FFFFFF" />
+                          <Ionicons name="refresh-outline" size={18} color={colors.onPrimary} />
                           <Text style={styles.primaryBtnText}>Reiniciar plan</Text>
                         </>
                       )}
@@ -494,7 +497,7 @@ export default function PlanDetailScreen() {
                         onPress={() => void handleTogglePause()}
                         disabled={busyAction}
                       >
-                        <Ionicons name="pause-outline" size={16} color={Colors.primary} />
+                        <Ionicons name="pause-outline" size={16} color={colors.primaryText} />
                         <Text style={styles.secondaryBtnText}>Pausar plan</Text>
                       </Pressable>
                     ) : null}
@@ -504,7 +507,7 @@ export default function PlanDetailScreen() {
                       onPress={handleConfirmLeave}
                       disabled={busyAction}
                     >
-                      <Ionicons name="exit-outline" size={16} color={Colors.danger} />
+                      <Ionicons name="exit-outline" size={16} color={colors.danger} />
                       <Text style={styles.dangerBtnText}>Abandonar</Text>
                     </Pressable>
                   </View>
@@ -532,307 +535,311 @@ export default function PlanDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 36,
-    gap: 10,
-  },
-  centerBox: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    gap: 10,
-  },
-  loadingText: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-  },
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  headerWrapper: {
-    gap: 14,
-    marginBottom: 4,
-  },
-  feedbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  feedbackSuccess: {
-    backgroundColor: '#E8F5EE',
-    borderColor: '#C2E3D0',
-  },
-  feedbackError: {
-    backgroundColor: '#FCECEC',
-    borderColor: '#F3C7C7',
-  },
-  feedbackText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  feedbackSuccessText: {
-    color: Colors.success,
-  },
-  feedbackErrorText: {
-    color: Colors.danger,
-  },
-  heroCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 18,
-    gap: 12,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  categoryPill: {
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  categoryPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.accent,
-    textTransform: 'uppercase',
-  },
-  daysMeta: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  officialBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  officialText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.accent,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    lineHeight: 28,
-  },
-  description: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    lineHeight: 21,
-  },
-  progressBox: {
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  progressLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  progressPct: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: Colors.primary,
-  },
-  progressFillCompleted: {
-    backgroundColor: Colors.success,
-  },
-  actionsColumn: {
-    gap: 10,
-    marginTop: 4,
-  },
-  primaryBtn: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  primaryBtnFull: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary,
-    paddingVertical: 13,
-    borderRadius: 12,
-  },
-  primaryBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  secondaryActionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  flexBtn: {
-    flex: 1,
-  },
-  secondaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primaryLight,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  secondaryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  dangerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#FCECEC',
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  dangerBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.danger,
-  },
-  scheduleHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  scheduleTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  scheduleMeta: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  dayRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: Colors.surface,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  dayRowCurrent: {
-    borderColor: Colors.primary,
-    backgroundColor: '#F3F8F5',
-  },
-  dayRowDone: {
-    opacity: 0.85,
-  },
-  dayNumberBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayNumberBadgeCurrent: {
-    backgroundColor: Colors.primary,
-  },
-  dayNumberBadgeDone: {
-    backgroundColor: Colors.success,
-  },
-  dayNumberText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  dayNumberTextCurrent: {
-    color: '#FFFFFF',
-  },
-  dayBody: {
-    flex: 1,
-    gap: 3,
-  },
-  dayTopLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  dayPortions: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  currentDayPill: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  currentDayPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  daySubtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  emptySchedule: {
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 20,
-    alignItems: 'center',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 36,
+      gap: 10,
+    },
+    centerBox: {
+      flex: 1,
+      backgroundColor: colors.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 24,
+      gap: 10,
+    },
+    loadingText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
+    errorTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    headerWrapper: {
+      gap: 14,
+      marginBottom: 4,
+    },
+    feedbackBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    feedbackSuccess: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    feedbackError: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    feedbackText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
+      lineHeight: 18,
+    },
+    feedbackSuccessText: {
+      color: colors.success,
+    },
+    feedbackErrorText: {
+      color: colors.danger,
+    },
+    heroCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 18,
+      gap: 12,
+    },
+    metaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    categoryPill: {
+      backgroundColor: colors.surfaceMuted,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    categoryPillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accent,
+      textTransform: 'uppercase',
+    },
+    daysMeta: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    officialBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    officialText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.accent,
+    },
+    title: {
+      fontSize: 22,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      lineHeight: 28,
+    },
+    description: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      lineHeight: 21,
+    },
+    progressBox: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 12,
+      gap: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    progressHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    progressLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    progressPct: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    progressTrack: {
+      height: 8,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 999,
+      backgroundColor: colors.primary,
+    },
+    progressFillCompleted: {
+      backgroundColor: colors.success,
+    },
+    actionsColumn: {
+      gap: 10,
+      marginTop: 4,
+    },
+    primaryBtn: {
+      backgroundColor: colors.primary,
+      paddingHorizontal: 18,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    primaryBtnFull: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primary,
+      paddingVertical: 13,
+      borderRadius: 12,
+    },
+    primaryBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    secondaryActionsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    flexBtn: {
+      flex: 1,
+    },
+    secondaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primaryLight,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    secondaryBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    dangerBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.dangerSoft,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    dangerBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.danger,
+    },
+    scheduleHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 4,
+    },
+    scheduleTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    scheduleMeta: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    dayRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      padding: 14,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    dayRowCurrent: {
+      borderColor: colors.primaryBorder,
+      backgroundColor: colors.primaryLight,
+    },
+    dayRowDone: {
+      opacity: 0.85,
+    },
+    dayNumberBadge: {
+      width: 34,
+      height: 34,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dayNumberBadgeCurrent: {
+      backgroundColor: colors.primary,
+    },
+    dayNumberBadgeDone: {
+      backgroundColor: colors.success,
+    },
+    dayNumberText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    dayNumberTextCurrent: {
+      color: colors.onPrimary,
+    },
+    dayBody: {
+      flex: 1,
+      gap: 3,
+    },
+    dayTopLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    dayPortions: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    currentDayPill: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    currentDayPillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    daySubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    emptySchedule: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 20,
+      alignItems: 'center',
+    },
+  });
+}

@@ -19,6 +19,7 @@ import { CategoryFilterBar } from '@/components/plans/CategoryFilterBar';
 import { PlanCard } from '@/components/plans/PlanCard';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   enrollInPlan,
   fetchPublishedPlans,
@@ -26,7 +27,7 @@ import {
   restartUserPlan,
   setPlanActiveState,
 } from '@/services/planService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 interface PlansFeedback {
   type: 'success' | 'error';
@@ -41,6 +42,8 @@ interface PlansFeedback {
  */
 export default function PlansScreen() {
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const userId = user?.id ?? null;
 
@@ -233,8 +236,8 @@ export default function PlansScreen() {
         <RefreshControl
           refreshing={refreshing}
           onRefresh={() => void loadCatalog(true)}
-          tintColor={Colors.primary}
-          colors={[Colors.primary]}
+          tintColor={colors.primaryText}
+          colors={[colors.primaryText]}
         />
       }
     >
@@ -257,7 +260,7 @@ export default function PlansScreen() {
           <Ionicons
             name={feedback.type === 'error' ? 'alert-circle-outline' : 'checkmark-circle-outline'}
             size={18}
-            color={feedback.type === 'error' ? Colors.danger : Colors.success}
+            color={feedback.type === 'error' ? colors.danger : colors.success}
           />
           <Text
             style={[
@@ -268,7 +271,7 @@ export default function PlansScreen() {
             {feedback.text}
           </Text>
           <Pressable onPress={() => setFeedback(null)} hitSlop={8}>
-            <Ionicons name="close" size={16} color={Colors.textSecondary} />
+            <Ionicons name="close" size={16} color={colors.textSecondary} />
           </Pressable>
         </View>
       ) : null}
@@ -319,12 +322,12 @@ export default function PlansScreen() {
 
         {loading ? (
           <View style={styles.stateBox}>
-            <ActivityIndicator size="small" color={Colors.primary} />
+            <ActivityIndicator size="small" color={colors.primaryText} />
             <Text style={styles.stateText}>Cargando planes publicados...</Text>
           </View>
         ) : filteredPlans.length === 0 ? (
           <View style={styles.stateBox}>
-            <Ionicons name="layers-outline" size={28} color={Colors.textSecondary} />
+            <Ionicons name="layers-outline" size={28} color={colors.textSecondary} />
             <Text style={styles.emptyTitle}>
               {selectedCategory === 'all'
                 ? 'Aún no hay planes publicados'
@@ -368,121 +371,123 @@ export default function PlansScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  content: {
-    padding: 16,
-    gap: 20,
-    paddingBottom: 36,
-  },
-  headerBlock: {
-    gap: 4,
-  },
-  heading: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-  },
-  feedbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  feedbackSuccess: {
-    backgroundColor: '#E8F5EE',
-    borderColor: '#C2E3D0',
-  },
-  feedbackError: {
-    backgroundColor: '#FCECEC',
-    borderColor: '#F3C7C7',
-  },
-  feedbackText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  feedbackSuccessText: {
-    color: Colors.success,
-  },
-  feedbackErrorText: {
-    color: Colors.danger,
-  },
-  section: {
-    gap: 12,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  sectionMeta: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  countPill: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  countPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  listGap: {
-    gap: 12,
-  },
-  stateBox: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 20,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    textAlign: 'center',
-  },
-  stateText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  resetFilterBtn: {
-    marginTop: 4,
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  resetFilterBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      gap: 20,
+      paddingBottom: 36,
+    },
+    headerBlock: {
+      gap: 4,
+    },
+    heading: {
+      fontSize: 22,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    subtitle: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      lineHeight: 20,
+    },
+    feedbackBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    feedbackSuccess: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    feedbackError: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    feedbackText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
+      lineHeight: 18,
+    },
+    feedbackSuccessText: {
+      color: colors.success,
+    },
+    feedbackErrorText: {
+      color: colors.danger,
+    },
+    section: {
+      gap: 12,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    sectionMeta: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    countPill: {
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    countPillText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    listGap: {
+      gap: 12,
+    },
+    stateBox: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 20,
+      alignItems: 'center',
+      gap: 8,
+    },
+    emptyTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      textAlign: 'center',
+    },
+    stateText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    resetFilterBtn: {
+      marginTop: 4,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    resetFilterBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+  });
+}

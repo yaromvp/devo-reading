@@ -49,6 +49,7 @@ import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   completePlanChapter,
   fetchActivePlansWithCurrentDay,
@@ -67,7 +68,7 @@ import {
   toggleDevotionalNoteFavorite,
   updateDevotionalNote,
 } from '@/services/readingService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 const DEFAULT_BOOK = BIBLE_BOOKS[18]; // Salmos
 
@@ -119,6 +120,8 @@ function parsePositiveInt(value: string): number | null {
 export default function DailyScreen() {
   const { user, profile } = useAuth();
   const { pendingEntityIds, syncVersion } = useOffline();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{
     mode?: string;
@@ -1175,8 +1178,8 @@ export default function DailyScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void loadDailyData(true)}
-            tintColor={Colors.primary}
-            colors={[Colors.primary]}
+            tintColor={colors.primaryText}
+            colors={[colors.primaryText]}
           />
         }
       >
@@ -1189,7 +1192,7 @@ export default function DailyScreen() {
             <Text style={styles.greeting}>{greetingTitle}</Text>
           </View>
           <View style={styles.todayPill}>
-            <Ionicons name="book" size={14} color={Colors.primary} />
+            <Ionicons name="book" size={14} color={colors.primaryText} />
             <Text style={styles.todayPillText}>
               {todayLogs.length} {todayLogs.length === 1 ? 'cap hoy' : 'caps hoy'}
             </Text>
@@ -1412,74 +1415,76 @@ export default function DailyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  content: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 36,
-  },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  heroTextGroup: {
-    flex: 1,
-    gap: 2,
-  },
-  dateSubtitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  greeting: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  todayPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  todayPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 12,
-    padding: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  segmentBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  segmentText: {
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  segmentTextActive: {
-    color: '#FFFFFF',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    flex: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      gap: 16,
+      paddingBottom: 36,
+    },
+    heroRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    heroTextGroup: {
+      flex: 1,
+      gap: 2,
+    },
+    dateSubtitle: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    greeting: {
+      fontSize: 22,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    todayPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+    },
+    todayPillText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    segment: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 12,
+      padding: 4,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: 10,
+      alignItems: 'center',
+    },
+    segmentBtnActive: {
+      backgroundColor: colors.primary,
+    },
+    segmentText: {
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    segmentTextActive: {
+      color: colors.onPrimary,
+    },
+  });
+}

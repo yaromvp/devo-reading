@@ -8,7 +8,8 @@ import {
   formatDailyLogLabel,
   type DailyLog,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 interface TodayReadingsListProps {
   logs: DailyLog[];
@@ -46,6 +47,9 @@ export function TodayReadingsList({
   onUseForSoap,
   onOpenReader,
 }: TodayReadingsListProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const groups = useMemo<BookGroup[]>(() => {
     const byBook = new Map<string, DailyLog[]>();
     for (const log of logs) {
@@ -79,7 +83,7 @@ export function TodayReadingsList({
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Ionicons name="checkmark-done-circle-outline" size={20} color={Colors.primary} />
+          <Ionicons name="checkmark-done-circle-outline" size={20} color={colors.primaryText} />
           <Text style={styles.title}>Lecturas de hoy</Text>
         </View>
         <View style={styles.countBadge}>
@@ -98,7 +102,7 @@ export function TodayReadingsList({
 
       {loading ? (
         <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color={Colors.primary} />
+          <ActivityIndicator size="small" color={colors.primaryText} />
           <Text style={styles.loadingText}>Cargando tus lecturas de hoy...</Text>
         </View>
       ) : logs.length === 0 ? (
@@ -164,7 +168,7 @@ export function TodayReadingsList({
                           <Ionicons
                             name="cloud-offline-outline"
                             size={13}
-                            color="#8A5A12"
+                            color={colors.warningText}
                           />
                         ) : null}
                       </Pressable>
@@ -183,7 +187,7 @@ export function TodayReadingsList({
                           hitSlop={6}
                           accessibilityLabel={`Leer ${fullLabel}`}
                         >
-                          <Ionicons name="book-outline" size={14} color={Colors.primary} />
+                          <Ionicons name="book-outline" size={14} color={colors.primaryText} />
                         </Pressable>
                       ) : null}
                       <Pressable
@@ -194,9 +198,9 @@ export function TodayReadingsList({
                         accessibilityLabel={`Desmarcar ${fullLabel}`}
                       >
                         {isDeleting ? (
-                          <ActivityIndicator size="small" color={Colors.danger} />
+                          <ActivityIndicator size="small" color={colors.danger} />
                         ) : (
-                          <Ionicons name="close-circle" size={18} color={Colors.textSecondary} />
+                          <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
                         )}
                       </Pressable>
                     </View>
@@ -214,146 +218,148 @@ export function TodayReadingsList({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  countBadge: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  countBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  loadingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  emptyBox: {
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    padding: 14,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  emptyTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  groupsList: {
-    gap: 12,
-  },
-  groupBlock: {
-    gap: 8,
-  },
-  groupHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  groupTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  logChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primaryLight,
-    borderWidth: 1,
-    borderColor: '#CBE0D7',
-    borderRadius: 999,
-    paddingLeft: 12,
-    paddingRight: 6,
-    paddingVertical: 6,
-    gap: 6,
-  },
-  logChipPartial: {
-    backgroundColor: '#FDF5E7',
-    borderColor: '#E8CF9D',
-  },
-  logChipMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  logChipText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  logChipTextPartial: {
-    color: '#845614',
-  },
-  planMiniBadge: {
-    backgroundColor: Colors.accent,
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-  },
-  planMiniBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  readChipBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  removeBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tipText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-});
+function createStyles(colors: ThemeColors, isDark: boolean) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 12,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    title: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    countBadge: {
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    countBadgeText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    loadingBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 8,
+    },
+    loadingText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    emptyBox: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 14,
+      gap: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    emptyTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    emptySubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    groupsList: {
+      gap: 12,
+    },
+    groupBlock: {
+      gap: 8,
+    },
+    groupHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    groupTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    chipsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    logChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.primaryLight,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+      borderRadius: 999,
+      paddingLeft: 12,
+      paddingRight: 6,
+      paddingVertical: 6,
+      gap: 6,
+    },
+    logChipPartial: {
+      backgroundColor: colors.warningSoft,
+      borderColor: colors.warningBorder,
+    },
+    logChipMain: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    logChipText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    logChipTextPartial: {
+      color: colors.warningText,
+    },
+    planMiniBadge: {
+      backgroundColor: colors.accent,
+      borderRadius: 999,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+    },
+    planMiniBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: isDark ? colors.background : colors.onPrimary,
+    },
+    readChipBtn: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    removeBtn: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tipText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+  });
+}

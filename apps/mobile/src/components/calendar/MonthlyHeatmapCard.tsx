@@ -6,8 +6,9 @@ import {
   type CalendarDaySummary,
   type CalendarMonthCell,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
-import { CALENDAR_STATUS_THEME } from './calendarStatusTheme';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
+import { getCalendarStatusTheme } from './calendarStatusTheme';
 
 interface MonthlyHeatmapCardProps {
   year: number;
@@ -38,6 +39,10 @@ export function MonthlyHeatmapCard({
   onNextMonth,
   onJumpToToday,
 }: MonthlyHeatmapCardProps) {
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const statusTheme = getCalendarStatusTheme(isDark);
+
   const rows: CalendarMonthCell[][] = [];
   for (let i = 0; i < cells.length; i += 7) {
     rows.push(cells.slice(i, i + 7));
@@ -63,7 +68,7 @@ export function MonthlyHeatmapCard({
             hitSlop={6}
             accessibilityLabel="Mes anterior"
           >
-            <Ionicons name="chevron-back" size={18} color={Colors.textPrimary} />
+            <Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
           </Pressable>
           <Pressable
             style={styles.navBtn}
@@ -71,7 +76,7 @@ export function MonthlyHeatmapCard({
             hitSlop={6}
             accessibilityLabel="Mes siguiente"
           >
-            <Ionicons name="chevron-forward" size={18} color={Colors.textPrimary} />
+            <Ionicons name="chevron-forward" size={18} color={colors.textPrimary} />
           </Pressable>
         </View>
       </View>
@@ -86,7 +91,7 @@ export function MonthlyHeatmapCard({
 
       {loading ? (
         <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color={Colors.primary} />
+          <ActivityIndicator size="small" color={colors.primaryText} />
           <Text style={styles.loadingText}>Cargando mapa del mes...</Text>
         </View>
       ) : (
@@ -106,7 +111,7 @@ export function MonthlyHeatmapCard({
 
                 const summary = summariesByDate[cell.date];
                 const status = summary?.status ?? (cell.date > todayIso ? 'upcoming' : 'missed');
-                const visual = CALENDAR_STATUS_THEME[status];
+                const visual = statusTheme[status];
                 const isSelected = cell.date === selectedDate;
                 const isToday = cell.date === todayIso;
 
@@ -119,9 +124,9 @@ export function MonthlyHeatmapCard({
                         {
                           backgroundColor: visual.cellBackground,
                           borderColor: isSelected
-                            ? Colors.primary
+                            ? colors.primaryText
                             : isToday
-                              ? Colors.accent
+                              ? colors.accent
                               : visual.cellBorder,
                           borderWidth: isSelected ? 2.5 : isToday ? 2 : 1,
                         },
@@ -134,7 +139,7 @@ export function MonthlyHeatmapCard({
 
                       {status === 'grace_catchup' ? (
                         <View style={styles.graceCornerMark}>
-                          <Ionicons name="heart" size={8} color="#FFFFFF" />
+                          <Ionicons name="heart" size={8} color={visual.cellText} />
                         </View>
                       ) : null}
 
@@ -149,27 +154,27 @@ export function MonthlyHeatmapCard({
       )}
 
       <View style={styles.legendGrid}>
-        <LegendSwatch color={CALENDAR_STATUS_THEME.completed.cellBackground} label="Completado" />
+        <LegendSwatch color={statusTheme.completed.cellBackground} label="Completado" />
         <LegendSwatch
-          color={CALENDAR_STATUS_THEME.grace_catchup.cellBackground}
+          color={statusTheme.grace_catchup.cellBackground}
           label="Grace Catch-up"
         />
         <LegendSwatch
-          color={CALENDAR_STATUS_THEME.partial.cellBackground}
-          borderColor={CALENDAR_STATUS_THEME.partial.cellBorder}
+          color={statusTheme.partial.cellBackground}
+          borderColor={statusTheme.partial.cellBorder}
           label="Parcial"
         />
         <LegendSwatch
-          color={CALENDAR_STATUS_THEME.free_only.cellBackground}
-          borderColor={CALENDAR_STATUS_THEME.free_only.cellBorder}
+          color={statusTheme.free_only.cellBackground}
+          borderColor={statusTheme.free_only.cellBorder}
           label="Lectura libre"
         />
         <LegendSwatch
-          color={CALENDAR_STATUS_THEME.missed.cellBackground}
-          borderColor={CALENDAR_STATUS_THEME.missed.cellBorder}
+          color={statusTheme.missed.cellBackground}
+          borderColor={statusTheme.missed.cellBorder}
           label="Sin registro"
         />
-        <LegendSwatch color="#D97706" label="Nota SOAP" isCircle />
+        <LegendSwatch color={colors.warning} label="Nota SOAP" isCircle />
       </View>
     </View>
   );
@@ -186,6 +191,8 @@ function LegendSwatch({
   label: string;
   isCircle?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.legendItem}>
       <View
@@ -205,147 +212,150 @@ function LegendSwatch({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  titleBlock: {
-    flex: 1,
-    gap: 2,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  navGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  todayChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: Colors.primaryLight,
-  },
-  todayChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  navBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekdayHeaderRow: {
-    flexDirection: 'row',
-    paddingTop: 4,
-  },
-  weekdayHeaderText: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  loadingBox: {
-    paddingVertical: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  grid: {
-    gap: 6,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  cellWrapper: {
-    flex: 1,
-    aspectRatio: 1,
-  },
-  outsideCell: {
-    flex: 1,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  outsideText: {
-    fontSize: 12,
-    color: '#D5CFC6',
-  },
-  dayCell: {
-    flex: 1,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  dayCellText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  graceCornerMark: {
-    position: 'absolute',
-    bottom: 2,
-    left: 3,
-    opacity: 0.9,
-  },
-  noteDot: {
-    position: 'absolute',
-    top: 3,
-    right: 3,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#D97706',
-    borderWidth: 1,
-    borderColor: Colors.surface,
-  },
-  legendGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  legendSwatch: {
-    borderWidth: 1,
-  },
-  legendText: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    fontWeight: '500',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 12,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 8,
+    },
+    titleBlock: {
+      flex: 1,
+      gap: 2,
+    },
+    cardTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    subtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    navGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    todayChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.primaryLight,
+    },
+    todayChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    navBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    weekdayHeaderRow: {
+      flexDirection: 'row',
+      paddingTop: 4,
+    },
+    weekdayHeaderText: {
+      flex: 1,
+      textAlign: 'center',
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    loadingBox: {
+      paddingVertical: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    loadingText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    grid: {
+      gap: 6,
+    },
+    gridRow: {
+      flexDirection: 'row',
+      gap: 6,
+    },
+    cellWrapper: {
+      flex: 1,
+      aspectRatio: 1,
+    },
+    outsideCell: {
+      flex: 1,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    outsideText: {
+      fontSize: 12,
+      color: colors.textMuted,
+      opacity: 0.55,
+    },
+    dayCell: {
+      flex: 1,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    dayCellText: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    graceCornerMark: {
+      position: 'absolute',
+      bottom: 2,
+      left: 3,
+      opacity: 0.9,
+    },
+    noteDot: {
+      position: 'absolute',
+      top: 3,
+      right: 3,
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.warning,
+      borderWidth: 1,
+      borderColor: colors.surface,
+    },
+    legendGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    legendSwatch: {
+      borderWidth: 1,
+    },
+    legendText: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      fontWeight: '500',
+    },
+  });
+}

@@ -1,7 +1,8 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatPassageLabel, type DevotionalNote } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 import { confirmAction } from '@/utils/confirmDialog';
 
 interface RecentNotesListProps {
@@ -52,6 +53,9 @@ export function RecentNotesList({
   onDeleteNote,
   onOpenExport,
 }: RecentNotesListProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   function confirmDelete(note: DevotionalNote) {
     confirmAction({
       title: 'Eliminar reflexión',
@@ -66,7 +70,7 @@ export function RecentNotesList({
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Ionicons name="time-outline" size={20} color={Colors.primary} />
+          <Ionicons name="time-outline" size={20} color={colors.primaryText} />
           <Text style={styles.title}>Notas recientes</Text>
         </View>
         <View style={styles.headerRight}>
@@ -80,7 +84,7 @@ export function RecentNotesList({
               hitSlop={6}
               accessibilityLabel="Exportar diario devocional"
             >
-              <Ionicons name="share-outline" size={14} color={Colors.primary} />
+              <Ionicons name="share-outline" size={14} color={colors.primaryText} />
               <Text style={styles.exportBtnText}>Exportar</Text>
             </Pressable>
           ) : null}
@@ -89,7 +93,7 @@ export function RecentNotesList({
 
       {loading ? (
         <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color={Colors.primary} />
+          <ActivityIndicator size="small" color={colors.primaryText} />
           <Text style={styles.loadingText}>Cargando tu diario devocional...</Text>
         </View>
       ) : notes.length === 0 ? (
@@ -121,7 +125,7 @@ export function RecentNotesList({
                     ) : null}
                     {pendingIds?.has(note.id) ? (
                       <View style={styles.pendingPill}>
-                        <Ionicons name="cloud-offline-outline" size={11} color="#8A5A12" />
+                        <Ionicons name="cloud-offline-outline" size={11} color={colors.warningText} />
                         <Text style={styles.pendingPillText}>Pendiente</Text>
                       </View>
                     ) : null}
@@ -137,7 +141,7 @@ export function RecentNotesList({
                       <Ionicons
                         name={note.is_favorite ? 'star' : 'star-outline'}
                         size={18}
-                        color={note.is_favorite ? Colors.accent : Colors.textSecondary}
+                        color={note.is_favorite ? colors.accent : colors.textSecondary}
                       />
                     </Pressable>
                     <Pressable
@@ -146,7 +150,7 @@ export function RecentNotesList({
                       hitSlop={8}
                       accessibilityLabel="Editar nota"
                     >
-                      <Ionicons name="create-outline" size={18} color={Colors.primary} />
+                      <Ionicons name="create-outline" size={18} color={colors.primaryText} />
                     </Pressable>
                     <Pressable
                       onPress={() => confirmDelete(note)}
@@ -155,9 +159,9 @@ export function RecentNotesList({
                       accessibilityLabel="Eliminar nota"
                     >
                       {isBusy ? (
-                        <ActivityIndicator size="small" color={Colors.danger} />
+                        <ActivityIndicator size="small" color={colors.danger} />
                       ) : (
-                        <Ionicons name="trash-outline" size={18} color={Colors.danger} />
+                        <Ionicons name="trash-outline" size={18} color={colors.danger} />
                       )}
                     </Pressable>
                   </View>
@@ -217,187 +221,189 @@ export function RecentNotesList({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  countText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  exportBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  exportBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  loadingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  emptyBox: {
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    padding: 14,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  emptyTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  notesList: {
-    gap: 10,
-  },
-  noteItem: {
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  noteItemEditing: {
-    borderColor: Colors.accent,
-    backgroundColor: '#FFFBF6',
-  },
-  noteTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  noteMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    flex: 1,
-  },
-  noteDate: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  passagePill: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  passagePillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  pendingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#FEF6E7',
-    borderWidth: 1,
-    borderColor: '#F0D5A8',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  pendingPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#8A5A12',
-  },
-  noteActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  excerptRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  excerptLetter: {
-    width: 18,
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.primary,
-    marginTop: 2,
-  },
-  excerptScripture: {
-    flex: 1,
-    fontSize: 13,
-    fontStyle: 'italic',
-    color: Colors.textPrimary,
-    lineHeight: 18,
-  },
-  excerptBody: {
-    flex: 1,
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  tagsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 2,
-  },
-  tagBadge: {
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  tagBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 12,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    title: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    countText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    headerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    exportBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 8,
+    },
+    exportBtnText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    loadingBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 8,
+    },
+    loadingText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    emptyBox: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 14,
+      gap: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    emptyTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    emptySubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    notesList: {
+      gap: 10,
+    },
+    noteItem: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      padding: 12,
+      gap: 8,
+    },
+    noteItemEditing: {
+      borderColor: colors.accent,
+      backgroundColor: colors.accentSoft,
+    },
+    noteTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    noteMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+      flex: 1,
+    },
+    noteDate: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    passagePill: {
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 999,
+    },
+    passagePillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    pendingPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: colors.warningSoft,
+      borderWidth: 1,
+      borderColor: colors.warningBorder,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 999,
+    },
+    pendingPillText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.warningText,
+    },
+    noteActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    excerptRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+    },
+    excerptLetter: {
+      width: 18,
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.primaryText,
+      marginTop: 2,
+    },
+    excerptScripture: {
+      flex: 1,
+      fontSize: 13,
+      fontStyle: 'italic',
+      color: colors.textPrimary,
+      lineHeight: 18,
+    },
+    excerptBody: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    tagsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginTop: 2,
+    },
+    tagBadge: {
+      backgroundColor: colors.surfaceMuted,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    tagBadgeText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+  });
+}

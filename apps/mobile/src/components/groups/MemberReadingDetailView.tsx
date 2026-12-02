@@ -37,7 +37,8 @@ import {
   fetchMemberReadingDetail,
   type MemberReadingDetailData,
 } from '@/services/groupService';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 interface MemberReadingDetailViewProps {
   member: MemberPastoralSummary;
@@ -56,11 +57,32 @@ interface BookBreakdownItem {
   freeCount: number;
 }
 
-function getCalendarStatusColors(status: DayCompletionStatus): {
+function getCalendarStatusColors(
+  status: DayCompletionStatus,
+  colors: ThemeColors,
+  isDark: boolean
+): {
   bg: string;
   border: string;
   text: string;
 } {
+  if (isDark) {
+    switch (status) {
+      case 'completed':
+        return { bg: colors.successSoft, border: colors.successBorder, text: colors.success };
+      case 'grace_catchup':
+        return { bg: colors.graceLight, border: colors.graceBorder, text: colors.graceText };
+      case 'partial':
+        return { bg: colors.warningSoft, border: colors.warningBorder, text: colors.warningText };
+      case 'free_only':
+        return { bg: colors.accentSoft, border: colors.accentBorder, text: colors.accentText };
+      case 'missed':
+        return { bg: colors.surface, border: colors.border, text: colors.textSecondary };
+      case 'upcoming':
+        return { bg: colors.surfaceMuted, border: 'transparent', text: colors.textMuted };
+    }
+  }
+
   switch (status) {
     case 'completed':
       return { bg: '#D7EBE2', border: '#9ECBB7', text: '#1E4D38' };
@@ -71,9 +93,9 @@ function getCalendarStatusColors(status: DayCompletionStatus): {
     case 'free_only':
       return { bg: '#F8E9D9', border: '#E2BD96', text: '#7C4A1D' };
     case 'missed':
-      return { bg: Colors.surface, border: Colors.border, text: Colors.textSecondary };
+      return { bg: colors.surface, border: colors.border, text: colors.textSecondary };
     case 'upcoming':
-      return { bg: Colors.surfaceMuted, border: 'transparent', text: '#9AA39E' };
+      return { bg: colors.surfaceMuted, border: 'transparent', text: colors.textMuted };
   }
 }
 
@@ -82,6 +104,9 @@ export function MemberReadingDetailView({
   groupName,
   onEncourage,
 }: MemberReadingDetailViewProps) {
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const todayIso = useMemo(() => getLocalDateString(), []);
   const todayParts = useMemo(
     () => parseIsoDateParts(todayIso) ?? { year: 2026, month: 1, day: 1 },
@@ -302,10 +327,20 @@ export function MemberReadingDetailView({
     }
   }
 
+  const legendColors = useMemo(
+    () => ({
+      completed: getCalendarStatusColors('completed', colors, isDark),
+      free: getCalendarStatusColors('free_only', colors, isDark),
+      grace: getCalendarStatusColors('grace_catchup', colors, isDark),
+      missed: getCalendarStatusColors('missed', colors, isDark),
+    }),
+    [colors, isDark]
+  );
+
   if (loading) {
     return (
       <View style={styles.centerBox}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.mutedText}>Cargando calendario y lecturas de {member.fullName}...</Text>
       </View>
     );
@@ -315,7 +350,7 @@ export function MemberReadingDetailView({
     <View style={styles.container}>
       {error ? (
         <View style={styles.errorBox}>
-          <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+          <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
           <Text style={styles.errorText}>{error}</Text>
         </View>
       ) : null}
@@ -339,7 +374,7 @@ export function MemberReadingDetailView({
           style={[styles.encourageBtn, member.needsFollowUp && styles.encourageBtnAlert]}
           onPress={() => onEncourage(member)}
         >
-          <Ionicons name="chatbubble-ellipses-outline" size={15} color="#FFFFFF" />
+          <Ionicons name="chatbubble-ellipses-outline" size={15} color={colors.onPrimary} />
           <Text style={styles.encourageBtnText}>Enviar ánimo</Text>
         </Pressable>
       </View>
@@ -425,7 +460,7 @@ export function MemberReadingDetailView({
         {/* Navegación del periodo */}
         <View style={styles.periodNav}>
           <Pressable style={styles.navIconBtn} onPress={handlePrevPeriod}>
-            <Ionicons name="chevron-back" size={18} color={Colors.primary} />
+            <Ionicons name="chevron-back" size={18} color={colors.primaryText} />
           </Pressable>
           <Text style={styles.periodTitle}>
             {calendarMode === 'weekly'
@@ -437,7 +472,7 @@ export function MemberReadingDetailView({
               <Text style={styles.todayBtnText}>Hoy</Text>
             </Pressable>
             <Pressable style={styles.navIconBtn} onPress={handleNextPeriod}>
-              <Ionicons name="chevron-forward" size={18} color={Colors.primary} />
+              <Ionicons name="chevron-forward" size={18} color={colors.primaryText} />
             </Pressable>
           </View>
         </View>
@@ -453,7 +488,7 @@ export function MemberReadingDetailView({
               {weekDates.map((dateIso, idx) => {
                 const summary = summariesByDate[dateIso];
                 const status = summary?.status ?? (dateIso > todayIso ? 'upcoming' : 'missed');
-                const colors = getCalendarStatusColors(status);
+                const cellColors = getCalendarStatusColors(status, colors, isDark);
                 const dayNum = parseIsoDateParts(dateIso)?.day ?? '';
                 const isSelected = dateIso === selectedDate;
                 const isToday = dateIso === todayIso;
@@ -463,17 +498,17 @@ export function MemberReadingDetailView({
                     key={dateIso}
                     style={[
                       styles.weekCell,
-                      { backgroundColor: colors.bg, borderColor: colors.border },
+                      { backgroundColor: cellColors.bg, borderColor: cellColors.border },
                       isToday && styles.todayOutline,
                       isSelected && styles.selectedOutline,
                     ]}
                     onPress={() => setSelectedDate(dateIso)}
                   >
-                    <Text style={[styles.weekCellDay, { color: colors.text }]}>
+                    <Text style={[styles.weekCellDay, { color: cellColors.text }]}>
                       {WEEKDAY_SHORT_MON_ES[idx]}
                     </Text>
-                    <Text style={[styles.weekCellNum, { color: colors.text }]}>{dayNum}</Text>
-                    <Text style={[styles.weekCellCount, { color: colors.text }]}>
+                    <Text style={[styles.weekCellNum, { color: cellColors.text }]}>{dayNum}</Text>
+                    <Text style={[styles.weekCellCount, { color: cellColors.text }]}>
                       {summary && summary.chaptersRead > 0 ? `${summary.chaptersRead}c` : '—'}
                     </Text>
                   </Pressable>
@@ -503,7 +538,7 @@ export function MemberReadingDetailView({
                   {row.map((cell) => {
                     const summary = summariesByDate[cell.date];
                     const status = summary?.status ?? (cell.date > todayIso ? 'upcoming' : 'missed');
-                    const colors = getCalendarStatusColors(status);
+                    const cellColors = getCalendarStatusColors(status, colors, isDark);
                     const isSelected = cell.date === selectedDate;
                     const isToday = cell.date === todayIso;
 
@@ -512,18 +547,18 @@ export function MemberReadingDetailView({
                         key={cell.date}
                         style={[
                           styles.monthCell,
-                          { backgroundColor: colors.bg, borderColor: colors.border },
+                          { backgroundColor: cellColors.bg, borderColor: cellColors.border },
                           !cell.inCurrentMonth && styles.outMonthCell,
                           isToday && styles.todayOutline,
                           isSelected && styles.selectedOutline,
                         ]}
                         onPress={() => handleSelectDate(cell.date)}
                       >
-                        <Text style={[styles.monthCellNum, { color: colors.text }]}>
+                        <Text style={[styles.monthCellNum, { color: cellColors.text }]}>
                           {cell.dayNumber}
                         </Text>
                         {summary && summary.chaptersRead > 0 ? (
-                          <Text style={[styles.monthCellBadge, { color: colors.text }]}>
+                          <Text style={[styles.monthCellBadge, { color: cellColors.text }]}>
                             {summary.chaptersRead}
                           </Text>
                         ) : null}
@@ -539,20 +574,50 @@ export function MemberReadingDetailView({
         {/* Leyenda */}
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#D7EBE2', borderColor: '#9ECBB7' }]} />
+            <View
+              style={[
+                styles.legendDot,
+                {
+                  backgroundColor: legendColors.completed.bg,
+                  borderColor: legendColors.completed.border,
+                },
+              ]}
+            />
             <Text style={styles.legendText}>Plan</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#F8E9D9', borderColor: '#E2BD96' }]} />
+            <View
+              style={[
+                styles.legendDot,
+                {
+                  backgroundColor: legendColors.free.bg,
+                  borderColor: legendColors.free.border,
+                },
+              ]}
+            />
             <Text style={styles.legendText}>Libre</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#D8EDF2', borderColor: '#99CBD7' }]} />
+            <View
+              style={[
+                styles.legendDot,
+                {
+                  backgroundColor: legendColors.grace.bg,
+                  borderColor: legendColors.grace.border,
+                },
+              ]}
+            />
             <Text style={styles.legendText}>Grace</Text>
           </View>
           <View style={styles.legendItem}>
             <View
-              style={[styles.legendDot, { backgroundColor: Colors.surface, borderColor: Colors.border }]}
+              style={[
+                styles.legendDot,
+                {
+                  backgroundColor: legendColors.missed.bg,
+                  borderColor: legendColors.missed.border,
+                },
+              ]}
             />
             <Text style={styles.legendText}>Sin lectura</Text>
           </View>
@@ -648,7 +713,7 @@ export function MemberReadingDetailView({
 
       {/* Aviso de privacidad */}
       <View style={styles.privacyFooter}>
-        <Ionicons name="shield-checkmark-outline" size={16} color={Colors.primary} />
+        <Ionicons name="shield-checkmark-outline" size={16} color={colors.primaryText} />
         <Text style={styles.privacyFooterText}>
           Solo se muestran registros cuantitativos de lectura. Las notas devocionales SOAP y
           peticiones de oración son 100% privadas.
@@ -658,243 +723,245 @@ export function MemberReadingDetailView({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { gap: 12 },
-  centerBox: { paddingVertical: 32, alignItems: 'center', gap: 10 },
-  mutedText: { fontSize: 13, color: Colors.textSecondary, lineHeight: 18 },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FDF2F2',
-    borderWidth: 1,
-    borderColor: '#F3D0D0',
-    borderRadius: 12,
-    padding: 12,
-  },
-  errorText: { flex: 1, fontSize: 13, color: Colors.danger },
-  topActionBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 12,
-    gap: 10,
-  },
-  topActionInfo: { flex: 1, gap: 2 },
-  groupContextText: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
-  joinedText: { fontSize: 12, color: Colors.textSecondary },
-  encourageBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  encourageBtnAlert: { backgroundColor: Colors.accent },
-  encourageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  kpiBox: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 11,
-    gap: 2,
-  },
-  kpiLabel: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary },
-  kpiValue: { fontSize: 18, fontWeight: '800', color: Colors.primary },
-  kpiSub: { fontSize: 11, color: Colors.textSecondary },
-  card: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-  },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
-  subSectionTitle: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary, marginBottom: 4 },
-  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  planChip: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  planChipText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
-  neutralChip: {
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  neutralChipText: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
-  modeSwitch: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 10,
-    padding: 3,
-    gap: 4,
-  },
-  modeBtn: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  modeBtnActive: { backgroundColor: Colors.surface },
-  modeBtnText: { fontSize: 13, fontWeight: '600', color: Colors.textSecondary },
-  modeBtnTextActive: { color: Colors.primary, fontWeight: '700' },
-  periodNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  periodNavRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  navIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  todayBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: Colors.primaryLight,
-  },
-  todayBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
-  periodTitle: { flex: 1, textAlign: 'center', fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
-  periodSummaryText: { fontSize: 12, color: Colors.textSecondary, textAlign: 'center' },
-  weekRow: { flexDirection: 'row', gap: 4 },
-  weekCell: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 2,
-    alignItems: 'center',
-    gap: 2,
-  },
-  weekCellDay: { fontSize: 10, fontWeight: '700' },
-  weekCellNum: { fontSize: 15, fontWeight: '800' },
-  weekCellCount: { fontSize: 10, fontWeight: '600' },
-  monthHeaderRow: { flexDirection: 'row', gap: 4 },
-  monthHeaderLabel: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  monthGrid: { gap: 4 },
-  monthRow: { flexDirection: 'row', gap: 4 },
-  monthCell: {
-    flex: 1,
-    minHeight: 38,
-    borderWidth: 1,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
-  },
-  outMonthCell: { opacity: 0.35 },
-  monthCellNum: { fontSize: 12, fontWeight: '700' },
-  monthCellBadge: { fontSize: 9, fontWeight: '800' },
-  todayOutline: { borderWidth: 2, borderColor: Colors.accent },
-  selectedOutline: { borderWidth: 2, borderColor: Colors.primary },
-  legendRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    paddingTop: 4,
-  },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendDot: { width: 11, height: 11, borderRadius: 3, borderWidth: 1 },
-  legendText: { fontSize: 11, color: Colors.textSecondary },
-  logsList: { gap: 8 },
-  logItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  logPassage: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary, flex: 1 },
-  logBadges: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  miniBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  miniBadgePlan: { backgroundColor: '#E6F0EC' },
-  miniBadgeFree: { backgroundColor: '#F8E9D9' },
-  miniBadgeGrace: {
-    backgroundColor: Colors.graceLight,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  miniBadgeText: { fontSize: 11, fontWeight: '700' },
-  miniBadgeTextPlan: { color: Colors.primary },
-  miniBadgeTextFree: { color: '#7C4A1D' },
-  miniBadgeTextGrace: { fontSize: 11, fontWeight: '700', color: Colors.grace },
-  recentWrap: { marginTop: 4, gap: 5 },
-  recentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  recentRowActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-  },
-  recentDate: { fontSize: 12, fontWeight: '700', color: Colors.primary, minWidth: 46 },
-  recentPassages: { flex: 1, fontSize: 12, color: Colors.textSecondary },
-  booksList: { gap: 8 },
-  bookItem: {
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    padding: 10,
-    gap: 3,
-  },
-  bookItemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  bookName: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
-  bookCount: { fontSize: 12, fontWeight: '700', color: Colors.primary },
-  bookChapters: { fontSize: 12, color: Colors.textSecondary },
-  privacyFooter: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-  },
-  privacyFooterText: { flex: 1, fontSize: 12, color: Colors.primary, lineHeight: 17 },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: { gap: 12 },
+    centerBox: { paddingVertical: 32, alignItems: 'center', gap: 10 },
+    mutedText: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
+    errorBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      borderRadius: 12,
+      padding: 12,
+    },
+    errorText: { flex: 1, fontSize: 13, color: colors.danger },
+    topActionBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      padding: 12,
+      gap: 10,
+    },
+    topActionInfo: { flex: 1, gap: 2 },
+    groupContextText: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+    joinedText: { fontSize: 12, color: colors.textSecondary },
+    encourageBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    encourageBtnAlert: { backgroundColor: colors.accent },
+    encourageBtnText: { color: colors.onPrimary, fontSize: 12, fontWeight: '700' },
+    kpiGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    kpiBox: {
+      flexBasis: '48%',
+      flexGrow: 1,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      padding: 11,
+      gap: 2,
+    },
+    kpiLabel: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
+    kpiValue: { fontSize: 18, fontWeight: '800', color: colors.primaryText },
+    kpiSub: { fontSize: 11, color: colors.textSecondary },
+    card: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 14,
+      gap: 10,
+    },
+    sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    subSectionTitle: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, marginBottom: 4 },
+    chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    planChip: {
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    planChipText: { fontSize: 12, fontWeight: '700', color: colors.primaryText },
+    neutralChip: {
+      backgroundColor: colors.surfaceMuted,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    neutralChipText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
+    modeSwitch: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 10,
+      padding: 3,
+      gap: 4,
+    },
+    modeBtn: {
+      flex: 1,
+      paddingVertical: 7,
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    modeBtnActive: { backgroundColor: colors.surface },
+    modeBtnText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+    modeBtnTextActive: { color: colors.primaryText, fontWeight: '700' },
+    periodNav: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
+    },
+    periodNavRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    navIconBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    todayBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+      backgroundColor: colors.primaryLight,
+    },
+    todayBtnText: { fontSize: 12, fontWeight: '700', color: colors.primaryText },
+    periodTitle: { flex: 1, textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    periodSummaryText: { fontSize: 12, color: colors.textSecondary, textAlign: 'center' },
+    weekRow: { flexDirection: 'row', gap: 4 },
+    weekCell: {
+      flex: 1,
+      borderWidth: 1,
+      borderRadius: 10,
+      paddingVertical: 8,
+      paddingHorizontal: 2,
+      alignItems: 'center',
+      gap: 2,
+    },
+    weekCellDay: { fontSize: 10, fontWeight: '700' },
+    weekCellNum: { fontSize: 15, fontWeight: '800' },
+    weekCellCount: { fontSize: 10, fontWeight: '600' },
+    monthHeaderRow: { flexDirection: 'row', gap: 4 },
+    monthHeaderLabel: {
+      flex: 1,
+      textAlign: 'center',
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    monthGrid: { gap: 4 },
+    monthRow: { flexDirection: 'row', gap: 4 },
+    monthCell: {
+      flex: 1,
+      minHeight: 38,
+      borderWidth: 1,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 4,
+    },
+    outMonthCell: { opacity: 0.35 },
+    monthCellNum: { fontSize: 12, fontWeight: '700' },
+    monthCellBadge: { fontSize: 9, fontWeight: '800' },
+    todayOutline: { borderWidth: 2, borderColor: colors.accent },
+    selectedOutline: { borderWidth: 2, borderColor: colors.primaryText },
+    legendRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 12,
+      paddingTop: 4,
+    },
+    legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    legendDot: { width: 11, height: 11, borderRadius: 3, borderWidth: 1 },
+    legendText: { fontSize: 11, color: colors.textSecondary },
+    logsList: { gap: 8 },
+    logItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+    },
+    logPassage: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, flex: 1 },
+    logBadges: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+    miniBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+    miniBadgePlan: { backgroundColor: colors.primaryLight },
+    miniBadgeFree: { backgroundColor: colors.accentSoft },
+    miniBadgeGrace: {
+      backgroundColor: colors.graceLight,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    miniBadgeText: { fontSize: 11, fontWeight: '700' },
+    miniBadgeTextPlan: { color: colors.primaryText },
+    miniBadgeTextFree: { color: colors.accentText },
+    miniBadgeTextGrace: { fontSize: 11, fontWeight: '700', color: colors.graceText },
+    recentWrap: { marginTop: 4, gap: 5 },
+    recentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 9,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+    },
+    recentRowActive: {
+      borderColor: colors.primaryText,
+      backgroundColor: colors.primaryLight,
+    },
+    recentDate: { fontSize: 12, fontWeight: '700', color: colors.primaryText, minWidth: 46 },
+    recentPassages: { flex: 1, fontSize: 12, color: colors.textSecondary },
+    booksList: { gap: 8 },
+    bookItem: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      padding: 10,
+      gap: 3,
+    },
+    bookItemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    bookName: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+    bookCount: { fontSize: 12, fontWeight: '700', color: colors.primaryText },
+    bookChapters: { fontSize: 12, color: colors.textSecondary },
+    privacyFooter: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+      backgroundColor: colors.primaryLight,
+      borderRadius: 12,
+      padding: 12,
+    },
+    privacyFooterText: { flex: 1, fontSize: 12, color: colors.primaryText, lineHeight: 17 },
+  });
+}

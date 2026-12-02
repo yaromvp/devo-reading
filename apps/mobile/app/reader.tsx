@@ -30,6 +30,7 @@ import {
 import { BookPickerModal } from '@/components/daily/BookPickerModal';
 import { ReaderSettingsSheet } from '@/components/reader/ReaderSettingsSheet';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   clearBibleReaderCache,
   DEFAULT_READER_PREFERENCES,
@@ -50,7 +51,7 @@ import {
   fetchDailyLogsByDate,
   logFreeReading,
 } from '@/services/readingService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 function getSingleParam(value?: string | string[]): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -75,6 +76,8 @@ interface ReaderBanner {
  */
 export default function BibleReaderScreen() {
   const { user, profile } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{
     bookCode?: string;
@@ -585,15 +588,15 @@ export default function BibleReaderScreen() {
             size={16}
             color={
               banner.type === 'error'
-                ? Colors.danger
+                ? colors.danger
                 : banner.type === 'info'
-                  ? Colors.primary
-                  : Colors.success
+                  ? colors.primaryText
+                  : colors.success
             }
           />
           <Text style={styles.bannerText}>{banner.text}</Text>
           <Pressable onPress={() => setBanner(null)} hitSlop={8}>
-            <Ionicons name="close" size={15} color={Colors.textSecondary} />
+            <Ionicons name="close" size={15} color={colors.textSecondary} />
           </Pressable>
         </View>
       ) : null}
@@ -788,7 +791,7 @@ export default function BibleReaderScreen() {
               style={[styles.selActionBtn, styles.selActionPrimary]}
               onPress={handleCiteInSoap}
             >
-              <Ionicons name="create-outline" size={16} color="#FFFFFF" />
+              <Ionicons name="create-outline" size={16} color={colors.onPrimary} />
               <Text style={styles.selActionPrimaryText}>Citar en SOAP</Text>
             </Pressable>
 
@@ -829,20 +832,20 @@ export default function BibleReaderScreen() {
               styles.markReadBtn,
               isMarkedReadToday
                 ? styles.markReadBtnDone
-                : { backgroundColor: Colors.primary },
+                : { backgroundColor: colors.primary },
               markingRead && styles.navBtnDisabled,
             ]}
             disabled={markingRead || isMarkedReadToday || !userId}
             onPress={() => void handleMarkChapterAsRead()}
           >
             {markingRead ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : (
               <>
                 <Ionicons
                   name={isMarkedReadToday ? 'checkmark-done-circle' : 'checkmark-circle-outline'}
                   size={18}
-                  color={isMarkedReadToday ? Colors.success : '#FFFFFF'}
+                  color={isMarkedReadToday ? colors.success : colors.onPrimary}
                 />
                 <Text
                   style={[
@@ -917,7 +920,7 @@ export default function BibleReaderScreen() {
               onPress={() => setChapterPickerVisible(false)}
               hitSlop={8}
             >
-              <Ionicons name="close" size={22} color={Colors.textPrimary} />
+              <Ionicons name="close" size={22} color={colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -958,395 +961,397 @@ export default function BibleReaderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  passageControls: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  passagePill: {
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  chapterPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  passagePillText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  topRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  translationPill: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-  },
-  translationPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  aaBtn: {
-    width: 36,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  aaBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  noticeBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-  },
-  noticeText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  bannerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-  },
-  bannerSuccess: {
-    backgroundColor: '#E8F5EE',
-    borderBottomColor: '#C2E3D0',
-  },
-  bannerInfo: {
-    backgroundColor: Colors.primaryLight,
-    borderBottomColor: '#C5DCD2',
-  },
-  bannerError: {
-    backgroundColor: '#FCECEC',
-    borderBottomColor: '#F3C7C7',
-  },
-  bannerText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-    lineHeight: 17,
-  },
-  centerState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
-    gap: 10,
-  },
-  errorIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  centerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  centerSubtitle: {
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  errorActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 8,
-  },
-  retryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  retryBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  altTranslationBtn: {
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  altTranslationBtnText: {
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 32,
-  },
-  scrollContentWithBar: {
-    paddingBottom: 40,
-  },
-  chapterHeader: {
-    marginBottom: 18,
-    gap: 5,
-  },
-  chapterTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  chapterBookTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  cacheBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  cacheBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  chapterMeta: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  versesList: {
-    gap: 4,
-  },
-  verseBlock: {
-    gap: 6,
-  },
-  sectionHeading: {
-    fontWeight: '800',
-    marginTop: 14,
-    marginBottom: 4,
-    lineHeight: 24,
-  },
-  verseRow: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  verseText: {
-    fontWeight: '400',
-  },
-  verseNumber: {
-    fontWeight: '800',
-  },
-  licenseFooter: {
-    marginTop: 26,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    alignItems: 'center',
-  },
-  licenseText: {
-    fontSize: 11,
-    textAlign: 'center',
-  },
-  selectionBar: {
-    borderTopWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  selectionTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  selectionRefText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  clearSelectionText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  selectionActionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  selActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 11,
-  },
-  selActionPrimary: {
-    flex: 1.35,
-    backgroundColor: Colors.primary,
-  },
-  selActionText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  selActionPrimaryText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  bottomBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-  },
-  navBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navBtnDisabled: {
-    opacity: 0.45,
-  },
-  markReadBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 12,
-  },
-  markReadBtnDone: {
-    backgroundColor: '#E8F5EE',
-    borderWidth: 1,
-    borderColor: '#C2E3D0',
-  },
-  markReadBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  markReadBtnTextDone: {
-    color: Colors.success,
-  },
-  pickerModalContainer: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  pickerModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  pickerModalTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  pickerModalSub: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  pickerCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chapterGridContent: {
-    padding: 16,
-    gap: 8,
-  },
-  chapterGridRow: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  chapterGridCell: {
-    flex: 1,
-    maxWidth: '19%',
-    aspectRatio: 1.15,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chapterGridCellSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  chapterGridText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  chapterGridTextSelected: {
-    color: '#FFFFFF',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      gap: 8,
+    },
+    iconBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    passageControls: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    passagePill: {
+      flexShrink: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: 10,
+    },
+    chapterPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderRadius: 10,
+    },
+    passagePillText: {
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    topRightActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    translationPill: {
+      borderWidth: 1,
+      borderRadius: 10,
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+    },
+    translationPillText: {
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    aaBtn: {
+      width: 36,
+      height: 34,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    aaBtnText: {
+      fontSize: 14,
+      fontWeight: '800',
+    },
+    noticeBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderBottomWidth: 1,
+    },
+    noticeText: {
+      flex: 1,
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    bannerBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderBottomWidth: 1,
+    },
+    bannerSuccess: {
+      backgroundColor: colors.successSoft,
+      borderBottomColor: colors.successBorder,
+    },
+    bannerInfo: {
+      backgroundColor: colors.primaryLight,
+      borderBottomColor: colors.primaryBorder,
+    },
+    bannerError: {
+      backgroundColor: colors.dangerSoft,
+      borderBottomColor: colors.dangerBorder,
+    },
+    bannerText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textPrimary,
+      lineHeight: 17,
+    },
+    centerState: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 28,
+      gap: 10,
+    },
+    errorIconWrap: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 4,
+    },
+    centerTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    centerSubtitle: {
+      fontSize: 13,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    errorActions: {
+      flexDirection: 'row',
+      gap: 10,
+      marginTop: 8,
+    },
+    retryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 16,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    retryBtnText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+      fontSize: 14,
+    },
+    altTranslationBtn: {
+      borderWidth: 1,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    altTranslationBtnText: {
+      fontWeight: '700',
+      fontSize: 14,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: 18,
+      paddingTop: 18,
+      paddingBottom: 32,
+    },
+    scrollContentWithBar: {
+      paddingBottom: 40,
+    },
+    chapterHeader: {
+      marginBottom: 18,
+      gap: 5,
+    },
+    chapterTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    chapterBookTitle: {
+      fontSize: 26,
+      fontWeight: '800',
+      letterSpacing: -0.3,
+    },
+    cacheBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    cacheBadgeText: {
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    chapterMeta: {
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    versesList: {
+      gap: 4,
+    },
+    verseBlock: {
+      gap: 6,
+    },
+    sectionHeading: {
+      fontWeight: '800',
+      marginTop: 14,
+      marginBottom: 4,
+      lineHeight: 24,
+    },
+    verseRow: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    verseText: {
+      fontWeight: '400',
+    },
+    verseNumber: {
+      fontWeight: '800',
+    },
+    licenseFooter: {
+      marginTop: 26,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      alignItems: 'center',
+    },
+    licenseText: {
+      fontSize: 11,
+      textAlign: 'center',
+    },
+    selectionBar: {
+      borderTopWidth: 1,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      gap: 10,
+    },
+    selectionTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    selectionRefText: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    clearSelectionText: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    selectionActionsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    selActionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: 11,
+    },
+    selActionPrimary: {
+      flex: 1.35,
+      backgroundColor: colors.primary,
+    },
+    selActionText: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    selActionPrimaryText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    bottomBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderTopWidth: 1,
+    },
+    navBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    navBtnDisabled: {
+      opacity: 0.45,
+    },
+    markReadBtn: {
+      flex: 1,
+      height: 44,
+      borderRadius: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      paddingHorizontal: 12,
+    },
+    markReadBtnDone: {
+      backgroundColor: colors.successSoft,
+      borderWidth: 1,
+      borderColor: colors.successBorder,
+    },
+    markReadBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    markReadBtnTextDone: {
+      color: colors.success,
+    },
+    pickerModalContainer: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    pickerModalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 18,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    pickerModalTitle: {
+      fontSize: 19,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    pickerModalSub: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    pickerCloseBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    chapterGridContent: {
+      padding: 16,
+      gap: 8,
+    },
+    chapterGridRow: {
+      gap: 8,
+      marginBottom: 8,
+    },
+    chapterGridCell: {
+      flex: 1,
+      maxWidth: '19%',
+      aspectRatio: 1.15,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    chapterGridCellSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    chapterGridText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    chapterGridTextSelected: {
+      color: colors.onPrimary,
+    },
+  });
+}

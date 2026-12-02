@@ -6,7 +6,8 @@ import {
   type CanonOverviewStats,
   type CanonScope,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 interface CanonStatsHeaderCardProps {
   stats: CanonOverviewStats;
@@ -21,6 +22,9 @@ export function CanonStatsHeaderCard({
   currentYear,
   onChangeScope,
 }: CanonStatsHeaderCardProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const { projection, oldTestament, newTestament } = stats;
 
   const progressWidth = `${Math.min(100, Math.max(0, stats.overallPercentage))}%` as const;
@@ -32,7 +36,7 @@ export function CanonStatsHeaderCard({
       return (
         <View style={[styles.projectionBox, styles.projectionCompleted]}>
           <View style={styles.projectionIconWrap}>
-            <Ionicons name="trophy-outline" size={18} color={Colors.success} />
+            <Ionicons name="trophy-outline" size={18} color={colors.success} />
           </View>
           <View style={styles.projectionCopy}>
             <Text style={styles.projectionTitle}>¡Biblia completada al 100%!</Text>
@@ -57,7 +61,7 @@ export function CanonStatsHeaderCard({
       return (
         <View style={styles.projectionBox}>
           <View style={styles.projectionIconWrap}>
-            <Ionicons name="compass-outline" size={18} color={Colors.primary} />
+            <Ionicons name="compass-outline" size={18} color={colors.primaryText} />
           </View>
           <View style={styles.projectionCopy}>
             <Text style={styles.projectionTitle}>
@@ -83,7 +87,7 @@ export function CanonStatsHeaderCard({
       return (
         <View style={[styles.projectionBox, styles.projectionGrace]}>
           <View style={styles.projectionIconWrap}>
-            <Ionicons name="leaf-outline" size={18} color={Colors.grace} />
+            <Ionicons name="leaf-outline" size={18} color={colors.graceText} />
           </View>
           <View style={styles.projectionCopy}>
             <Text style={styles.projectionTitle}>Sin lecturas en los últimos 30 días</Text>
@@ -99,7 +103,7 @@ export function CanonStatsHeaderCard({
     return (
       <View style={styles.projectionBox}>
         <View style={styles.projectionIconWrap}>
-          <Ionicons name="sparkles-outline" size={18} color={Colors.accent} />
+          <Ionicons name="sparkles-outline" size={18} color={colors.accent} />
         </View>
         <View style={styles.projectionCopy}>
           <Text style={styles.projectionTitle}>Comienza tu recorrido por los 66 libros</Text>
@@ -230,220 +234,222 @@ export function CanonStatsHeaderCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 16,
-    gap: 14,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  titleBlock: {
-    flex: 1,
-  },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-    color: Colors.textSecondary,
-  },
-  headline: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: Colors.primary,
-    marginTop: 2,
-  },
-  headlineUnit: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  scopeSwitch: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 10,
-    padding: 3,
-  },
-  scopeBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  scopeBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  scopeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  scopeTextActive: {
-    color: '#FFFFFF',
-  },
-  progressSection: {
-    gap: 6,
-  },
-  progressTrack: {
-    height: 10,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: Colors.primary,
-  },
-  progressLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  progressMainText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  progressSubText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  metricBox: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 12,
-  },
-  metricValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  metricDenom: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  metricLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginTop: 2,
-  },
-  metricMeta: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  testamentsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  testamentCard: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 10,
-    gap: 6,
-  },
-  testamentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  testamentLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  testamentPct: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  miniTrack: {
-    height: 6,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    overflow: 'hidden',
-  },
-  miniFillAt: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: Colors.primary,
-  },
-  miniFillNt: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: Colors.accent,
-  },
-  testamentMeta: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  projectionBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#CEE0D7',
-  },
-  projectionCompleted: {
-    backgroundColor: '#E5F5ED',
-    borderColor: '#BCE2CE',
-  },
-  projectionGrace: {
-    backgroundColor: Colors.graceLight,
-    borderColor: '#C2DFE5',
-  },
-  projectionIconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.75)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  projectionCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  projectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  projectionSubtitle: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: Colors.textSecondary,
-  },
-  projectionHint: {
-    fontSize: 11,
-    color: Colors.primary,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 14,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    titleBlock: {
+      flex: 1,
+    },
+    eyebrow: {
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.7,
+      color: colors.textSecondary,
+    },
+    headline: {
+      fontSize: 28,
+      fontWeight: '800',
+      color: colors.primaryText,
+      marginTop: 2,
+    },
+    headlineUnit: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    scopeSwitch: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 10,
+      padding: 3,
+    },
+    scopeBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    scopeBtnActive: {
+      backgroundColor: colors.primary,
+    },
+    scopeText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    scopeTextActive: {
+      color: colors.onPrimary,
+    },
+    progressSection: {
+      gap: 6,
+    },
+    progressTrack: {
+      height: 10,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 999,
+      backgroundColor: colors.primary,
+    },
+    progressLabels: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
+    progressMainText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    progressSubText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '600',
+    },
+    metricsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    metricBox: {
+      flex: 1,
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 12,
+    },
+    metricValue: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    metricDenom: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    metricLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      marginTop: 2,
+    },
+    metricMeta: {
+      fontSize: 11,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    testamentsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    testamentCard: {
+      flex: 1,
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 10,
+      gap: 6,
+    },
+    testamentHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    testamentLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    testamentPct: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: colors.primaryText,
+    },
+    miniTrack: {
+      height: 6,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    miniFillAt: {
+      height: '100%',
+      borderRadius: 999,
+      backgroundColor: colors.primary,
+    },
+    miniFillNt: {
+      height: '100%',
+      borderRadius: 999,
+      backgroundColor: colors.accent,
+    },
+    testamentMeta: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    projectionBox: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      backgroundColor: colors.primaryLight,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+    },
+    projectionCompleted: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    projectionGrace: {
+      backgroundColor: colors.graceLight,
+      borderColor: colors.graceBorder,
+    },
+    projectionIconWrap: {
+      width: 30,
+      height: 30,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+    },
+    projectionCopy: {
+      flex: 1,
+      gap: 2,
+    },
+    projectionTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    projectionSubtitle: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.textSecondary,
+    },
+    projectionHint: {
+      fontSize: 11,
+      color: colors.primaryText,
+      fontWeight: '600',
+      marginTop: 2,
+    },
+  });
+}

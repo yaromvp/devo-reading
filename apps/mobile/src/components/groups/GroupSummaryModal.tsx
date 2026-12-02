@@ -23,7 +23,8 @@ import {
   regenerateGroupInviteCode,
   removeMemberFromGroup,
 } from '@/services/groupService';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 import { confirmAction, shareOrCopyMessage, showAlertMessage } from '@/utils/confirmDialog';
 import { MemberReadingDetailView } from './MemberReadingDetailView';
 
@@ -42,6 +43,9 @@ export function GroupSummaryModal({
   onClose,
   onGroupUpdated,
 }: GroupSummaryModalProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [members, setMembers] = useState<MemberPastoralSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -201,7 +205,7 @@ export function GroupSummaryModal({
                 onPress={() => setSelectedMember(null)}
                 hitSlop={8}
               >
-                <Ionicons name="arrow-back" size={20} color={Colors.primary} />
+                <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
               </Pressable>
             ) : null}
 
@@ -223,11 +227,11 @@ export function GroupSummaryModal({
                   onPress={() => void loadSummary(group.id)}
                   disabled={loading}
                 >
-                  <Ionicons name="refresh-outline" size={20} color={Colors.primary} />
+                  <Ionicons name="refresh-outline" size={20} color={colors.primaryText} />
                 </Pressable>
               ) : null}
               <Pressable style={styles.iconBtn} onPress={onClose}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </Pressable>
             </View>
           </View>
@@ -252,7 +256,7 @@ export function GroupSummaryModal({
                       <Ionicons
                         name={copiedCode ? 'checkmark-outline' : 'copy-outline'}
                         size={15}
-                        color={Colors.primary}
+                        color={colors.primaryText}
                       />
                       <Text style={styles.smallBtnText}>{copiedCode ? 'Copiado' : 'Copiar'}</Text>
                     </Pressable>
@@ -260,7 +264,7 @@ export function GroupSummaryModal({
                       style={styles.smallBtnPrimary}
                       onPress={() => void handleShareInvite()}
                     >
-                      <Ionicons name="share-social-outline" size={15} color="#FFFFFF" />
+                      <Ionicons name="share-social-outline" size={15} color={colors.onPrimary} />
                       <Text style={styles.smallBtnPrimaryText}>Enviar</Text>
                     </Pressable>
                     <Pressable
@@ -269,9 +273,9 @@ export function GroupSummaryModal({
                       disabled={regenerating}
                     >
                       {regenerating ? (
-                        <ActivityIndicator size="small" color={Colors.textSecondary} />
+                        <ActivityIndicator size="small" color={colors.textSecondary} />
                       ) : (
-                        <Ionicons name="sync-outline" size={16} color={Colors.textSecondary} />
+                        <Ionicons name="sync-outline" size={16} color={colors.textSecondary} />
                       )}
                     </Pressable>
                   </View>
@@ -347,12 +351,12 @@ export function GroupSummaryModal({
                 {/* Lista de miembros */}
                 {loading ? (
                   <View style={styles.centerBox}>
-                    <ActivityIndicator size="large" color={Colors.primary} />
+                    <ActivityIndicator size="large" color={colors.primaryText} />
                     <Text style={styles.mutedText}>Cargando avance del grupo...</Text>
                   </View>
                 ) : error ? (
                   <View style={styles.errorBox}>
-                    <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+                    <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
                     <Text style={styles.errorText}>{error}</Text>
                   </View>
                 ) : displayedMembers.length === 0 ? (
@@ -362,7 +366,7 @@ export function GroupSummaryModal({
                         filterMode === 'follow_up' ? 'checkmark-circle-outline' : 'people-outline'
                       }
                       size={34}
-                      color={filterMode === 'follow_up' ? Colors.success : Colors.textSecondary}
+                      color={filterMode === 'follow_up' ? colors.success : colors.textSecondary}
                     />
                     <Text style={styles.emptyTitle}>
                       {filterMode === 'follow_up'
@@ -378,7 +382,7 @@ export function GroupSummaryModal({
                 ) : (
                   <View style={styles.membersList}>
                     {displayedMembers.map((member) => {
-                      const statusInfo = getMemberStatusStyle(member);
+                      const statusInfo = getMemberStatusStyle(member, colors);
                       return (
                         <View
                           key={member.userId}
@@ -439,7 +443,11 @@ export function GroupSummaryModal({
                               style={styles.calendarBtn}
                               onPress={() => setSelectedMember(member)}
                             >
-                              <Ionicons name="calendar-outline" size={15} color={Colors.primary} />
+                              <Ionicons
+                                name="calendar-outline"
+                                size={15}
+                                color={colors.primaryText}
+                              />
                               <Text style={styles.calendarBtnText}>Ver calendario</Text>
                             </Pressable>
 
@@ -453,7 +461,9 @@ export function GroupSummaryModal({
                               <Ionicons
                                 name="chatbubble-ellipses-outline"
                                 size={15}
-                                color={member.needsFollowUp ? '#FFFFFF' : Colors.primary}
+                                color={
+                                  member.needsFollowUp ? colors.onPrimary : colors.primaryText
+                                }
                               />
                               <Text
                                 style={[
@@ -471,12 +481,12 @@ export function GroupSummaryModal({
                               disabled={removingUserId === member.userId}
                             >
                               {removingUserId === member.userId ? (
-                                <ActivityIndicator size="small" color={Colors.danger} />
+                                <ActivityIndicator size="small" color={colors.danger} />
                               ) : (
                                 <Ionicons
                                   name="person-remove-outline"
                                   size={16}
-                                  color={Colors.danger}
+                                  color={colors.danger}
                                 />
                               )}
                             </Pressable>
@@ -489,7 +499,11 @@ export function GroupSummaryModal({
 
                 {/* Nota de privacidad */}
                 <View style={styles.privacyFooter}>
-                  <Ionicons name="shield-checkmark-outline" size={16} color={Colors.primary} />
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={16}
+                    color={colors.primaryText}
+                  />
                   <Text style={styles.privacyFooterText}>
                     Solo se muestran indicadores cuantitativos de lectura. Las notas devocionales
                     SOAP y peticiones de oración de cada miembro son estrictamente privadas.
@@ -504,271 +518,279 @@ export function GroupSummaryModal({
   );
 }
 
-function getMemberStatusStyle(member: MemberPastoralSummary): {
+function getMemberStatusStyle(
+  member: MemberPastoralSummary,
+  colors: ThemeColors
+): {
   label: string;
   bg: string;
   text: string;
 } {
   switch (member.status) {
     case 'active':
-      return { label: 'Constante', bg: '#E6F0EC', text: Colors.success };
+      return { label: 'Constante', bg: colors.successSoft, text: colors.success };
     case 'moderate':
-      return { label: 'En ritmo', bg: Colors.graceLight, text: Colors.grace };
+      return { label: 'En ritmo', bg: colors.graceLight, text: colors.graceText };
     case 'new_member':
-      return { label: 'Nuevo', bg: Colors.surfaceMuted, text: Colors.textSecondary };
+      return { label: 'Nuevo', bg: colors.surfaceMuted, text: colors.textSecondary };
     case 'inactive':
       return {
         label:
           member.daysSinceLastReading !== null
             ? `+${member.daysSinceLastReading}d sin leer`
             : 'Sin iniciar',
-        bg: '#FCECEB',
-        text: Colors.danger,
+        bg: colors.dangerSoft,
+        text: colors.danger,
       };
   }
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(30, 36, 33, 0.48)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: Colors.background,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    maxHeight: '92%',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    gap: 10,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleWrap: { flex: 1, gap: 2 },
-  title: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary },
-  subtitle: { fontSize: 12, color: Colors.textSecondary },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.surfaceMuted,
-  },
-  content: { padding: 16, gap: 14, paddingBottom: 32 },
-  inviteCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-  },
-  inviteLeft: { gap: 2 },
-  inviteLabel: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary },
-  inviteCode: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 2.5,
-  },
-  inviteBtns: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  smallBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  smallBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
-  smallBtnPrimary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.primary,
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  smallBtnPrimaryText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
-  smallIconOnlyBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kpiRow: { flexDirection: 'row', gap: 8 },
-  kpiCard: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-    gap: 4,
-  },
-  kpiCardAlert: {
-    backgroundColor: '#FFF7EB',
-    borderColor: '#E9C68D',
-  },
-  kpiValue: { fontSize: 19, fontWeight: '800', color: Colors.primary },
-  kpiValueAlert: { color: Colors.danger },
-  kpiLabel: { fontSize: 11, color: Colors.textSecondary, textAlign: 'center' },
-  filterRow: { flexDirection: 'row', gap: 8 },
-  filterPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  filterPillActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  filterPillAlertActive: { backgroundColor: Colors.danger, borderColor: Colors.danger },
-  filterPillText: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
-  filterPillTextActive: { color: '#FFFFFF' },
-  centerBox: { paddingVertical: 28, alignItems: 'center', gap: 10 },
-  mutedText: { fontSize: 14, color: Colors.textSecondary },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FDF2F2',
-    borderWidth: 1,
-    borderColor: '#F3D0D0',
-    borderRadius: 12,
-    padding: 12,
-  },
-  errorText: { flex: 1, fontSize: 13, color: Colors.danger },
-  emptyBox: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 24,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyTitle: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary, textAlign: 'center' },
-  emptyHint: { fontSize: 13, color: Colors.textSecondary, textAlign: 'center', lineHeight: 19 },
-  membersList: { gap: 10 },
-  memberCard: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-  },
-  memberCardAlert: {
-    borderColor: '#E9B9B9',
-    backgroundColor: '#FFFCFA',
-  },
-  memberTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  memberNameWrap: { flex: 1, gap: 2 },
-  memberName: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
-  memberPlan: { fontSize: 12, color: Colors.textSecondary },
-  statusBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  statusBadgeText: { fontSize: 11, fontWeight: '700' },
-  memberStatsRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  memberStat: { fontSize: 12, color: Colors.textSecondary },
-  memberStatBold: { fontWeight: '700', color: Colors.textPrimary },
-  memberDot: { color: Colors.border, fontWeight: '700' },
-  memberActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: Colors.surfaceMuted,
-  },
-  calendarBtn: {
-    flex: 1.25,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 10,
-    paddingVertical: 8,
-  },
-  calendarBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
-  encourageBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 10,
-    paddingVertical: 8,
-  },
-  encourageBtnAlert: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
-  },
-  encourageBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
-  encourageBtnTextAlert: { color: '#FFFFFF' },
-  removeMemberBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#EBC8C8',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  privacyFooter: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 12,
-    padding: 12,
-  },
-  privacyFooterText: {
-    flex: 1,
-    fontSize: 12,
-    color: Colors.primary,
-    lineHeight: 17,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.background,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      maxHeight: '92%',
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: 10,
+    },
+    backBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.primaryLight,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitleWrap: { flex: 1, gap: 2 },
+    title: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
+    subtitle: { fontSize: 12, color: colors.textSecondary },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    iconBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surfaceMuted,
+    },
+    content: { padding: 16, gap: 14, paddingBottom: 32 },
+    inviteCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 14,
+      gap: 10,
+    },
+    inviteLeft: { gap: 2 },
+    inviteLabel: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
+    inviteCode: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: colors.primaryText,
+      letterSpacing: 2.5,
+    },
+    inviteBtns: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    smallBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      borderWidth: 1,
+      borderColor: colors.primaryText,
+      borderRadius: 9,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+    },
+    smallBtnText: { fontSize: 12, fontWeight: '700', color: colors.primaryText },
+    smallBtnPrimary: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primary,
+      borderRadius: 9,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+    },
+    smallBtnPrimaryText: { fontSize: 12, fontWeight: '700', color: colors.onPrimary },
+    smallIconOnlyBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 9,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    kpiRow: { flexDirection: 'row', gap: 8 },
+    kpiCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      padding: 12,
+      alignItems: 'center',
+      gap: 4,
+    },
+    kpiCardAlert: {
+      backgroundColor: colors.warningSoft,
+      borderColor: colors.warningBorder,
+    },
+    kpiValue: { fontSize: 19, fontWeight: '800', color: colors.primaryText },
+    kpiValueAlert: { color: colors.danger },
+    kpiLabel: { fontSize: 11, color: colors.textSecondary, textAlign: 'center' },
+    filterRow: { flexDirection: 'row', gap: 8 },
+    filterPill: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    filterPillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+    filterPillAlertActive: {
+      backgroundColor: colors.dangerSolid,
+      borderColor: colors.dangerSolid,
+    },
+    filterPillText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
+    filterPillTextActive: { color: colors.onPrimary },
+    centerBox: { paddingVertical: 28, alignItems: 'center', gap: 10 },
+    mutedText: { fontSize: 14, color: colors.textSecondary },
+    errorBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      borderRadius: 12,
+      padding: 12,
+    },
+    errorText: { flex: 1, fontSize: 13, color: colors.danger },
+    emptyBox: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 24,
+      alignItems: 'center',
+      gap: 8,
+    },
+    emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+    emptyHint: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', lineHeight: 19 },
+    membersList: { gap: 10 },
+    memberCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 14,
+      gap: 10,
+    },
+    memberCardAlert: {
+      borderColor: colors.dangerBorder,
+      backgroundColor: colors.dangerSoft,
+    },
+    memberTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    memberNameWrap: { flex: 1, gap: 2 },
+    memberName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+    memberPlan: { fontSize: 12, color: colors.textSecondary },
+    statusBadge: {
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    statusBadgeText: { fontSize: 11, fontWeight: '700' },
+    memberStatsRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+    memberStat: { fontSize: 12, color: colors.textSecondary },
+    memberStatBold: { fontWeight: '700', color: colors.textPrimary },
+    memberDot: { color: colors.border, fontWeight: '700' },
+    memberActionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      paddingTop: 6,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceMuted,
+    },
+    calendarBtn: {
+      flex: 1.25,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      backgroundColor: colors.primaryLight,
+      borderRadius: 10,
+      paddingVertical: 8,
+    },
+    calendarBtnText: { fontSize: 12, fontWeight: '700', color: colors.primaryText },
+    encourageBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      borderWidth: 1,
+      borderColor: colors.primaryText,
+      borderRadius: 10,
+      paddingVertical: 8,
+    },
+    encourageBtnAlert: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    encourageBtnText: { fontSize: 12, fontWeight: '700', color: colors.primaryText },
+    encourageBtnTextAlert: { color: colors.onPrimary },
+    removeMemberBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    privacyFooter: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+      backgroundColor: colors.primaryLight,
+      borderRadius: 12,
+      padding: 12,
+    },
+    privacyFooterText: {
+      flex: 1,
+      fontSize: 12,
+      color: colors.primaryText,
+      lineHeight: 17,
+    },
+  });
+}

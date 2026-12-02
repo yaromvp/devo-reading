@@ -18,7 +18,8 @@ import {
   type GraceOverdueDay,
   type PlanPortionChapterItem,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 const PAGE_SIZE = 7;
 
@@ -62,6 +63,9 @@ export function GraceCatchUpModal({
   onRescheduleWithGrace,
   onGoToPlanInToday,
 }: GraceCatchUpModalProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(initialPlanId);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
 
@@ -120,7 +124,7 @@ export function GraceCatchUpModal({
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <View style={styles.headerIcon}>
-                <Ionicons name="heart" size={18} color={Colors.grace} />
+                <Ionicons name="heart" size={18} color={colors.graceText} />
               </View>
               <View style={styles.headerTextBlock}>
                 <Text style={styles.title}>Grace Catch-up</Text>
@@ -133,7 +137,7 @@ export function GraceCatchUpModal({
               hitSlop={8}
               accessibilityLabel="Cerrar"
             >
-              <Ionicons name="close" size={20} color={Colors.textPrimary} />
+              <Ionicons name="close" size={20} color={colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -159,10 +163,10 @@ export function GraceCatchUpModal({
                 size={16}
                 color={
                   feedback.type === 'error'
-                    ? Colors.danger
+                    ? colors.danger
                     : feedback.type === 'info'
-                      ? Colors.grace
-                      : Colors.success
+                      ? colors.graceText
+                      : colors.success
                 }
               />
               <Text
@@ -178,7 +182,7 @@ export function GraceCatchUpModal({
 
           {!currentPlanState ? (
             <View style={styles.allCaughtUpBox}>
-              <Ionicons name="checkmark-circle" size={44} color={Colors.success} />
+              <Ionicons name="checkmark-circle" size={44} color={colors.success} />
               <Text style={styles.allCaughtUpTitle}>¡Ya estás al día!</Text>
               <Text style={styles.allCaughtUpText}>
                 Todos tus planes activos están sincronizados con el calendario de hoy.
@@ -262,9 +266,9 @@ export function GraceCatchUpModal({
                   disabled={rescheduling || busyKey !== null}
                 >
                   {rescheduling ? (
-                    <ActivityIndicator size="small" color={Colors.grace} />
+                    <ActivityIndicator size="small" color={colors.graceText} />
                   ) : (
-                    <Ionicons name="calendar-outline" size={16} color={Colors.grace} />
+                    <Ionicons name="calendar-outline" size={16} color={colors.graceText} />
                   )}
                   <Text style={styles.rescheduleBtnText}>
                     {rescheduling ? 'Reajustando...' : 'Reajustar fechas a hoy'}
@@ -313,17 +317,17 @@ export function GraceCatchUpModal({
                             disabled={busyKey !== null || rescheduling}
                           >
                             {isDayBusy ? (
-                              <ActivityIndicator size="small" color="#FFFFFF" />
+                              <ActivityIndicator size="small" color={colors.onPrimary} />
                             ) : (
                               <>
-                                <Ionicons name="checkmark-done" size={14} color="#FFFFFF" />
+                                <Ionicons name="checkmark-done" size={14} color={colors.onPrimary} />
                                 <Text style={styles.completeDayBtnText}>Completar día</Text>
                               </>
                             )}
                           </Pressable>
                         ) : (
                           <View style={styles.dayDoneChip}>
-                            <Ionicons name="heart" size={12} color={Colors.grace} />
+                            <Ionicons name="heart" size={12} color={colors.graceText} />
                             <Text style={styles.dayDoneChipText}>Al día</Text>
                           </View>
                         )}
@@ -366,9 +370,9 @@ export function GraceCatchUpModal({
                                 ]}
                               >
                                 {isItemBusy ? (
-                                  <ActivityIndicator size="small" color={Colors.grace} />
+                                  <ActivityIndicator size="small" color={colors.graceText} />
                                 ) : checked ? (
-                                  <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                                  <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
                                 ) : null}
                               </View>
                               <Text
@@ -404,7 +408,7 @@ export function GraceCatchUpModal({
                 style={styles.goTodayLinkBtn}
                 onPress={() => onGoToPlanInToday(currentPlanState.plan.id)}
               >
-                <Ionicons name="sunny-outline" size={16} color={Colors.primary} />
+                <Ionicons name="sunny-outline" size={16} color={colors.primaryText} />
                 <Text style={styles.goTodayLinkText}>Abrir este plan en Hoy</Text>
               </Pressable>
             </ScrollView>
@@ -415,363 +419,365 @@ export function GraceCatchUpModal({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 26, 23, 0.48)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: Colors.background,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '88%',
-    paddingTop: 16,
-    paddingHorizontal: 16,
-    paddingBottom: 20,
-    gap: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  headerIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Colors.graceLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTextBlock: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  feedbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  feedbackSuccess: {
-    backgroundColor: '#E8F5EE',
-    borderColor: '#C5E4D3',
-  },
-  feedbackInfo: {
-    backgroundColor: Colors.graceLight,
-    borderColor: '#BCDCE3',
-  },
-  feedbackError: {
-    backgroundColor: '#FDECEC',
-    borderColor: '#F3C6C6',
-  },
-  feedbackText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  feedbackErrorText: {
-    color: Colors.danger,
-  },
-  allCaughtUpBox: {
-    alignItems: 'center',
-    paddingVertical: 28,
-    paddingHorizontal: 16,
-    gap: 10,
-  },
-  allCaughtUpTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  allCaughtUpText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  doneBtn: {
-    marginTop: 6,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  doneBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  scroll: {
-    flexGrow: 0,
-  },
-  scrollContent: {
-    gap: 14,
-    paddingBottom: 16,
-  },
-  planTabsRow: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  planTab: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    maxWidth: 220,
-  },
-  planTabActive: {
-    backgroundColor: Colors.grace,
-    borderColor: Colors.grace,
-  },
-  planTabText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  planTabTextActive: {
-    color: '#FFFFFF',
-  },
-  summaryBox: {
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 6,
-  },
-  planName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  planScheduleInfo: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 19,
-  },
-  boldGrace: {
-    color: Colors.grace,
-    fontWeight: '700',
-  },
-  colorNote: {
-    fontSize: 11,
-    color: Colors.grace,
-    backgroundColor: Colors.graceLight,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 8,
-    overflow: 'hidden',
-    lineHeight: 16,
-  },
-  rescheduleCard: {
-    backgroundColor: Colors.graceLight,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#BCDCE3',
-    gap: 10,
-  },
-  rescheduleTextBlock: {
-    gap: 3,
-  },
-  rescheduleTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.grace,
-  },
-  rescheduleDesc: {
-    fontSize: 12,
-    color: '#254C56',
-    lineHeight: 17,
-  },
-  rescheduleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.grace,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  rescheduleBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.grace,
-  },
-  overdueSection: {
-    gap: 10,
-  },
-  overdueSectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  overdueDayCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 10,
-  },
-  overdueDayHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  overdueDayMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dayPill: {
-    backgroundColor: Colors.graceLight,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  dayPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.grace,
-  },
-  scheduledDateText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-  completeDayBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.grace,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  completeDayBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  dayDoneChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.graceLight,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  dayDoneChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.grace,
-  },
-  devotionalTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  chaptersList: {
-    gap: 6,
-  },
-  chapterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  chapterRowChecked: {
-    backgroundColor: Colors.graceLight,
-    borderColor: '#BCDCE3',
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: Colors.grace,
-    borderColor: Colors.grace,
-  },
-  chapterLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  chapterLabelChecked: {
-    color: Colors.grace,
-  },
-  loadMoreBtn: {
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceMuted,
-  },
-  loadMoreText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  goTodayLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
-  },
-  goTodayLinkText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  btnDisabled: {
-    opacity: 0.6,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.background,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      maxHeight: '88%',
+      paddingTop: 16,
+      paddingHorizontal: 16,
+      paddingBottom: 20,
+      gap: 12,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    headerTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    headerIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.graceLight,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTextBlock: {
+      flex: 1,
+    },
+    title: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    subtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    closeBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    feedbackBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      padding: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    feedbackSuccess: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    feedbackInfo: {
+      backgroundColor: colors.graceLight,
+      borderColor: colors.graceBorder,
+    },
+    feedbackError: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    feedbackText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    feedbackErrorText: {
+      color: colors.danger,
+    },
+    allCaughtUpBox: {
+      alignItems: 'center',
+      paddingVertical: 28,
+      paddingHorizontal: 16,
+      gap: 10,
+    },
+    allCaughtUpTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    allCaughtUpText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    doneBtn: {
+      marginTop: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 20,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    doneBtnText: {
+      color: colors.onPrimary,
+      fontWeight: '700',
+      fontSize: 14,
+    },
+    scroll: {
+      flexGrow: 0,
+    },
+    scrollContent: {
+      gap: 14,
+      paddingBottom: 16,
+    },
+    planTabsRow: {
+      gap: 8,
+      paddingVertical: 2,
+    },
+    planTab: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      maxWidth: 220,
+    },
+    planTabActive: {
+      backgroundColor: colors.grace,
+      borderColor: colors.grace,
+    },
+    planTabText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    planTabTextActive: {
+      color: colors.onPrimary,
+    },
+    summaryBox: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 6,
+    },
+    planName: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    planScheduleInfo: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 19,
+    },
+    boldGrace: {
+      color: colors.graceText,
+      fontWeight: '700',
+    },
+    colorNote: {
+      fontSize: 11,
+      color: colors.graceText,
+      backgroundColor: colors.graceLight,
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+      borderRadius: 8,
+      overflow: 'hidden',
+      lineHeight: 16,
+    },
+    rescheduleCard: {
+      backgroundColor: colors.graceLight,
+      borderRadius: 14,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: colors.graceBorder,
+      gap: 10,
+    },
+    rescheduleTextBlock: {
+      gap: 3,
+    },
+    rescheduleTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.graceText,
+    },
+    rescheduleDesc: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      lineHeight: 17,
+    },
+    rescheduleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.graceBorder,
+      paddingVertical: 10,
+      borderRadius: 10,
+    },
+    rescheduleBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.graceText,
+    },
+    overdueSection: {
+      gap: 10,
+    },
+    overdueSectionTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    overdueDayCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 10,
+    },
+    overdueDayHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    overdueDayMeta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    dayPill: {
+      backgroundColor: colors.graceLight,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    dayPillText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.graceText,
+    },
+    scheduledDateText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '600',
+    },
+    completeDayBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.grace,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    completeDayBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    dayDoneChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.graceLight,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    dayDoneChipText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.graceText,
+    },
+    devotionalTitle: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    chaptersList: {
+      gap: 6,
+    },
+    chapterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    chapterRowChecked: {
+      backgroundColor: colors.graceLight,
+      borderColor: colors.graceBorder,
+    },
+    checkbox: {
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkboxChecked: {
+      backgroundColor: colors.grace,
+      borderColor: colors.grace,
+    },
+    chapterLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    chapterLabelChecked: {
+      color: colors.graceText,
+    },
+    loadMoreBtn: {
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceMuted,
+    },
+    loadMoreText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    goTodayLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 11,
+      borderRadius: 12,
+      backgroundColor: colors.primaryLight,
+    },
+    goTodayLinkText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    btnDisabled: {
+      opacity: 0.6,
+    },
+  });
+}

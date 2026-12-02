@@ -22,7 +22,8 @@ import {
   type BibleBook,
   type PrayerRequest,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 export interface PrayerFormSubmitValues {
   title: string;
@@ -58,6 +59,9 @@ export function PrayerFormModal({
   onClose,
   onSubmit,
 }: PrayerFormModalProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [step, setStep] = useState<ModalStep>('form');
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
@@ -262,7 +266,7 @@ export function PrayerFormModal({
                   onPress={() => setStep('form')}
                   hitSlop={8}
                 >
-                  <Ionicons name="arrow-back" size={20} color={Colors.primary} />
+                  <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
                   <Text style={styles.backBtnText}>Volver</Text>
                 </Pressable>
                 <Text style={styles.subHeading}>Elegir libro bíblico</Text>
@@ -270,17 +274,17 @@ export function PrayerFormModal({
               </View>
 
               <View style={styles.searchRow}>
-                <Ionicons name="search-outline" size={16} color={Colors.textSecondary} />
+                <Ionicons name="search-outline" size={16} color={colors.textSecondary} />
                 <TextInput
                   style={styles.searchInput}
                   value={bookSearch}
                   onChangeText={setBookSearch}
                   placeholder="Buscar libro (ej. Salmos, Filipenses)..."
-                  placeholderTextColor={Colors.textSecondary}
+                  placeholderTextColor={colors.textSecondary}
                 />
                 {bookSearch.trim() !== '' ? (
                   <Pressable onPress={() => setBookSearch('')} hitSlop={8}>
-                    <Ionicons name="close-circle" size={16} color={Colors.textSecondary} />
+                    <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
                   </Pressable>
                 ) : null}
               </View>
@@ -337,9 +341,9 @@ export function PrayerFormModal({
                         </Text>
                       </View>
                       {isSelected ? (
-                        <Ionicons name="checkmark-circle" size={20} color={Colors.primary} />
+                        <Ionicons name="checkmark-circle" size={20} color={colors.primaryText} />
                       ) : (
-                        <Ionicons name="chevron-forward" size={17} color={Colors.textSecondary} />
+                        <Ionicons name="chevron-forward" size={17} color={colors.textSecondary} />
                       )}
                     </Pressable>
                   );
@@ -362,7 +366,7 @@ export function PrayerFormModal({
                   onPress={() => setStep('form')}
                   hitSlop={8}
                 >
-                  <Ionicons name="arrow-back" size={20} color={Colors.primary} />
+                  <Ionicons name="arrow-back" size={20} color={colors.primaryText} />
                   <Text style={styles.backBtnText}>Volver</Text>
                 </Pressable>
                 <View style={styles.headerSpacer} />
@@ -390,7 +394,7 @@ export function PrayerFormModal({
                     {numberPickerConfig.clearLabel}
                   </Text>
                   {numberPickerConfig.selectedValue === null ? (
-                    <Ionicons name="checkmark-circle" size={18} color={Colors.primary} />
+                    <Ionicons name="checkmark-circle" size={18} color={colors.primaryText} />
                   ) : null}
                 </Pressable>
               ) : null}
@@ -430,12 +434,12 @@ export function PrayerFormModal({
                   {editingPrayer ? 'Editar petición' : 'Nueva petición de oración'}
                 </Text>
                 <Pressable onPress={onClose} disabled={saving} hitSlop={8}>
-                  <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                  <Ionicons name="close" size={22} color={colors.textSecondary} />
                 </Pressable>
               </View>
 
               <View style={styles.privacyRow}>
-                <Ionicons name="lock-closed-outline" size={13} color={Colors.textSecondary} />
+                <Ionicons name="lock-closed-outline" size={13} color={colors.textSecondary} />
                 <Text style={styles.privacyText}>
                   100% privada — nadie más (ni líderes ni admins) puede verla.
                 </Text>
@@ -455,7 +459,7 @@ export function PrayerFormModal({
                       if (errorText) setErrorText(null);
                     }}
                     placeholder="Ej. Sabiduría para una decisión, salud de mamá..."
-                    placeholderTextColor={Colors.textSecondary}
+                    placeholderTextColor={colors.textSecondary}
                     maxLength={120}
                     editable={!saving}
                   />
@@ -469,7 +473,7 @@ export function PrayerFormModal({
                     value={details}
                     onChangeText={setDetails}
                     placeholder="Escribe tus pensamientos, personas por quienes intercedes o tu oración..."
-                    placeholderTextColor={Colors.textSecondary}
+                    placeholderTextColor={colors.textSecondary}
                     editable={!saving}
                   />
                 </View>
@@ -495,17 +499,17 @@ export function PrayerFormModal({
                       onPress={() => setStep('book_picker')}
                       disabled={saving}
                     >
-                      <Ionicons name="book-outline" size={18} color={Colors.primary} />
+                      <Ionicons name="book-outline" size={18} color={colors.primaryText} />
                       <Text style={styles.selectPassagePlaceholder}>
                         Seleccionar libro, capítulo y versículo...
                       </Text>
-                      <Ionicons name="chevron-forward" size={17} color={Colors.primary} />
+                      <Ionicons name="chevron-forward" size={17} color={colors.primaryText} />
                     </Pressable>
                   ) : (
                     <View style={styles.selectedPassageBlock}>
                       {/* Vista previa del pasaje validado */}
                       <View style={styles.previewPill}>
-                        <Ionicons name="book" size={14} color={Colors.accent} />
+                        <Ionicons name="book" size={14} color={colors.accentText} />
                         <Text style={styles.previewPillText}>{formattedPassage}</Text>
                       </View>
 
@@ -521,7 +525,7 @@ export function PrayerFormModal({
                             <Text style={styles.dropdownValue} numberOfLines={1}>
                               {selectedBook.name}
                             </Text>
-                            <Ionicons name="chevron-down" size={16} color={Colors.primary} />
+                            <Ionicons name="chevron-down" size={16} color={colors.primaryText} />
                           </Pressable>
                         </View>
 
@@ -533,7 +537,7 @@ export function PrayerFormModal({
                             disabled={saving}
                           >
                             <Text style={styles.dropdownValue}>Cap. {selectedChapter}</Text>
-                            <Ionicons name="chevron-down" size={16} color={Colors.primary} />
+                            <Ionicons name="chevron-down" size={16} color={colors.primaryText} />
                           </Pressable>
                         </View>
                       </View>
@@ -586,7 +590,7 @@ export function PrayerFormModal({
                               disabled={saving}
                             >
                               <Text style={styles.dropdownValue}>Vers. {startVerse}</Text>
-                              <Ionicons name="chevron-down" size={16} color={Colors.primary} />
+                              <Ionicons name="chevron-down" size={16} color={colors.primaryText} />
                             </Pressable>
                           </View>
 
@@ -606,7 +610,7 @@ export function PrayerFormModal({
                               >
                                 {endVerse !== null ? `Vers. ${endVerse}` : 'Solo 1 vers.'}
                               </Text>
-                              <Ionicons name="chevron-down" size={16} color={Colors.primary} />
+                              <Ionicons name="chevron-down" size={16} color={colors.primaryText} />
                             </Pressable>
                           </View>
                         </View>
@@ -617,7 +621,7 @@ export function PrayerFormModal({
 
                 {errorText ? (
                   <View style={styles.errorBox}>
-                    <Ionicons name="alert-circle-outline" size={16} color={Colors.danger} />
+                    <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
                     <Text style={styles.errorText}>{errorText}</Text>
                   </View>
                 ) : null}
@@ -638,10 +642,10 @@ export function PrayerFormModal({
                   disabled={saving}
                 >
                   {saving ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <ActivityIndicator color={colors.onPrimary} size="small" />
                   ) : (
                     <>
-                      <Ionicons name="heart" size={16} color="#FFFFFF" />
+                      <Ionicons name="heart" size={16} color={colors.onPrimary} />
                       <Text style={styles.submitBtnText}>
                         {editingPrayer ? 'Guardar cambios' : 'Guardar petición'}
                       </Text>
@@ -657,405 +661,407 @@ export function PrayerFormModal({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 26, 23, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 24,
-    maxHeight: '90%',
-    gap: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  heading: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  subHeading: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 4,
-  },
-  backBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  headerSpacer: {
-    width: 56,
-  },
-  privacyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  privacyText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    flex: 1,
-  },
-  formContent: {
-    gap: 14,
-    paddingVertical: 4,
-  },
-  fieldGroup: {
-    gap: 6,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  subLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    marginBottom: 4,
-  },
-  clearLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.danger,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    backgroundColor: Colors.background,
-    color: Colors.textPrimary,
-    fontSize: 14,
-  },
-  textArea: {
-    minHeight: 88,
-    textAlignVertical: 'top',
-    lineHeight: 20,
-  },
-  passageCard: {
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 12,
-    gap: 10,
-  },
-  selectPassageBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  selectPassagePlaceholder: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  selectedPassageBlock: {
-    gap: 10,
-  },
-  previewPill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FBF3E8',
-    borderWidth: 1,
-    borderColor: '#EBD3B4',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  previewPillText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.accent,
-  },
-  selectorsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  selectorColWide: {
-    flex: 1.4,
-  },
-  selectorColNarrow: {
-    flex: 1,
-  },
-  selectorColEqual: {
-    flex: 1,
-  },
-  dropdownBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-  },
-  dropdownValue: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  dropdownPlaceholder: {
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-  modeRow: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 10,
-    padding: 3,
-    gap: 4,
-  },
-  modePill: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  modePillActive: {
-    backgroundColor: Colors.surface,
-  },
-  modePillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  modePillTextActive: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  // Estilos del selector de libros y cuadrícula
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: Colors.textPrimary,
-  },
-  testamentRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  testamentChip: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-  },
-  testamentChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  testamentChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  testamentChipTextActive: {
-    color: '#FFFFFF',
-  },
-  pickerList: {
-    maxHeight: 380,
-  },
-  bookRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.surfaceMuted,
-    borderRadius: 10,
-  },
-  bookRowSelected: {
-    backgroundColor: Colors.primaryLight,
-  },
-  bookRowLeft: {
-    flex: 1,
-    gap: 2,
-  },
-  bookName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  bookNameSelected: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  bookMeta: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  emptySearchBox: {
-    padding: 24,
-    alignItems: 'center',
-  },
-  emptySearchText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-  },
-  gridHeaderBlock: {
-    gap: 2,
-  },
-  gridSubtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  clearOptionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-  },
-  clearOptionBtnActive: {
-    backgroundColor: Colors.primaryLight,
-    borderColor: Colors.primary,
-  },
-  clearOptionText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  clearOptionTextActive: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  gridContent: {
-    gap: 8,
-    paddingBottom: 12,
-  },
-  gridRow: {
-    gap: 8,
-  },
-  gridCell: {
-    flex: 1,
-    maxWidth: '20%',
-    aspectRatio: 1.15,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gridCellSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  gridCellText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  gridCellTextSelected: {
-    color: '#FFFFFF',
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FDF2F2',
-    borderWidth: 1,
-    borderColor: '#F3D0D0',
-    borderRadius: 10,
-    padding: 10,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.danger,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingTop: 6,
-  },
-  cancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  submitBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: Colors.primary,
-  },
-  submitBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  btnDisabled: {
-    opacity: 0.55,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      paddingHorizontal: 18,
+      paddingTop: 18,
+      paddingBottom: 24,
+      maxHeight: '90%',
+      gap: 12,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    heading: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    subHeading: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    backBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingVertical: 4,
+    },
+    backBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    headerSpacer: {
+      width: 56,
+    },
+    privacyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    privacyText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      flex: 1,
+    },
+    formContent: {
+      gap: 14,
+      paddingVertical: 4,
+    },
+    fieldGroup: {
+      gap: 6,
+    },
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    subLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textSecondary,
+      marginBottom: 4,
+    },
+    clearLink: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.danger,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 11,
+      backgroundColor: colors.background,
+      color: colors.textPrimary,
+      fontSize: 14,
+    },
+    textArea: {
+      minHeight: 88,
+      textAlignVertical: 'top',
+      lineHeight: 20,
+    },
+    passageCard: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      padding: 12,
+      gap: 10,
+    },
+    selectPassageBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+    },
+    selectPassagePlaceholder: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    selectedPassageBlock: {
+      gap: 10,
+    },
+    previewPill: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    previewPillText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.accentText,
+    },
+    selectorsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    selectorColWide: {
+      flex: 1.4,
+    },
+    selectorColNarrow: {
+      flex: 1,
+    },
+    selectorColEqual: {
+      flex: 1,
+    },
+    dropdownBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 10,
+    },
+    dropdownValue: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    dropdownPlaceholder: {
+      color: colors.textSecondary,
+      fontWeight: '600',
+    },
+    modeRow: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 10,
+      padding: 3,
+      gap: 4,
+    },
+    modePill: {
+      flex: 1,
+      paddingVertical: 7,
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    modePillActive: {
+      backgroundColor: colors.surface,
+    },
+    modePillText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    modePillTextActive: {
+      color: colors.primaryText,
+      fontWeight: '700',
+    },
+    // Estilos del selector de libros y cuadrícula
+    searchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    testamentRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    testamentChip: {
+      flex: 1,
+      paddingVertical: 7,
+      borderRadius: 9,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+      alignItems: 'center',
+    },
+    testamentChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    testamentChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    testamentChipTextActive: {
+      color: colors.onPrimary,
+    },
+    pickerList: {
+      maxHeight: 380,
+    },
+    bookRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 11,
+      paddingHorizontal: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.surfaceMuted,
+      borderRadius: 10,
+    },
+    bookRowSelected: {
+      backgroundColor: colors.primaryLight,
+    },
+    bookRowLeft: {
+      flex: 1,
+      gap: 2,
+    },
+    bookName: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    bookNameSelected: {
+      color: colors.primaryText,
+      fontWeight: '700',
+    },
+    bookMeta: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    emptySearchBox: {
+      padding: 24,
+      alignItems: 'center',
+    },
+    emptySearchText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
+    gridHeaderBlock: {
+      gap: 2,
+    },
+    gridSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    clearOptionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    clearOptionBtnActive: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryText,
+    },
+    clearOptionText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    clearOptionTextActive: {
+      color: colors.primaryText,
+      fontWeight: '700',
+    },
+    gridContent: {
+      gap: 8,
+      paddingBottom: 12,
+    },
+    gridRow: {
+      gap: 8,
+    },
+    gridCell: {
+      flex: 1,
+      maxWidth: '20%',
+      aspectRatio: 1.15,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    gridCellSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    gridCellText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    gridCellTextSelected: {
+      color: colors.onPrimary,
+    },
+    errorBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      borderRadius: 10,
+      padding: 10,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.danger,
+    },
+    footerRow: {
+      flexDirection: 'row',
+      gap: 10,
+      paddingTop: 6,
+    },
+    cancelBtn: {
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cancelBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    submitBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 13,
+      borderRadius: 12,
+      backgroundColor: colors.primary,
+    },
+    submitBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    btnDisabled: {
+      opacity: 0.55,
+    },
+  });
+}

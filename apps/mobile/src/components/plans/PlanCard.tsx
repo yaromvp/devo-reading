@@ -6,7 +6,8 @@ import {
   type ReadingPlan,
   type UserReadingPlan,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 interface PlanCardProps {
   plan: ReadingPlan;
@@ -31,6 +32,9 @@ export function PlanCard({
   onTogglePause,
   onRestart,
 }: PlanCardProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const categoryLabel = getPlanCategoryLabel(plan.category);
   const progress = enrollment
     ? calculatePlanProgress(enrollment.current_day, plan.total_days, enrollment.completed_at)
@@ -56,7 +60,7 @@ export function PlanCard({
           </Text>
           {plan.is_official ? (
             <View style={styles.officialBadge}>
-              <Ionicons name="ribbon-outline" size={12} color={Colors.accent} />
+              <Ionicons name="ribbon-outline" size={12} color={colors.accent} />
               <Text style={styles.officialText}>Oficial</Text>
             </View>
           ) : null}
@@ -72,7 +76,7 @@ export function PlanCard({
           </View>
         ) : isCompleted ? (
           <View style={[styles.statusBadge, styles.statusCompleted]}>
-            <Ionicons name="checkmark-circle" size={12} color={Colors.success} />
+            <Ionicons name="checkmark-circle" size={12} color={colors.success} />
             <Text style={[styles.statusText, styles.statusCompletedText]}>Completado</Text>
           </View>
         ) : null}
@@ -121,7 +125,7 @@ export function PlanCard({
                 onPress={onContinue}
                 disabled={busy}
               >
-                <Ionicons name="book-outline" size={15} color="#FFFFFF" />
+                <Ionicons name="book-outline" size={15} color={colors.onPrimary} />
                 <Text style={styles.primaryBtnText}>Continuar en Hoy</Text>
               </Pressable>
             ) : null}
@@ -133,10 +137,10 @@ export function PlanCard({
                 disabled={busy}
               >
                 {busy ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
                   <>
-                    <Ionicons name="play-outline" size={15} color="#FFFFFF" />
+                    <Ionicons name="play-outline" size={15} color={colors.onPrimary} />
                     <Text style={styles.primaryBtnText}>Reanudar</Text>
                   </>
                 )}
@@ -150,10 +154,10 @@ export function PlanCard({
                 disabled={busy}
               >
                 {busy ? (
-                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <ActivityIndicator size="small" color={colors.primaryText} />
                 ) : (
                   <>
-                    <Ionicons name="refresh-outline" size={15} color={Colors.primary} />
+                    <Ionicons name="refresh-outline" size={15} color={colors.primaryText} />
                     <Text style={styles.secondaryBtnText}>Reiniciar plan</Text>
                   </>
                 )}
@@ -167,10 +171,10 @@ export function PlanCard({
                 disabled={busy}
               >
                 {busy ? (
-                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <ActivityIndicator size="small" color={colors.primaryText} />
                 ) : (
                   <>
-                    <Ionicons name="pause-outline" size={15} color={Colors.primary} />
+                    <Ionicons name="pause-outline" size={15} color={colors.primaryText} />
                     <Text style={styles.secondaryBtnText}>Pausar</Text>
                   </>
                 )}
@@ -186,10 +190,10 @@ export function PlanCard({
                 disabled={busy}
               >
                 {busy ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
                   <>
-                    <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+                    <Ionicons name="add-circle-outline" size={16} color={colors.onPrimary} />
                     <Text style={styles.primaryBtnText}>Inscribirme</Text>
                   </>
                 )}
@@ -200,14 +204,14 @@ export function PlanCard({
                 onPress={onContinue}
                 disabled={busy}
               >
-                <Ionicons name="book-outline" size={15} color={Colors.primary} />
+                <Ionicons name="book-outline" size={15} color={colors.primaryText} />
                 <Text style={styles.secondaryBtnText}>Ir a Hoy</Text>
               </Pressable>
             ) : null}
 
             <Pressable style={styles.ghostBtn} onPress={onPress}>
               <Text style={styles.ghostBtnText}>Ver detalle</Text>
-              <Ionicons name="chevron-forward" size={15} color={Colors.textSecondary} />
+              <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
             </Pressable>
           </>
         )}
@@ -216,183 +220,185 @@ export function PlanCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 12,
-  },
-  cardPressed: {
-    opacity: 0.94,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  badgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    flex: 1,
-  },
-  categoryPill: {
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  categoryPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.accent,
-    textTransform: 'uppercase',
-  },
-  daysMeta: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  officialBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  officialText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.accent,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  statusActive: {
-    backgroundColor: Colors.primaryLight,
-  },
-  statusActiveText: {
-    color: Colors.primary,
-  },
-  statusPaused: {
-    backgroundColor: '#FDF4E3',
-  },
-  statusPausedText: {
-    color: Colors.warning,
-  },
-  statusCompleted: {
-    backgroundColor: '#E5F4EC',
-  },
-  statusCompletedText: {
-    color: Colors.success,
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  bodyGroup: {
-    gap: 4,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    lineHeight: 22,
-  },
-  description: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-  },
-  progressSection: {
-    gap: 6,
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  progressLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  progressPct: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  progressTrack: {
-    height: 7,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: Colors.primary,
-  },
-  progressFillCompleted: {
-    backgroundColor: Colors.success,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 2,
-  },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  primaryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  secondaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  secondaryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  ghostBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    marginLeft: 'auto',
-  },
-  ghostBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 12,
+    },
+    cardPressed: {
+      opacity: 0.94,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    badgesRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flexWrap: 'wrap',
+      flex: 1,
+    },
+    categoryPill: {
+      backgroundColor: colors.surfaceMuted,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    categoryPillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accent,
+      textTransform: 'uppercase',
+    },
+    daysMeta: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    officialBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+    officialText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.accent,
+    },
+    statusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    statusActive: {
+      backgroundColor: colors.primaryLight,
+    },
+    statusActiveText: {
+      color: colors.primaryText,
+    },
+    statusPaused: {
+      backgroundColor: colors.warningSoft,
+    },
+    statusPausedText: {
+      color: colors.warningText,
+    },
+    statusCompleted: {
+      backgroundColor: colors.successSoft,
+    },
+    statusCompletedText: {
+      color: colors.success,
+    },
+    statusText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    bodyGroup: {
+      gap: 4,
+    },
+    title: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      lineHeight: 22,
+    },
+    description: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      lineHeight: 20,
+    },
+    progressSection: {
+      gap: 6,
+    },
+    progressHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    progressLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    progressPct: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    progressTrack: {
+      height: 7,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 999,
+      backgroundColor: colors.primary,
+    },
+    progressFillCompleted: {
+      backgroundColor: colors.success,
+    },
+    actionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+      marginTop: 2,
+    },
+    primaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 10,
+    },
+    primaryBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    secondaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 10,
+    },
+    secondaryBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    ghostBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 8,
+      paddingHorizontal: 6,
+      marginLeft: 'auto',
+    },
+    ghostBtnText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+  });
+}

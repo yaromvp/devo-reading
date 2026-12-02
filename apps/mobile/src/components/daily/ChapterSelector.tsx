@@ -17,7 +17,8 @@ import {
   normalizeVerseRange,
   type BibleBook,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 export interface ReadingFeedback {
   type: 'success' | 'info' | 'error';
@@ -89,6 +90,9 @@ export function ChapterSelector({
   onSubmit,
   onOpenReader,
 }: ChapterSelectorProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [activePicker, setActivePicker] = useState<ActivePickerTarget>(null);
 
   const parsedStart = useMemo(() => {
@@ -296,7 +300,7 @@ export function ChapterSelector({
         <Pressable style={styles.bookSelectorBtn} onPress={onOpenBookPicker} disabled={saving}>
           <View style={styles.bookSelectorLeft}>
             <View style={styles.bookIconWrap}>
-              <Ionicons name="book-outline" size={18} color={Colors.primary} />
+              <Ionicons name="book-outline" size={18} color={colors.primaryText} />
             </View>
             <View>
               <Text style={styles.bookSelectorName}>{book.name}</Text>
@@ -308,7 +312,7 @@ export function ChapterSelector({
           </View>
           <View style={styles.changeBadge}>
             <Text style={styles.changeBadgeText}>Cambiar</Text>
-            <Ionicons name="chevron-down" size={15} color={Colors.primary} />
+            <Ionicons name="chevron-down" size={15} color={colors.primaryText} />
           </View>
         </Pressable>
       </View>
@@ -362,7 +366,7 @@ export function ChapterSelector({
                 {chapterVerseCount} {chapterVerseCount === 1 ? 'versículo' : 'versículos'}
               </Text>
             </View>
-            <Ionicons name="chevron-down" size={18} color={Colors.primary} />
+            <Ionicons name="chevron-down" size={18} color={colors.primaryText} />
           </Pressable>
         ) : (
           <View style={styles.inputsRow}>
@@ -377,7 +381,7 @@ export function ChapterSelector({
                 disabled={saving}
               >
                 <Text style={styles.dropdownValue}>Cap. {parsedStart}</Text>
-                <Ionicons name="chevron-down" size={18} color={Colors.primary} />
+                <Ionicons name="chevron-down" size={18} color={colors.primaryText} />
               </Pressable>
             </View>
 
@@ -392,7 +396,7 @@ export function ChapterSelector({
                 disabled={saving}
               >
                 <Text style={styles.dropdownValue}>Cap. {parsedEnd}</Text>
-                <Ionicons name="chevron-down" size={18} color={Colors.primary} />
+                <Ionicons name="chevron-down" size={18} color={colors.primaryText} />
               </Pressable>
             </View>
           </View>
@@ -461,7 +465,7 @@ export function ChapterSelector({
                       <Text style={styles.dropdownValue}>
                         Vers. {normalizedVerses.startVerse ?? 1}
                       </Text>
-                      <Ionicons name="chevron-down" size={18} color={Colors.primary} />
+                      <Ionicons name="chevron-down" size={18} color={colors.primaryText} />
                     </Pressable>
                   </View>
 
@@ -497,7 +501,7 @@ export function ChapterSelector({
                           ? `Vers. ${normalizedVerses.endVerse}`
                           : 'Solo este vers.'}
                       </Text>
-                      <Ionicons name="chevron-down" size={18} color={Colors.primary} />
+                      <Ionicons name="chevron-down" size={18} color={colors.primaryText} />
                     </Pressable>
                   </View>
                 </View>
@@ -514,7 +518,7 @@ export function ChapterSelector({
 
         {allSelectedAlreadyRead ? (
           <View style={styles.alreadyReadHint}>
-            <Ionicons name="checkmark-done-outline" size={15} color={Colors.success} />
+            <Ionicons name="checkmark-done-outline" size={15} color={colors.success} />
             <Text style={styles.alreadyReadHintText}>
               {normalizedRange.count === 1
                 ? `${book.name} ${normalizedRange.from}${verseSuffix} ya está registrado hoy.`
@@ -547,10 +551,10 @@ export function ChapterSelector({
             size={18}
             color={
               feedback.type === 'success'
-                ? Colors.success
+                ? colors.success
                 : feedback.type === 'info'
-                  ? Colors.primary
-                  : Colors.danger
+                  ? colors.primaryText
+                  : colors.danger
             }
           />
           <Text
@@ -582,7 +586,7 @@ export function ChapterSelector({
           }
           disabled={saving}
         >
-          <Ionicons name="book-outline" size={18} color={Colors.primary} />
+          <Ionicons name="book-outline" size={18} color={colors.primaryText} />
           <Text style={styles.readerBtnText}>
             Leer {book.name} {parsedStart}
             {verseSuffix} ahora
@@ -600,10 +604,10 @@ export function ChapterSelector({
         disabled={saving || !normalizedVerses.isValid || allSelectedAlreadyRead}
       >
         {saving ? (
-          <ActivityIndicator color="#FFFFFF" />
+          <ActivityIndicator color={colors.onPrimary} />
         ) : (
           <>
-            <Ionicons name="checkmark-circle-outline" size={19} color="#FFFFFF" />
+            <Ionicons name="checkmark-circle-outline" size={19} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>{buttonLabel}</Text>
           </>
         )}
@@ -629,14 +633,14 @@ export function ChapterSelector({
                   onPress={() => setActivePicker(null)}
                   hitSlop={8}
                 >
-                  <Ionicons name="close" size={22} color={Colors.textPrimary} />
+                  <Ionicons name="close" size={22} color={colors.textPrimary} />
                 </Pressable>
               </View>
 
               {pickerConfig.showReadLegend ? (
                 <View style={styles.legendRow}>
                   <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
+                    <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
                     <Text style={styles.legendText}>Seleccionado</Text>
                   </View>
                   <View style={styles.legendItem}>
@@ -644,9 +648,9 @@ export function ChapterSelector({
                       style={[
                         styles.legendDot,
                         {
-                          backgroundColor: Colors.primaryLight,
+                          backgroundColor: colors.primaryLight,
                           borderWidth: 1,
-                          borderColor: Colors.success,
+                          borderColor: colors.success,
                         },
                       ]}
                     />
@@ -673,7 +677,7 @@ export function ChapterSelector({
                       {pickerConfig.clearLabel}
                     </Text>
                     {pickerConfig.selectedValue === null ? (
-                      <Ionicons name="checkmark-circle" size={18} color={Colors.primary} />
+                      <Ionicons name="checkmark-circle" size={18} color={colors.primaryText} />
                     ) : null}
                   </Pressable>
                 </View>
@@ -721,411 +725,413 @@ export function ChapterSelector({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 14,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  cardTitleGroup: {
-    flex: 1,
-    gap: 3,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  cardSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  fieldGroup: {
-    gap: 8,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  subLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    marginBottom: 4,
-  },
-  bookSelectorBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 12,
-    gap: 10,
-  },
-  bookSelectorLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  bookIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bookSelectorName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  bookSelectorMeta: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginTop: 1,
-  },
-  changeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  changeBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 10,
-    padding: 3,
-    gap: 4,
-  },
-  modePill: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  modePillActive: {
-    backgroundColor: Colors.surface,
-  },
-  modePillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  modePillTextActive: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  inputsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  pickerCol: {
-    flex: 1,
-  },
-  dropdownBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 11,
-    backgroundColor: Colors.background,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    minHeight: 46,
-    gap: 8,
-  },
-  dropdownBtnPressed: {
-    opacity: 0.78,
-    borderColor: Colors.primary,
-  },
-  dropdownLeft: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-    flex: 1,
-  },
-  dropdownValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  dropdownPlaceholder: {
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    fontSize: 13,
-  },
-  dropdownMeta: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: '500',
-  },
-  quickSpanRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  quickSpanChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-  },
-  quickSpanText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  verseSection: {
-    gap: 8,
-    marginTop: 4,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Colors.surfaceMuted,
-  },
-  verseHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  verseCountPill: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  verseInputsBlock: {
-    gap: 8,
-  },
-  optionalLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  clearVerseText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  verseHelperText: {
-    fontSize: 11,
-    lineHeight: 16,
-    color: Colors.textSecondary,
-  },
-  alreadyReadHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#EDF7F2',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  alreadyReadHintText: {
-    flex: 1,
-    fontSize: 12,
-    color: Colors.success,
-    fontWeight: '600',
-  },
-  feedbackBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-  },
-  feedbackSuccess: { backgroundColor: '#EDF7F2', borderColor: '#C5E6D6' },
-  feedbackInfo: { backgroundColor: Colors.primaryLight, borderColor: '#C6DCD3' },
-  feedbackError: { backgroundColor: '#FDF2F2', borderColor: '#F3D0D0' },
-  feedbackText: { flex: 1, fontSize: 13, lineHeight: 18 },
-  feedbackTextSuccess: { color: Colors.success },
-  feedbackTextInfo: { color: Colors.primary },
-  feedbackTextError: { color: Colors.danger },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    minHeight: 48,
-  },
-  primaryBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  btnDisabled: {
-    opacity: 0.5,
-  },
-  modalContainer: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    gap: 12,
-  },
-  modalHeaderCopy: {
-    flex: 1,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  modalSubtitle: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  legendRow: {
-    flexDirection: 'row',
-    gap: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  legendDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 4,
-  },
-  legendText: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-  clearOptionWrap: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  clearOptionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  clearOptionBtnActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primaryLight,
-  },
-  clearOptionText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  clearOptionTextActive: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  gridContent: {
-    padding: 16,
-    gap: 10,
-  },
-  gridRow: {
-    gap: 10,
-  },
-  gridCell: {
-    flex: 1,
-    maxWidth: '18.5%',
-    aspectRatio: 1,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gridCellRead: {
-    backgroundColor: Colors.primaryLight,
-    borderColor: Colors.success,
-  },
-  gridCellSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  gridCellText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  gridCellTextRead: {
-    color: Colors.success,
-  },
-  gridCellTextSelected: {
-    color: '#FFFFFF',
-  },
-  readerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primaryLight,
-    borderWidth: 1,
-    borderColor: '#C5DCD2',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-  },
-  readerBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 14,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    cardTitleGroup: {
+      flex: 1,
+      gap: 3,
+    },
+    cardTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    cardSubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    fieldGroup: {
+      gap: 8,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    subLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+      marginBottom: 4,
+    },
+    bookSelectorBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      padding: 12,
+      gap: 10,
+    },
+    bookSelectorLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    bookIconWrap: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.primaryLight,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    bookSelectorName: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    bookSelectorMeta: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 1,
+    },
+    changeBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+    },
+    changeBadgeText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    modeRow: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 10,
+      padding: 3,
+      gap: 4,
+    },
+    modePill: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    modePillActive: {
+      backgroundColor: colors.surface,
+    },
+    modePillText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    modePillTextActive: {
+      color: colors.primaryText,
+      fontWeight: '700',
+    },
+    inputsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    pickerCol: {
+      flex: 1,
+    },
+    dropdownBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 11,
+      backgroundColor: colors.background,
+      paddingHorizontal: 12,
+      paddingVertical: 11,
+      minHeight: 46,
+      gap: 8,
+    },
+    dropdownBtnPressed: {
+      opacity: 0.78,
+      borderColor: colors.primaryText,
+    },
+    dropdownLeft: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: 8,
+      flex: 1,
+    },
+    dropdownValue: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    dropdownPlaceholder: {
+      fontWeight: '600',
+      color: colors.textSecondary,
+      fontSize: 13,
+    },
+    dropdownMeta: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '500',
+    },
+    quickSpanRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    quickSpanChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+    },
+    quickSpanText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    verseSection: {
+      gap: 8,
+      marginTop: 4,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.surfaceMuted,
+    },
+    verseHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    verseCountPill: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    verseInputsBlock: {
+      gap: 8,
+    },
+    optionalLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 4,
+    },
+    clearVerseText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    verseHelperText: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: colors.textSecondary,
+    },
+    alreadyReadHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.successSoft,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+    },
+    alreadyReadHintText: {
+      flex: 1,
+      fontSize: 12,
+      color: colors.success,
+      fontWeight: '600',
+    },
+    feedbackBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderRadius: 10,
+      padding: 10,
+    },
+    feedbackSuccess: { backgroundColor: colors.successSoft, borderColor: colors.successBorder },
+    feedbackInfo: { backgroundColor: colors.primaryLight, borderColor: colors.primaryBorder },
+    feedbackError: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder },
+    feedbackText: { flex: 1, fontSize: 13, lineHeight: 18 },
+    feedbackTextSuccess: { color: colors.success },
+    feedbackTextInfo: { color: colors.primaryText },
+    feedbackTextError: { color: colors.danger },
+    primaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primary,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      minHeight: 48,
+    },
+    primaryBtnText: {
+      color: colors.onPrimary,
+      fontWeight: '700',
+      fontSize: 15,
+    },
+    btnDisabled: {
+      opacity: 0.5,
+    },
+    modalContainer: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: 12,
+    },
+    modalHeaderCopy: {
+      flex: 1,
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    modalSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    closeBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    legendRow: {
+      flexDirection: 'row',
+      gap: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    legendDot: {
+      width: 12,
+      height: 12,
+      borderRadius: 4,
+    },
+    legendText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '600',
+    },
+    clearOptionWrap: {
+      paddingHorizontal: 16,
+      paddingTop: 12,
+    },
+    clearOptionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 11,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    clearOptionBtnActive: {
+      borderColor: colors.primaryText,
+      backgroundColor: colors.primaryLight,
+    },
+    clearOptionText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    clearOptionTextActive: {
+      color: colors.primaryText,
+      fontWeight: '700',
+    },
+    gridContent: {
+      padding: 16,
+      gap: 10,
+    },
+    gridRow: {
+      gap: 10,
+    },
+    gridCell: {
+      flex: 1,
+      maxWidth: '18.5%',
+      aspectRatio: 1,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    gridCellRead: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.success,
+    },
+    gridCellSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    gridCellText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    gridCellTextRead: {
+      color: colors.success,
+    },
+    gridCellTextSelected: {
+      color: colors.onPrimary,
+    },
+    readerBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primaryLight,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+    },
+    readerBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+  });
+}

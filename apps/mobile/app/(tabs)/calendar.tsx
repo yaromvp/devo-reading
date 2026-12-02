@@ -40,6 +40,7 @@ import { WeeklyStripCard } from '@/components/calendar/WeeklyStripCard';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   fetchCalendarRangeData,
   fetchGraceCatchUpPlans,
@@ -51,7 +52,7 @@ import {
   reschedulePlanWithGrace,
   uncompletePlanChapter,
 } from '@/services/planService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 /**
  * Vistas Temporales (M04):
@@ -62,6 +63,8 @@ import { Colors } from '@/theme/colors';
 export default function CalendarScreen() {
   const { user } = useAuth();
   const { syncVersion } = useOffline();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const userId = user?.id ?? null;
 
@@ -496,7 +499,8 @@ export default function CalendarScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void loadCalendarData(true, false)}
-            tintColor={Colors.primary}
+            tintColor={colors.primaryText}
+            colors={[colors.primaryText]}
           />
         }
       >
@@ -524,7 +528,7 @@ export default function CalendarScreen() {
 
         {errorMessage ? (
           <View style={styles.errorBanner}>
-            <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+            <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
             <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
         ) : null}
@@ -624,52 +628,54 @@ export default function CalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 14,
-  },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 12,
-    padding: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  segmentBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  segmentText: {
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  segmentTextActive: {
-    color: '#FFFFFF',
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FDECEC',
-    borderColor: '#F3C6C6',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 13,
-    color: Colors.danger,
-    fontWeight: '600',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 32,
+      gap: 14,
+    },
+    segment: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 12,
+      padding: 4,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: 10,
+      alignItems: 'center',
+    },
+    segmentBtnActive: {
+      backgroundColor: colors.primary,
+    },
+    segmentText: {
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    segmentTextActive: {
+      color: colors.onPrimary,
+    },
+    errorBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 12,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.danger,
+      fontWeight: '600',
+    },
+  });
+}

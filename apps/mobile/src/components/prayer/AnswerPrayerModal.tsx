@@ -19,7 +19,8 @@ import {
   parseIsoDateParts,
   type PrayerRequest,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 interface AnswerPrayerModalProps {
   visible: boolean;
@@ -72,6 +73,9 @@ export function AnswerPrayerModal({
   onClose,
   onConfirm,
 }: AnswerPrayerModalProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const todayIso = getLocalDateString();
   const yesterdayIso = addDaysToDateString(todayIso, -1);
   const todayParts = useMemo(
@@ -167,13 +171,13 @@ export function AnswerPrayerModal({
         <View style={styles.sheet}>
           <View style={styles.headerRow}>
             <View style={styles.titleRow}>
-              <Ionicons name="sparkles" size={20} color={Colors.success} />
+              <Ionicons name="sparkles" size={20} color={colors.success} />
               <Text style={styles.heading}>
                 {prayer?.is_answered ? 'Editar testimonio' : '¡Oración contestada!'}
               </Text>
             </View>
             <Pressable onPress={onClose} disabled={saving} hitSlop={8}>
-              <Ionicons name="close" size={22} color={Colors.textSecondary} />
+              <Ionicons name="close" size={22} color={colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -239,14 +243,14 @@ export function AnswerPrayerModal({
                 accessibilityRole="button"
                 accessibilityLabel="Seleccionar fecha de respuesta en calendario"
               >
-                <Ionicons name="calendar-outline" size={18} color={Colors.success} />
+                <Ionicons name="calendar-outline" size={18} color={colors.success} />
                 <Text style={styles.dateDisplayText}>
                   {formatSelectedDateLong(answeredDate)}
                 </Text>
                 <Ionicons
                   name={calendarOpen ? 'chevron-up' : 'chevron-down'}
                   size={17}
-                  color={Colors.textSecondary}
+                  color={colors.textSecondary}
                 />
               </Pressable>
 
@@ -258,7 +262,7 @@ export function AnswerPrayerModal({
                       onPress={handlePrevMonth}
                       hitSlop={8}
                     >
-                      <Ionicons name="chevron-back" size={18} color={Colors.primary} />
+                      <Ionicons name="chevron-back" size={18} color={colors.primaryText} />
                     </Pressable>
 
                     <Text style={styles.calendarMonthTitle}>
@@ -277,7 +281,7 @@ export function AnswerPrayerModal({
                       <Ionicons
                         name="chevron-forward"
                         size={18}
-                        color={isViewingCurrentMonth ? Colors.border : Colors.primary}
+                        color={isViewingCurrentMonth ? colors.textMuted : colors.primaryText}
                       />
                     </Pressable>
                   </View>
@@ -333,7 +337,7 @@ export function AnswerPrayerModal({
                 value={testimony}
                 onChangeText={setTestimony}
                 placeholder="¿Cómo viste la fidelidad y respuesta de Dios en esta petición?"
-                placeholderTextColor={Colors.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 editable={!saving}
               />
             </View>
@@ -350,10 +354,10 @@ export function AnswerPrayerModal({
               disabled={saving}
             >
               {saving ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={colors.onPrimary} size="small" />
               ) : (
                 <>
-                  <Ionicons name="checkmark-circle-outline" size={17} color="#FFFFFF" />
+                  <Ionicons name="checkmark-circle-outline" size={17} color={colors.onPrimary} />
                   <Text style={styles.confirmBtnText}>Guardar testimonio</Text>
                 </>
               )}
@@ -365,239 +369,244 @@ export function AnswerPrayerModal({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 26, 23, 0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 24,
-    maxHeight: '90%',
-    gap: 12,
-  },
-  scrollContent: {
-    gap: 14,
-    paddingVertical: 2,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  heading: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  prayerPreview: {
-    backgroundColor: '#EDF7F2',
-    borderWidth: 1,
-    borderColor: '#C5E6D6',
-    borderRadius: 12,
-    padding: 12,
-    gap: 4,
-  },
-  prayerPreviewTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  prayerPreviewPassage: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.success,
-  },
-  fieldGroup: {
-    gap: 8,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  quickDatesRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  quickDateChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-  },
-  quickDateChipActive: {
-    backgroundColor: Colors.success,
-    borderColor: Colors.success,
-  },
-  quickDateText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  quickDateTextActive: {
-    color: '#FFFFFF',
-  },
-  dateDisplayBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    backgroundColor: Colors.background,
-  },
-  dateDisplayText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  calendarBox: {
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 12,
-    gap: 10,
-  },
-  calendarHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  monthNavBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthNavBtnDisabled: {
-    opacity: 0.45,
-  },
-  calendarMonthTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  weekdaysRow: {
-    flexDirection: 'row',
-  },
-  weekdayLabel: {
-    width: '14.2857%',
-    textAlign: 'center',
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  daysGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  dayCell: {
-    width: '14.2857%',
-    height: 36,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayCellToday: {
-    borderWidth: 1.5,
-    borderColor: Colors.success,
-  },
-  dayCellSelected: {
-    backgroundColor: Colors.success,
-  },
-  dayCellText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  dayCellTextOutside: {
-    color: '#B5B2AA',
-    fontWeight: '500',
-  },
-  dayCellTextDisabled: {
-    color: '#D4D0C8',
-    fontWeight: '400',
-  },
-  dayCellTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: Colors.background,
-    color: Colors.textPrimary,
-    fontSize: 14,
-  },
-  textArea: {
-    minHeight: 100,
-    textAlignVertical: 'top',
-    lineHeight: 20,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingTop: 4,
-  },
-  cancelBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-  },
-  confirmBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: Colors.success,
-  },
-  confirmBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  btnDisabled: {
-    opacity: 0.55,
-  },
-});
+function createStyles(colors: ThemeColors, isDark: boolean) {
+  const solidSuccessBg = isDark ? colors.primary : colors.success;
+
+  return StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      paddingHorizontal: 18,
+      paddingTop: 18,
+      paddingBottom: 24,
+      maxHeight: '90%',
+      gap: 12,
+    },
+    scrollContent: {
+      gap: 14,
+      paddingVertical: 2,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    heading: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    prayerPreview: {
+      backgroundColor: colors.successSoft,
+      borderWidth: 1,
+      borderColor: colors.successBorder,
+      borderRadius: 12,
+      padding: 12,
+      gap: 4,
+    },
+    prayerPreviewTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    prayerPreviewPassage: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.success,
+    },
+    fieldGroup: {
+      gap: 8,
+    },
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    quickDatesRow: {
+      flexDirection: 'row',
+      gap: 6,
+    },
+    quickDateChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    quickDateChipActive: {
+      backgroundColor: solidSuccessBg,
+      borderColor: solidSuccessBg,
+    },
+    quickDateText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    quickDateTextActive: {
+      color: colors.onPrimary,
+    },
+    dateDisplayBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      backgroundColor: colors.background,
+    },
+    dateDisplayText: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    calendarBox: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 12,
+      gap: 10,
+    },
+    calendarHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    monthNavBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    monthNavBtnDisabled: {
+      opacity: 0.45,
+    },
+    calendarMonthTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    weekdaysRow: {
+      flexDirection: 'row',
+    },
+    weekdayLabel: {
+      width: '14.2857%',
+      textAlign: 'center',
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    daysGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    },
+    dayCell: {
+      width: '14.2857%',
+      height: 36,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dayCellToday: {
+      borderWidth: 1.5,
+      borderColor: colors.success,
+    },
+    dayCellSelected: {
+      backgroundColor: solidSuccessBg,
+    },
+    dayCellText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    dayCellTextOutside: {
+      color: colors.textMuted,
+      fontWeight: '500',
+    },
+    dayCellTextDisabled: {
+      color: colors.textMuted,
+      opacity: 0.45,
+      fontWeight: '400',
+    },
+    dayCellTextSelected: {
+      color: colors.onPrimary,
+      fontWeight: '800',
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      backgroundColor: colors.background,
+      color: colors.textPrimary,
+      fontSize: 14,
+    },
+    textArea: {
+      minHeight: 100,
+      textAlignVertical: 'top',
+      lineHeight: 20,
+    },
+    footerRow: {
+      flexDirection: 'row',
+      gap: 10,
+      paddingTop: 4,
+    },
+    cancelBtn: {
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cancelBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    confirmBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 13,
+      borderRadius: 12,
+      backgroundColor: solidSuccessBg,
+    },
+    confirmBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    btnDisabled: {
+      opacity: 0.55,
+    },
+  });
+}

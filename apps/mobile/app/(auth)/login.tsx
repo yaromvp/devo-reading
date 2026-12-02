@@ -14,12 +14,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -75,7 +78,7 @@ export default function LoginScreen() {
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 placeholder="tu@correo.com"
-                placeholderTextColor={Colors.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
@@ -99,7 +102,7 @@ export default function LoginScreen() {
                   autoComplete="password"
                   textContentType="password"
                   placeholder="Tu contraseña"
-                  placeholderTextColor={Colors.textSecondary}
+                  placeholderTextColor={colors.textSecondary}
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
@@ -118,7 +121,7 @@ export default function LoginScreen() {
                   <Ionicons
                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                     size={20}
-                    color={Colors.textSecondary}
+                    color={colors.textSecondary}
                   />
                 </Pressable>
               </View>
@@ -126,7 +129,7 @@ export default function LoginScreen() {
 
             {errorMessage ? (
               <View style={styles.errorBox}>
-                <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+                <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
                 <Text style={styles.errorText}>{errorMessage}</Text>
               </View>
             ) : null}
@@ -137,7 +140,7 @@ export default function LoginScreen() {
               disabled={submitting}
             >
               {submitting ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <Text style={styles.primaryBtnText}>Iniciar sesión</Text>
               )}
@@ -160,89 +163,91 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.background },
-  flex: { flex: 1 },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 24,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 16,
-  },
-  header: { gap: 6 },
-  title: { fontSize: 28, fontWeight: '700', color: Colors.primary },
-  subtitle: { fontSize: 15, color: Colors.textSecondary, lineHeight: 22 },
-  fieldGroup: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: Colors.background,
-    color: Colors.textPrimary,
-    fontSize: 15,
-  },
-  passwordContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    backgroundColor: Colors.background,
-  },
-  passwordInput: {
-    flex: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: Colors.textPrimary,
-    fontSize: 15,
-  },
-  eyeBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FDF2F2',
-    borderWidth: 1,
-    borderColor: '#F3D0D0',
-    borderRadius: 10,
-    padding: 12,
-  },
-  errorText: {
-    flex: 1,
-    color: Colors.danger,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  primaryBtn: {
-    backgroundColor: Colors.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-  },
-  btnDisabled: { opacity: 0.7 },
-  primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    paddingTop: 4,
-  },
-  footerText: { color: Colors.textSecondary, fontSize: 14 },
-  footerLink: { color: Colors.primary, fontWeight: '700', fontSize: 14 },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    safeArea: { flex: 1, backgroundColor: colors.background },
+    flex: { flex: 1 },
+    scrollContent: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      padding: 24,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      padding: 24,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 16,
+    },
+    header: { gap: 6 },
+    title: { fontSize: 28, fontWeight: '700', color: colors.primaryText },
+    subtitle: { fontSize: 15, color: colors.textSecondary, lineHeight: 22 },
+    fieldGroup: { gap: 6 },
+    label: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      backgroundColor: colors.background,
+      color: colors.textPrimary,
+      fontSize: 15,
+    },
+    passwordContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      backgroundColor: colors.background,
+    },
+    passwordInput: {
+      flex: 1,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      color: colors.textPrimary,
+      fontSize: 15,
+    },
+    eyeBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+    },
+    errorBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      borderRadius: 10,
+      padding: 12,
+    },
+    errorText: {
+      flex: 1,
+      color: colors.danger,
+      fontSize: 13,
+      lineHeight: 18,
+    },
+    primaryBtn: {
+      backgroundColor: colors.primary,
+      paddingVertical: 14,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+    },
+    btnDisabled: { opacity: 0.7 },
+    primaryBtnText: { color: colors.onPrimary, fontWeight: '700', fontSize: 15 },
+    footerRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 6,
+      paddingTop: 4,
+    },
+    footerText: { color: colors.textSecondary, fontSize: 14 },
+    footerLink: { color: colors.primaryText, fontWeight: '700', fontSize: 14 },
+  });
+}

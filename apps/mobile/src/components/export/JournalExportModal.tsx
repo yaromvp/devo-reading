@@ -21,13 +21,14 @@ import {
   type PrayerFilterStatus,
   type PrayerRequest,
 } from '@reading-devo/shared';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   copyJournalMarkdownToClipboard,
   exportJournalAsMarkdown,
   exportJournalAsPdf,
   fetchExportSourceData,
 } from '@/services/exportService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 interface JournalExportModalProps {
   visible: boolean;
@@ -76,6 +77,8 @@ export function JournalExportModal({
   defaultIncludePrayers = true,
   onClose,
 }: JournalExportModalProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const todayIso = useMemo(() => getLocalDateString(), [visible]);
   const initialDateParts = useMemo(
     () =>
@@ -230,7 +233,7 @@ export function JournalExportModal({
             </Text>
           </View>
           <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={8}>
-            <Ionicons name="close" size={22} color={Colors.textPrimary} />
+            <Ionicons name="close" size={22} color={colors.textPrimary} />
           </Pressable>
         </View>
 
@@ -265,7 +268,7 @@ export function JournalExportModal({
                   onPress={() => stepCustomMonth(-1)}
                   hitSlop={6}
                 >
-                  <Ionicons name="chevron-back" size={18} color={Colors.primary} />
+                  <Ionicons name="chevron-back" size={18} color={colors.primaryText} />
                 </Pressable>
                 <Text style={styles.monthStepperText}>
                   {MONTHS_ES[customMonthIndex]} {customYear}
@@ -275,7 +278,7 @@ export function JournalExportModal({
                   onPress={() => stepCustomMonth(1)}
                   hitSlop={6}
                 >
-                  <Ionicons name="chevron-forward" size={18} color={Colors.primary} />
+                  <Ionicons name="chevron-forward" size={18} color={colors.primaryText} />
                 </Pressable>
               </View>
             ) : null}
@@ -295,8 +298,8 @@ export function JournalExportModal({
               <Switch
                 value={includeSoapNotes}
                 onValueChange={setIncludeSoapNotes}
-                trackColor={{ false: Colors.border, true: '#9FC2B4' }}
-                thumbColor={includeSoapNotes ? Colors.primary : '#F4F4F4'}
+                trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
+                thumbColor={includeSoapNotes ? colors.primaryText : colors.switchThumbInactive}
               />
             </View>
 
@@ -306,8 +309,8 @@ export function JournalExportModal({
                 <Switch
                   value={favoritesOnly}
                   onValueChange={setFavoritesOnly}
-                  trackColor={{ false: Colors.border, true: '#DFC197' }}
-                  thumbColor={favoritesOnly ? Colors.accent : '#F4F4F4'}
+                  trackColor={{ false: colors.switchTrackFalse, true: colors.accentBorder }}
+                  thumbColor={favoritesOnly ? colors.accent : colors.switchThumbInactive}
                 />
               </View>
             ) : null}
@@ -324,8 +327,8 @@ export function JournalExportModal({
               <Switch
                 value={includePrayers}
                 onValueChange={setIncludePrayers}
-                trackColor={{ false: Colors.border, true: '#9FC2B4' }}
-                thumbColor={includePrayers ? Colors.primary : '#F4F4F4'}
+                trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
+                thumbColor={includePrayers ? colors.primaryText : colors.switchThumbInactive}
               />
             </View>
 
@@ -355,12 +358,12 @@ export function JournalExportModal({
           <View style={styles.summaryCard}>
             <View style={styles.summaryHeader}>
               <View style={styles.summaryTitleRow}>
-                <Ionicons name="document-text-outline" size={18} color={Colors.primary} />
+                <Ionicons name="document-text-outline" size={18} color={colors.primaryText} />
                 <Text style={styles.summaryTitle}>Vista previa del respaldo</Text>
               </View>
               {fromCache ? (
                 <View style={styles.cachePill}>
-                  <Ionicons name="cloud-offline-outline" size={12} color="#8A5A12" />
+                  <Ionicons name="cloud-offline-outline" size={12} color={colors.warningText} />
                   <Text style={styles.cachePillText}>Desde caché local</Text>
                 </View>
               ) : null}
@@ -368,7 +371,7 @@ export function JournalExportModal({
 
             {loadingSource ? (
               <View style={styles.loadingRow}>
-                <ActivityIndicator size="small" color={Colors.primary} />
+                <ActivityIndicator size="small" color={colors.primaryText} />
                 <Text style={styles.loadingText}>Preparando tus notas y oraciones...</Text>
               </View>
             ) : (
@@ -421,12 +424,22 @@ export function JournalExportModal({
                     : 'checkmark-circle-outline'
                 }
                 size={18}
-                color={feedback.type === 'error' ? Colors.danger : Colors.success}
+                color={
+                  feedback.type === 'error'
+                    ? colors.danger
+                    : feedback.type === 'info'
+                      ? colors.primaryText
+                      : colors.success
+                }
               />
               <Text
                 style={[
                   styles.feedbackText,
-                  feedback.type === 'error' && styles.feedbackTextError,
+                  feedback.type === 'error'
+                    ? styles.feedbackTextError
+                    : feedback.type === 'info'
+                      ? styles.feedbackTextInfo
+                      : null,
                 ]}
               >
                 {feedback.text}
@@ -442,10 +455,10 @@ export function JournalExportModal({
               onPress={() => void handleExport('pdf')}
             >
               {exportingFormat === 'pdf' ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <>
-                  <Ionicons name="document-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name="document-outline" size={18} color={colors.onPrimary} />
                   <Text style={styles.primaryBtnText}>Exportar como PDF</Text>
                 </>
               )}
@@ -457,10 +470,10 @@ export function JournalExportModal({
               onPress={() => void handleExport('md')}
             >
               {exportingFormat === 'md' ? (
-                <ActivityIndicator color={Colors.primary} />
+                <ActivityIndicator color={colors.primaryText} />
               ) : (
                 <>
-                  <Ionicons name="download-outline" size={18} color={Colors.primary} />
+                  <Ionicons name="download-outline" size={18} color={colors.primaryText} />
                   <Text style={styles.secondaryBtnText}>Exportar Markdown (.md)</Text>
                 </>
               )}
@@ -472,10 +485,10 @@ export function JournalExportModal({
               onPress={() => void handleExport('copy')}
             >
               {exportingFormat === 'copy' ? (
-                <ActivityIndicator color={Colors.textSecondary} />
+                <ActivityIndicator color={colors.textSecondary} />
               ) : (
                 <>
-                  <Ionicons name="copy-outline" size={16} color={Colors.textSecondary} />
+                  <Ionicons name="copy-outline" size={16} color={colors.textSecondary} />
                   <Text style={styles.ghostBtnText}>Copiar texto Markdown</Text>
                 </>
               )}
@@ -483,7 +496,7 @@ export function JournalExportModal({
           </View>
 
           <View style={styles.privacyNote}>
-            <Ionicons name="lock-closed-outline" size={14} color={Colors.textSecondary} />
+            <Ionicons name="lock-closed-outline" size={14} color={colors.textSecondary} />
             <Text style={styles.privacyText}>
               Tus reflexiones SOAP y peticiones de oración son estrictamente privadas. Este respaldo
               se genera únicamente en tu dispositivo.
@@ -495,350 +508,355 @@ export function JournalExportModal({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    gap: 12,
-  },
-  headerText: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    padding: 16,
-    gap: 14,
-    paddingBottom: 34,
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 15,
-    gap: 12,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-  },
-  chipSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  chipTextSelected: {
-    color: '#FFFFFF',
-  },
-  monthStepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  monthStepBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthStepperText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  toggleCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  toggleTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  toggleHint: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 17,
-  },
-  subToggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.background,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 10,
-  },
-  subToggleLabel: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  subFilterRow: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surfaceMuted,
-    borderRadius: 10,
-    padding: 3,
-    gap: 4,
-  },
-  miniPill: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  miniPillSelected: {
-    backgroundColor: Colors.surface,
-  },
-  miniPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  miniPillTextSelected: {
-    color: Colors.primary,
-    fontWeight: '700',
-  },
-  summaryCard: {
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#C5DCD2',
-    padding: 15,
-    gap: 10,
-  },
-  summaryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  summaryTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  summaryTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  cachePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FDF5E7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  cachePillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#8A5A12',
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 6,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  summaryPeriod: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  metricBox: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#D4E4DC',
-    alignItems: 'center',
-  },
-  metricNumber: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  metricLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  emptyWarning: {
-    fontSize: 12,
-    color: '#8A5A12',
-    lineHeight: 17,
-    fontWeight: '600',
-  },
-  feedbackBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-  },
-  feedbackSuccess: {
-    backgroundColor: '#EDF7F2',
-    borderColor: '#C5E6D6',
-  },
-  feedbackInfo: {
-    backgroundColor: Colors.primaryLight,
-    borderColor: '#C5DCD2',
-  },
-  feedbackError: {
-    backgroundColor: '#FDF2F2',
-    borderColor: '#F3D0D0',
-  },
-  feedbackText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.success,
-    lineHeight: 18,
-  },
-  feedbackTextError: {
-    color: Colors.danger,
-  },
-  actionsBlock: {
-    gap: 10,
-  },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-    minHeight: 48,
-  },
-  primaryBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  secondaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    paddingVertical: 13,
-    borderRadius: 12,
-    minHeight: 48,
-  },
-  secondaryBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  ghostBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    backgroundColor: Colors.surfaceMuted,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  ghostBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  btnDisabled: {
-    opacity: 0.5,
-  },
-  privacyNote: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 7,
-    paddingHorizontal: 4,
-  },
-  privacyText: {
-    flex: 1,
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 17,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 18,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: 12,
+    },
+    headerText: {
+      flex: 1,
+      gap: 2,
+    },
+    title: {
+      fontSize: 19,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    subtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    content: {
+      padding: 16,
+      gap: 14,
+      paddingBottom: 34,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 15,
+      gap: 12,
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    chipsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    chip: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    chipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    chipText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    chipTextSelected: {
+      color: colors.onPrimary,
+    },
+    monthStepper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+    },
+    monthStepBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 9,
+      backgroundColor: colors.primaryLight,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    monthStepperText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    toggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    toggleCopy: {
+      flex: 1,
+      gap: 2,
+    },
+    toggleTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    toggleHint: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      lineHeight: 17,
+    },
+    subToggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.background,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 10,
+    },
+    subToggleLabel: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    subFilterRow: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 10,
+      padding: 3,
+      gap: 4,
+    },
+    miniPill: {
+      flex: 1,
+      paddingVertical: 7,
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    miniPillSelected: {
+      backgroundColor: colors.surface,
+    },
+    miniPillText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    miniPillTextSelected: {
+      color: colors.primaryText,
+      fontWeight: '700',
+    },
+    summaryCard: {
+      backgroundColor: colors.primaryLight,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+      padding: 15,
+      gap: 10,
+    },
+    summaryHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    summaryTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+    },
+    summaryTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    cachePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.warningSoft,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    cachePillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.warningText,
+    },
+    loadingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 6,
+    },
+    loadingText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    summaryPeriod: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    metricsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    metricBox: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+      alignItems: 'center',
+    },
+    metricNumber: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: colors.primaryText,
+    },
+    metricLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    emptyWarning: {
+      fontSize: 12,
+      color: colors.warningText,
+      lineHeight: 17,
+      fontWeight: '600',
+    },
+    feedbackBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 12,
+    },
+    feedbackSuccess: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    feedbackInfo: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryBorder,
+    },
+    feedbackError: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    feedbackText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.success,
+      lineHeight: 18,
+    },
+    feedbackTextInfo: {
+      color: colors.primaryText,
+    },
+    feedbackTextError: {
+      color: colors.danger,
+    },
+    actionsBlock: {
+      gap: 10,
+    },
+    primaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primary,
+      paddingVertical: 14,
+      borderRadius: 12,
+      minHeight: 48,
+    },
+    primaryBtnText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    secondaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.primaryText,
+      paddingVertical: 13,
+      borderRadius: 12,
+      minHeight: 48,
+    },
+    secondaryBtnText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    ghostBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      backgroundColor: colors.surfaceMuted,
+      paddingVertical: 12,
+      borderRadius: 12,
+    },
+    ghostBtnText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    btnDisabled: {
+      opacity: 0.5,
+    },
+    privacyNote: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 7,
+      paddingHorizontal: 4,
+    },
+    privacyText: {
+      flex: 1,
+      fontSize: 12,
+      color: colors.textSecondary,
+      lineHeight: 17,
+    },
+  });
+}

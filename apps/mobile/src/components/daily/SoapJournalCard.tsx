@@ -14,7 +14,8 @@ import {
   type DevotionalNote,
 } from '@reading-devo/shared';
 import { SUGGESTED_SOAP_TAGS } from '@/services/readingService';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 export interface SoapFeedback {
   type: 'success' | 'error';
@@ -84,6 +85,9 @@ export function SoapJournalCard({
   onSubmit,
   onCreatePrayerFromSoap,
 }: SoapJournalCardProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const [customTagInput, setCustomTagInput] = useState('');
 
   const hasTag = (candidate: string) => {
@@ -123,7 +127,7 @@ export function SoapJournalCard({
         <View style={styles.headerLeft}>
           <Text style={styles.cardTitle}>Diario Devocional (SOAP)</Text>
           <View style={styles.privacyRow}>
-            <Ionicons name="lock-closed-outline" size={13} color={Colors.textSecondary} />
+            <Ionicons name="lock-closed-outline" size={13} color={colors.textSecondary} />
             <Text style={styles.privacyHint}>
               100% privado — solo tú puedes ver tus notas.
             </Text>
@@ -139,7 +143,7 @@ export function SoapJournalCard({
           <Ionicons
             name={isFavorite ? 'star' : 'star-outline'}
             size={20}
-            color={isFavorite ? Colors.accent : Colors.textSecondary}
+            color={isFavorite ? colors.accent : colors.textSecondary}
           />
         </Pressable>
       </View>
@@ -148,7 +152,7 @@ export function SoapJournalCard({
       {editingNote ? (
         <View style={styles.editingBanner}>
           <View style={styles.editingBannerLeft}>
-            <Ionicons name="create-outline" size={16} color={Colors.accent} />
+            <Ionicons name="create-outline" size={16} color={colors.accent} />
             <Text style={styles.editingBannerText}>
               Editando nota del {formatShortDate(editingNote.note_date)}
             </Text>
@@ -182,7 +186,7 @@ export function SoapJournalCard({
             onPress={onOpenPassageBookPicker}
             disabled={saving}
           >
-            <Ionicons name="book-outline" size={16} color={Colors.primary} />
+            <Ionicons name="book-outline" size={16} color={colors.primaryText} />
             <Text
               style={[
                 styles.passageBookText,
@@ -192,7 +196,7 @@ export function SoapJournalCard({
             >
               {linkedBook ? linkedBook.name : 'Elegir libro...'}
             </Text>
-            <Ionicons name="chevron-down" size={15} color={Colors.textSecondary} />
+            <Ionicons name="chevron-down" size={15} color={colors.textSecondary} />
           </Pressable>
 
           {linkedBook ? (
@@ -203,7 +207,7 @@ export function SoapJournalCard({
               value={linkedChapter}
               onChangeText={(text) => onChangeLinkedChapter(text.replace(/[^0-9]/g, ''))}
               placeholder={`Cap (1-${linkedBook.chapters})`}
-              placeholderTextColor={Colors.textSecondary}
+              placeholderTextColor={colors.textSecondary}
               editable={!saving}
             />
           ) : null}
@@ -225,7 +229,7 @@ export function SoapJournalCard({
           value={scripture}
           onChangeText={onChangeScripture}
           placeholder="Escribe el versículo o frase bíblica que te habló hoy..."
-          placeholderTextColor={Colors.textSecondary}
+          placeholderTextColor={colors.textSecondary}
           editable={!saving}
         />
       </View>
@@ -245,7 +249,7 @@ export function SoapJournalCard({
           value={observation}
           onChangeText={onChangeObservation}
           placeholder="¿Qué dice el pasaje? ¿Qué enseña sobre Dios o sobre el ser humano?"
-          placeholderTextColor={Colors.textSecondary}
+          placeholderTextColor={colors.textSecondary}
           editable={!saving}
         />
       </View>
@@ -254,7 +258,7 @@ export function SoapJournalCard({
       <View style={styles.soapField}>
         <View style={styles.soapLabelRow}>
           <View style={[styles.soapBadge, styles.badgeA]}>
-            <Text style={styles.soapBadgeText}>A</Text>
+            <Text style={[styles.soapBadgeText, styles.soapBadgeTextAccent]}>A</Text>
           </View>
           <Text style={styles.soapFieldTitle}>Aplicación</Text>
           <Text style={styles.optionalBadge}>Opcional</Text>
@@ -265,7 +269,7 @@ export function SoapJournalCard({
           value={application}
           onChangeText={onChangeApplication}
           placeholder="¿Cómo puedes aplicar esta verdad en tu vida hoy?"
-          placeholderTextColor={Colors.textSecondary}
+          placeholderTextColor={colors.textSecondary}
           editable={!saving}
         />
       </View>
@@ -285,7 +289,7 @@ export function SoapJournalCard({
           value={prayer}
           onChangeText={onChangePrayer}
           placeholder="Escribe una breve oración en respuesta a la Palabra..."
-          placeholderTextColor={Colors.textSecondary}
+          placeholderTextColor={colors.textSecondary}
           editable={!saving}
         />
         {onCreatePrayerFromSoap ? (
@@ -295,7 +299,7 @@ export function SoapJournalCard({
             disabled={saving}
             hitSlop={6}
           >
-            <Ionicons name="heart-outline" size={14} color={Colors.primary} />
+            <Ionicons name="heart-outline" size={14} color={colors.primaryText} />
             <Text style={styles.prayerShortcutText}>
               Llevar al Cuaderno de Oración
             </Text>
@@ -331,7 +335,7 @@ export function SoapJournalCard({
               disabled={saving}
             >
               <Text style={[styles.tagChipText, styles.tagChipTextActive]}>{tag}</Text>
-              <Ionicons name="close" size={13} color="#FFFFFF" />
+              <Ionicons name="close" size={13} color={colors.onPrimary} />
             </Pressable>
           ))}
         </View>
@@ -340,7 +344,7 @@ export function SoapJournalCard({
           <TextInput
             style={styles.customTagInput}
             placeholder="Agregar etiqueta personalizada..."
-            placeholderTextColor={Colors.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={customTagInput}
             onChangeText={setCustomTagInput}
             onSubmitEditing={addCustomTag}
@@ -353,7 +357,7 @@ export function SoapJournalCard({
             onPress={addCustomTag}
             disabled={saving || !customTagInput.trim()}
           >
-            <Ionicons name="add" size={18} color={Colors.primary} />
+            <Ionicons name="add" size={18} color={colors.primaryText} />
             <Text style={styles.addTagBtnText}>Añadir</Text>
           </Pressable>
         </View>
@@ -374,7 +378,7 @@ export function SoapJournalCard({
                 : 'alert-circle-outline'
             }
             size={18}
-            color={feedback.type === 'success' ? Colors.success : Colors.danger}
+            color={feedback.type === 'success' ? colors.success : colors.danger}
           />
           <Text
             style={[
@@ -396,13 +400,13 @@ export function SoapJournalCard({
         disabled={saving}
       >
         {saving ? (
-          <ActivityIndicator color="#FFFFFF" />
+          <ActivityIndicator color={colors.onPrimary} />
         ) : (
           <>
             <Ionicons
               name={editingNote ? 'save-outline' : 'journal-outline'}
               size={18}
-              color="#FFFFFF"
+              color={colors.onPrimary}
             />
             <Text style={styles.primaryBtnText}>
               {editingNote ? 'Actualizar reflexión SOAP' : 'Guardar reflexión SOAP'}
@@ -414,309 +418,314 @@ export function SoapJournalCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 14,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  headerLeft: {
-    flex: 1,
-    gap: 4,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  privacyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  privacyHint: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-  },
-  favoriteBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  favoriteBtnActive: {
-    backgroundColor: '#F7EBD9',
-  },
-  editingBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FBF3E8',
-    borderWidth: 1,
-    borderColor: '#EBD3B4',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  editingBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  editingBannerText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  cancelEditText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  passageBox: {
-    gap: 8,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 12,
-  },
-  passageHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  quickLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  clearLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.danger,
-  },
-  passageControlsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  passageBookBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: Colors.surface,
-  },
-  passageBookText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  passageBookPlaceholder: {
-    color: Colors.textSecondary,
-    fontWeight: '400',
-  },
-  passageChapterInput: {
-    width: 104,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: Colors.surface,
-    color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  soapField: {
-    gap: 6,
-  },
-  soapLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  soapBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeS: { backgroundColor: Colors.primary },
-  badgeO: { backgroundColor: '#3E6B5C' },
-  badgeA: { backgroundColor: Colors.accent },
-  badgeP: { backgroundColor: '#6D5D7A' },
-  soapBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  soapFieldTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    flex: 1,
-  },
-  requiredBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.accent,
-  },
-  optionalBadge: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: Colors.textSecondary,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: Colors.background,
-    color: Colors.textPrimary,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  textAreaSmall: {
-    minHeight: 72,
-    textAlignVertical: 'top',
-  },
-  textArea: {
-    minHeight: 92,
-    textAlignVertical: 'top',
-  },
-  prayerShortcutBtn: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: Colors.primaryLight,
-    marginTop: 2,
-  },
-  prayerShortcutText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  tagsSection: {
-    gap: 10,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  tagChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-  },
-  tagChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  customTagChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  tagChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  tagChipTextActive: {
-    color: '#FFFFFF',
-  },
-  customTagRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  customTagInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    backgroundColor: Colors.background,
-    color: Colors.textPrimary,
-    fontSize: 14,
-  },
-  addTagBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: Colors.primaryLight,
-  },
-  addTagBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  feedbackBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-  },
-  feedbackSuccess: { backgroundColor: '#EDF7F2', borderColor: '#C5E6D6' },
-  feedbackError: { backgroundColor: '#FDF2F2', borderColor: '#F3D0D0' },
-  feedbackText: { flex: 1, fontSize: 13, lineHeight: 18 },
-  feedbackTextSuccess: { color: Colors.success },
-  feedbackTextError: { color: Colors.danger },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-    minHeight: 48,
-  },
-  primaryBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  btnDisabled: {
-    opacity: 0.5,
-  },
-});
+function createStyles(colors: ThemeColors, isDark: boolean) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 14,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    headerLeft: {
+      flex: 1,
+      gap: 4,
+    },
+    cardTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    privacyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    privacyHint: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    favoriteBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    favoriteBtnActive: {
+      backgroundColor: colors.accentSoft,
+    },
+    editingBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+    },
+    editingBannerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    editingBannerText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    cancelEditText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    passageBox: {
+      gap: 8,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      padding: 12,
+    },
+    passageHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    quickLink: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    clearLink: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.danger,
+    },
+    passageControlsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    passageBookBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+    },
+    passageBookText: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    passageBookPlaceholder: {
+      color: colors.textSecondary,
+      fontWeight: '400',
+    },
+    passageChapterInput: {
+      width: 104,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+      color: colors.textPrimary,
+      fontSize: 14,
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+    soapField: {
+      gap: 6,
+    },
+    soapLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    soapBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: 7,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeS: { backgroundColor: colors.primary },
+    badgeO: { backgroundColor: '#3E6B5C' },
+    badgeA: { backgroundColor: colors.accent },
+    badgeP: { backgroundColor: '#6D5D7A' },
+    soapBadgeText: {
+      color: colors.onPrimary,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    soapBadgeTextAccent: {
+      color: isDark ? colors.background : colors.onPrimary,
+    },
+    soapFieldTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      flex: 1,
+    },
+    requiredBadge: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accent,
+    },
+    optionalBadge: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: colors.textSecondary,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      backgroundColor: colors.background,
+      color: colors.textPrimary,
+      fontSize: 14,
+      lineHeight: 20,
+    },
+    textAreaSmall: {
+      minHeight: 72,
+      textAlignVertical: 'top',
+    },
+    textArea: {
+      minHeight: 92,
+      textAlignVertical: 'top',
+    },
+    prayerShortcutBtn: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.primaryLight,
+      marginTop: 2,
+    },
+    prayerShortcutText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    tagsSection: {
+      gap: 10,
+    },
+    chipsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    tagChip: {
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    tagChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    customTagChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    tagChipText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    tagChipTextActive: {
+      color: colors.onPrimary,
+    },
+    customTagRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    customTagInput: {
+      flex: 1,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      backgroundColor: colors.background,
+      color: colors.textPrimary,
+      fontSize: 14,
+    },
+    addTagBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      backgroundColor: colors.primaryLight,
+    },
+    addTagBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    feedbackBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderRadius: 10,
+      padding: 10,
+    },
+    feedbackSuccess: { backgroundColor: colors.successSoft, borderColor: colors.successBorder },
+    feedbackError: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder },
+    feedbackText: { flex: 1, fontSize: 13, lineHeight: 18 },
+    feedbackTextSuccess: { color: colors.success },
+    feedbackTextError: { color: colors.danger },
+    primaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primary,
+      paddingVertical: 14,
+      borderRadius: 12,
+      minHeight: 48,
+    },
+    primaryBtnText: {
+      color: colors.onPrimary,
+      fontWeight: '700',
+      fontSize: 15,
+    },
+    btnDisabled: {
+      opacity: 0.5,
+    },
+  });
+}

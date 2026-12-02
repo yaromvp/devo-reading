@@ -15,7 +15,8 @@ import {
   type DailyLog,
   type PlanPortionChapterItem,
 } from '@reading-devo/shared';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 
 export interface PlanUndoAdvanceInfo {
   enrollmentId: string;
@@ -74,6 +75,9 @@ export function ActivePlanCard({
   onUseForSoap,
   onOpenReader,
 }: ActivePlanCardProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const currentState = useMemo(() => {
     if (activePlans.length === 0) return null;
     if (selectedPlanId) {
@@ -115,10 +119,10 @@ export function ActivePlanCard({
         size={18}
         color={
           feedback.type === 'error'
-            ? Colors.danger
+            ? colors.danger
             : feedback.type === 'info'
-              ? Colors.primary
-              : Colors.success
+              ? colors.primaryText
+              : colors.success
         }
       />
       <View style={styles.feedbackBody}>
@@ -141,10 +145,10 @@ export function ActivePlanCard({
             disabled={undoingAdvance}
           >
             {undoingAdvance ? (
-              <ActivityIndicator size="small" color={Colors.primary} />
+              <ActivityIndicator size="small" color={colors.primaryText} />
             ) : (
               <>
-                <Ionicons name="arrow-undo-outline" size={13} color={Colors.primary} />
+                <Ionicons name="arrow-undo-outline" size={13} color={colors.primaryText} />
                 <Text style={styles.undoBtnText}>Deshacer</Text>
               </>
             )}
@@ -152,7 +156,7 @@ export function ActivePlanCard({
         ) : null}
       </View>
       <Pressable onPress={onDismissFeedback} hitSlop={8}>
-        <Ionicons name="close" size={16} color={Colors.textSecondary} />
+        <Ionicons name="close" size={16} color={colors.textSecondary} />
       </Pressable>
     </View>
   ) : null;
@@ -161,7 +165,7 @@ export function ActivePlanCard({
     return (
       <View style={styles.card}>
         <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={Colors.primary} />
+          <ActivityIndicator size="small" color={colors.primaryText} />
           <Text style={styles.loadingText}>Cargando tu plan diario...</Text>
         </View>
       </View>
@@ -174,7 +178,7 @@ export function ActivePlanCard({
         {feedbackBanner}
         <View style={styles.emptyHeader}>
           <View style={styles.emptyIconBox}>
-            <Ionicons name="layers-outline" size={22} color={Colors.primary} />
+            <Ionicons name="layers-outline" size={22} color={colors.primaryText} />
           </View>
           <View style={styles.emptyTitleGroup}>
             <Text style={styles.cardTitle}>Aún no tienes un plan activo</Text>
@@ -186,7 +190,7 @@ export function ActivePlanCard({
 
         <View style={styles.emptyActions}>
           <Pressable style={styles.primaryBtn} onPress={onExplorePlans}>
-            <Ionicons name="compass-outline" size={16} color="#FFFFFF" />
+            <Ionicons name="compass-outline" size={16} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Explorar catálogo</Text>
           </Pressable>
           <Pressable style={styles.secondaryBtn} onPress={onSwitchToFree}>
@@ -253,7 +257,7 @@ export function ActivePlanCard({
               <Text style={styles.planTitle} numberOfLines={2}>
                 {currentState.plan.title}
               </Text>
-              <Ionicons name="chevron-forward" size={16} color={Colors.textSecondary} />
+              <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
             </View>
             <Text style={styles.dayCounter}>
               Día {currentState.enrollment.current_day} de {currentState.plan.total_days} •{' '}
@@ -325,12 +329,12 @@ export function ActivePlanCard({
                       accessibilityState={{ checked: isChecked }}
                     >
                       {isBusy ? (
-                        <ActivityIndicator size="small" color={Colors.primary} />
+                        <ActivityIndicator size="small" color={colors.primaryText} />
                       ) : (
                         <Ionicons
                           name={isChecked ? 'checkbox' : 'square-outline'}
                           size={24}
-                          color={isChecked ? Colors.success : Colors.primary}
+                          color={isChecked ? colors.success : colors.primaryText}
                         />
                       )}
                       <View style={styles.checkTextGroup}>
@@ -363,7 +367,7 @@ export function ActivePlanCard({
                           hitSlop={6}
                           accessibilityLabel={`Leer ${item.label}`}
                         >
-                          <Ionicons name="book-outline" size={15} color={Colors.accent} />
+                          <Ionicons name="book-outline" size={15} color={colors.accentText} />
                           <Text style={styles.readLinkText}>Leer</Text>
                         </Pressable>
                       ) : null}
@@ -374,7 +378,7 @@ export function ActivePlanCard({
                         hitSlop={6}
                         accessibilityLabel={`Reflexionar en SOAP sobre ${item.label}`}
                       >
-                        <Ionicons name="create-outline" size={15} color={Colors.primary} />
+                        <Ionicons name="create-outline" size={15} color={colors.primaryText} />
                         <Text style={styles.soapLinkText}>SOAP</Text>
                       </Pressable>
                     </View>
@@ -389,339 +393,342 @@ export function ActivePlanCard({
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    gap: 12,
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 14,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  feedbackBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  feedbackSuccess: {
-    backgroundColor: '#E8F5EE',
-    borderColor: '#C2E3D0',
-  },
-  feedbackError: {
-    backgroundColor: '#FCECEC',
-    borderColor: '#F3C7C7',
-  },
-  feedbackInfo: {
-    backgroundColor: Colors.primaryLight,
-    borderColor: '#CBE0D7',
-  },
-  feedbackBody: {
-    flex: 1,
-    gap: 6,
-  },
-  feedbackText: {
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  feedbackSuccessText: {
-    color: Colors.success,
-  },
-  feedbackErrorText: {
-    color: Colors.danger,
-  },
-  feedbackInfoText: {
-    color: Colors.primary,
-  },
-  undoBtn: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.surface,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  undoBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  emptyHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  emptyIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitleGroup: {
-    flex: 1,
-    gap: 4,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  cardBody: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 19,
-  },
-  emptyActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 10,
-  },
-  primaryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  secondaryBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 10,
-  },
-  secondaryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  switcherBlock: {
-    gap: 6,
-  },
-  switcherLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  switcherRow: {
-    gap: 8,
-  },
-  planPill: {
-    maxWidth: 210,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 2,
-  },
-  planPillActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  planPillTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  planPillTitleActive: {
-    color: '#FFFFFF',
-  },
-  planPillMeta: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  planPillMetaActive: {
-    color: '#D5E7DF',
-  },
-  planHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  planTitleGroup: {
-    flex: 1,
-    gap: 4,
-  },
-  planTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  planTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    lineHeight: 22,
-  },
-  dayCounter: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.accent,
-  },
-  progressTrack: {
-    height: 7,
-    borderRadius: 999,
-    backgroundColor: Colors.surfaceMuted,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: Colors.primary,
-  },
-  devotionalBox: {
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 6,
-  },
-  devotionalTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  devotionalText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 19,
-  },
-  memoryVerse: {
-    fontSize: 13,
-    fontStyle: 'italic',
-    color: Colors.primary,
-    lineHeight: 19,
-  },
-  portionsSection: {
-    gap: 10,
-  },
-  portionsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  portionsTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  portionsCount: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  checklist: {
-    gap: 8,
-  },
-  checkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-  },
-  checkRowChecked: {
-    backgroundColor: '#EDF6F1',
-    borderColor: '#C2E3D0',
-  },
-  checkRowMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  checkTextGroup: {
-    flex: 1,
-    gap: 2,
-  },
-  checkLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  checkLabelChecked: {
-    color: Colors.success,
-    textDecorationLine: 'line-through',
-  },
-  checkSub: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  rowActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  readLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#F7EBD9',
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  readLinkText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#8D5828',
-  },
-  soapLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  soapLinkText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    wrapper: {
+      gap: 12,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 14,
+    },
+    loadingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 8,
+    },
+    loadingText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    feedbackBanner: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    feedbackSuccess: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    feedbackError: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    feedbackInfo: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryBorder,
+    },
+    feedbackBody: {
+      flex: 1,
+      gap: 6,
+    },
+    feedbackText: {
+      fontSize: 13,
+      fontWeight: '600',
+      lineHeight: 18,
+    },
+    feedbackSuccessText: {
+      color: colors.success,
+    },
+    feedbackErrorText: {
+      color: colors.danger,
+    },
+    feedbackInfoText: {
+      color: colors.primaryText,
+    },
+    undoBtn: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    undoBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    emptyHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+    },
+    emptyIconBox: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.primaryLight,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyTitleGroup: {
+      flex: 1,
+      gap: 4,
+    },
+    cardTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    cardBody: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 19,
+    },
+    emptyActions: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    primaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 16,
+      paddingVertical: 11,
+      borderRadius: 10,
+    },
+    primaryBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    secondaryBtn: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      borderRadius: 10,
+    },
+    secondaryBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    switcherBlock: {
+      gap: 6,
+    },
+    switcherLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
+    },
+    switcherRow: {
+      gap: 8,
+    },
+    planPill: {
+      maxWidth: 210,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 2,
+    },
+    planPillActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    planPillTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    planPillTitleActive: {
+      color: colors.onPrimary,
+    },
+    planPillMeta: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    planPillMetaActive: {
+      color: colors.onPrimary,
+      opacity: 0.82,
+    },
+    planHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    planTitleGroup: {
+      flex: 1,
+      gap: 4,
+    },
+    planTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    planTitle: {
+      flex: 1,
+      fontSize: 17,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      lineHeight: 22,
+    },
+    dayCounter: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.accent,
+    },
+    progressTrack: {
+      height: 7,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 999,
+      backgroundColor: colors.primary,
+    },
+    devotionalBox: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 6,
+    },
+    devotionalTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    devotionalText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 19,
+    },
+    memoryVerse: {
+      fontSize: 13,
+      fontStyle: 'italic',
+      color: colors.primaryText,
+      lineHeight: 19,
+    },
+    portionsSection: {
+      gap: 10,
+    },
+    portionsHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    portionsTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    portionsCount: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    checklist: {
+      gap: 8,
+    },
+    checkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 11,
+    },
+    checkRowChecked: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+    },
+    checkRowMain: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    checkTextGroup: {
+      flex: 1,
+      gap: 2,
+    },
+    checkLabel: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    checkLabelChecked: {
+      color: colors.success,
+      textDecorationLine: 'line-through',
+    },
+    checkSub: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    rowActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    readLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.accentSoft,
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    readLinkText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accentText,
+    },
+    soapLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    soapLinkText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+  });
+}

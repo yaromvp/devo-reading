@@ -15,6 +15,7 @@ import {
   formatReminderTimeDisplay,
   shiftReminderTime,
 } from '@reading-devo/shared';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   cancelDailyReadingReminders,
   getReminderRuntimeInfo,
@@ -23,7 +24,7 @@ import {
   type ReminderRuntimeInfo,
 } from '@/services/notificationService';
 import { isValidReminderTime, normalizeReminderTime } from '@/services/profileService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 interface DailyReminderCardProps {
   savedReminderTime?: string | null;
@@ -40,6 +41,8 @@ export function DailyReminderCard({
   disabled = false,
   onSaveReminderTime,
 }: DailyReminderCardProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const normalizedSaved = normalizeReminderTime(savedReminderTime);
 
   const [enabled, setEnabled] = useState<boolean>(normalizedSaved !== '');
@@ -182,7 +185,7 @@ export function DailyReminderCard({
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleRow}>
-          <Ionicons name="notifications-outline" size={20} color={Colors.primary} />
+          <Ionicons name="notifications-outline" size={20} color={colors.primaryText} />
           <View style={styles.titleTextGroup}>
             <Text style={styles.cardTitle}>Recordatorio Diario</Text>
             <Text style={styles.subtitle}>
@@ -196,22 +199,22 @@ export function DailyReminderCard({
           value={enabled}
           onValueChange={(val) => void handleToggleSwitch(val)}
           disabled={disabled || saving}
-          trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-          thumbColor={enabled ? Colors.primary : '#F4F4F4'}
+          trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
+          thumbColor={enabled ? colors.primaryText : colors.switchThumbInactive}
         />
       </View>
 
       {/* Estado de permisos / plataforma */}
       {!runtimeInfo.supported ? (
         <View style={styles.infoPill}>
-          <Ionicons name="information-circle-outline" size={16} color={Colors.grace} />
+          <Ionicons name="information-circle-outline" size={16} color={colors.graceText} />
           <Text style={styles.infoPillText}>
             En Web guardamos tu horario en tu perfil; la alarma local se programa en Android e iOS.
           </Text>
         </View>
       ) : runtimeInfo.permissionState === 'denied' ? (
         <View style={styles.warnPill}>
-          <Ionicons name="warning-outline" size={16} color="#8A5A12" />
+          <Ionicons name="warning-outline" size={16} color={colors.warningText} />
           <Text style={styles.warnPillText}>
             Permiso de notificaciones denegado en el sistema. Actívalo en Ajustes del teléfono.
           </Text>
@@ -272,7 +275,7 @@ export function DailyReminderCard({
                   if (feedback) setFeedback(null);
                 }}
                 placeholder="07:00"
-                placeholderTextColor={Colors.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 editable={!disabled && !saving}
               />
 
@@ -302,7 +305,14 @@ export function DailyReminderCard({
               disabled={disabled || saving}
             >
               {saving ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator
+                  size="small"
+                  color={
+                    !hasPendingTimeChange && runtimeInfo.hasScheduledReminder
+                      ? colors.primaryText
+                      : colors.onPrimary
+                  }
+                />
               ) : (
                 <>
                   <Ionicons
@@ -310,8 +320,8 @@ export function DailyReminderCard({
                     size={16}
                     color={
                       !hasPendingTimeChange && runtimeInfo.hasScheduledReminder
-                        ? Colors.primary
-                        : '#FFFFFF'
+                        ? colors.primaryText
+                        : colors.onPrimary
                     }
                   />
                   <Text
@@ -334,10 +344,10 @@ export function DailyReminderCard({
               disabled={sendingTest || saving}
             >
               {sendingTest ? (
-                <ActivityIndicator size="small" color={Colors.primary} />
+                <ActivityIndicator size="small" color={colors.primaryText} />
               ) : (
                 <>
-                  <Ionicons name="paper-plane-outline" size={15} color={Colors.primary} />
+                  <Ionicons name="paper-plane-outline" size={15} color={colors.primaryText} />
                   <Text style={styles.testBtnText}>Probar ahora</Text>
                 </>
               )}
@@ -373,10 +383,10 @@ export function DailyReminderCard({
             size={17}
             color={
               feedback.type === 'success'
-                ? Colors.success
+                ? colors.success
                 : feedback.type === 'info'
-                  ? Colors.grace
-                  : Colors.danger
+                  ? colors.graceText
+                  : colors.danger
             }
           />
           <Text
@@ -397,196 +407,198 @@ export function DailyReminderCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  titleTextGroup: {
-    flex: 1,
-    gap: 2,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  infoPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.graceLight,
-    borderRadius: 10,
-    padding: 10,
-  },
-  infoPillText: {
-    flex: 1,
-    fontSize: 12,
-    color: Colors.grace,
-    lineHeight: 17,
-  },
-  warnPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FEF6E7',
-    borderRadius: 10,
-    padding: 10,
-  },
-  warnPillText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#7A4F0B',
-    lineHeight: 17,
-  },
-  sectionBlock: {
-    gap: 6,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  presetChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-  },
-  presetChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  presetChipText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  presetChipTextActive: {
-    color: '#FFFFFF',
-  },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  stepBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  timeInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: Colors.background,
-    color: Colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  saveBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    paddingVertical: 12,
-    borderRadius: 12,
-    minHeight: 44,
-  },
-  saveBtnSecondary: {
-    backgroundColor: Colors.primaryLight,
-  },
-  saveBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  saveBtnTextSecondary: {
-    color: Colors.primary,
-  },
-  testBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-    minHeight: 44,
-  },
-  testBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  helperText: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 19,
-  },
-  feedbackBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-  },
-  feedbackSuccess: { backgroundColor: '#EDF7F2', borderColor: '#C5E6D6' },
-  feedbackInfo: { backgroundColor: Colors.graceLight, borderColor: '#BBDCE4' },
-  feedbackError: { backgroundColor: '#FDF2F2', borderColor: '#F3D0D0' },
-  feedbackText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '600' },
-  feedbackTextSuccess: { color: Colors.success },
-  feedbackTextInfo: { color: Colors.grace },
-  feedbackTextError: { color: Colors.danger },
-  btnDisabled: { opacity: 0.55 },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 12,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    titleTextGroup: {
+      flex: 1,
+      gap: 2,
+    },
+    cardTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    subtitle: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    infoPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.graceLight,
+      borderRadius: 10,
+      padding: 10,
+    },
+    infoPillText: {
+      flex: 1,
+      fontSize: 12,
+      color: colors.graceText,
+      lineHeight: 17,
+    },
+    warnPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.warningSoft,
+      borderRadius: 10,
+      padding: 10,
+    },
+    warnPillText: {
+      flex: 1,
+      fontSize: 12,
+      color: colors.warningText,
+      lineHeight: 17,
+    },
+    sectionBlock: {
+      gap: 6,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    chipsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    presetChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    presetChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    presetChipText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    presetChipTextActive: {
+      color: colors.onPrimary,
+    },
+    stepperRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    stepBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 11,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    stepBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    timeInput: {
+      flex: 1,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      backgroundColor: colors.background,
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    actionsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    saveBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingVertical: 12,
+      borderRadius: 12,
+      minHeight: 44,
+    },
+    saveBtnSecondary: {
+      backgroundColor: colors.primaryLight,
+    },
+    saveBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    saveBtnTextSecondary: {
+      color: colors.primaryText,
+    },
+    testBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+      minHeight: 44,
+    },
+    testBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    helperText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 19,
+    },
+    feedbackBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderRadius: 10,
+      padding: 10,
+    },
+    feedbackSuccess: { backgroundColor: colors.successSoft, borderColor: colors.successBorder },
+    feedbackInfo: { backgroundColor: colors.graceLight, borderColor: colors.graceBorder },
+    feedbackError: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder },
+    feedbackText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '600' },
+    feedbackTextSuccess: { color: colors.success },
+    feedbackTextInfo: { color: colors.graceText },
+    feedbackTextError: { color: colors.danger },
+    btnDisabled: { opacity: 0.55 },
+  });
+}

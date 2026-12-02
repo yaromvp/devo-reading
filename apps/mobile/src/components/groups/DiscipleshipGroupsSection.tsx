@@ -21,7 +21,8 @@ import {
   joinGroupByCode,
   leaveGroup,
 } from '@/services/groupService';
-import { Colors } from '@/theme/colors';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import type { ThemeColors } from '@/theme/colors';
 import { confirmAction, shareOrCopyMessage, showAlertMessage } from '@/utils/confirmDialog';
 import { CreateGroupModal } from './CreateGroupModal';
 import { GroupSummaryModal } from './GroupSummaryModal';
@@ -37,6 +38,9 @@ export function DiscipleshipGroupsSection({
   role,
   refreshSignal,
 }: DiscipleshipGroupsSectionProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const canLeadGroups = role === 'leader' || role === 'admin';
 
   const [groups, setGroups] = useState<GroupWithMeta[]>([]);
@@ -172,7 +176,7 @@ export function DiscipleshipGroupsSection({
       {/* Encabezado */}
       <View style={styles.sectionHeader}>
         <View style={styles.titleRow}>
-          <Ionicons name="people-outline" size={20} color={Colors.primary} />
+          <Ionicons name="people-outline" size={20} color={colors.primaryText} />
           <Text style={styles.cardTitle}>Grupos de Discipulado</Text>
         </View>
         {canLeadGroups ? (
@@ -180,7 +184,7 @@ export function DiscipleshipGroupsSection({
             style={styles.createBtn}
             onPress={() => setCreateModalVisible(true)}
           >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Ionicons name="add" size={16} color={colors.onPrimary} />
             <Text style={styles.createBtnText}>Crear grupo</Text>
           </Pressable>
         ) : null}
@@ -188,7 +192,7 @@ export function DiscipleshipGroupsSection({
 
       {/* Aviso de privacidad */}
       <View style={styles.privacyBanner}>
-        <Ionicons name="lock-closed-outline" size={15} color={Colors.primary} />
+        <Ionicons name="lock-closed-outline" size={15} color={colors.primaryText} />
         <Text style={styles.privacyText}>
           Tus reflexiones SOAP y peticiones de oración son 100% privadas. Los líderes solo ven tu avance cuantitativo de lectura.
         </Text>
@@ -201,7 +205,7 @@ export function DiscipleshipGroupsSection({
           <TextInput
             style={styles.codeInput}
             placeholder="Ej. ABC123"
-            placeholderTextColor={Colors.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             autoCapitalize="characters"
             autoCorrect={false}
             maxLength={12}
@@ -221,7 +225,7 @@ export function DiscipleshipGroupsSection({
             disabled={joining || inviteCodeInput.trim().length === 0}
           >
             {joining ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <ActivityIndicator size="small" color={colors.onPrimary} />
             ) : (
               <Text style={styles.joinBtnText}>Unirme</Text>
             )}
@@ -242,7 +246,7 @@ export function DiscipleshipGroupsSection({
                   : 'alert-circle-outline'
               }
               size={16}
-              color={joinFeedback.type === 'success' ? Colors.success : Colors.danger}
+              color={joinFeedback.type === 'success' ? colors.success : colors.danger}
             />
             <Text
               style={[
@@ -261,7 +265,7 @@ export function DiscipleshipGroupsSection({
       {/* Listado de grupos */}
       {loading ? (
         <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={Colors.primary} />
+          <ActivityIndicator size="small" color={colors.primaryText} />
           <Text style={styles.mutedText}>Cargando tus grupos...</Text>
         </View>
       ) : loadError ? (
@@ -306,14 +310,14 @@ export function DiscipleshipGroupsSection({
 
                     <View style={styles.metaRow}>
                       <View style={styles.metaChip}>
-                        <Ionicons name="people-outline" size={13} color={Colors.textSecondary} />
+                        <Ionicons name="people-outline" size={13} color={colors.textSecondary} />
                         <Text style={styles.metaText}>
                           {group.memberCount} {group.memberCount === 1 ? 'miembro' : 'miembros'}
                         </Text>
                       </View>
                       {group.activePlanTitle ? (
                         <View style={styles.metaChip}>
-                          <Ionicons name="layers-outline" size={13} color={Colors.textSecondary} />
+                          <Ionicons name="layers-outline" size={13} color={colors.textSecondary} />
                           <Text style={styles.metaText} numberOfLines={1}>
                             {group.activePlanTitle}
                           </Text>
@@ -335,7 +339,7 @@ export function DiscipleshipGroupsSection({
                           <Ionicons
                             name={isCopied ? 'checkmark-outline' : 'copy-outline'}
                             size={14}
-                            color={Colors.primary}
+                            color={colors.primaryText}
                           />
                           <Text style={styles.inlineBtnText}>
                             {isCopied ? 'Copiado' : 'Copiar'}
@@ -345,7 +349,11 @@ export function DiscipleshipGroupsSection({
                           style={styles.inlineBtn}
                           onPress={() => void handleShareInvite(group)}
                         >
-                          <Ionicons name="share-social-outline" size={14} color={Colors.primary} />
+                          <Ionicons
+                            name="share-social-outline"
+                            size={14}
+                            color={colors.primaryText}
+                          />
                           <Text style={styles.inlineBtnText}>Compartir</Text>
                         </Pressable>
                       </View>
@@ -356,7 +364,7 @@ export function DiscipleshipGroupsSection({
                         style={styles.summaryBtn}
                         onPress={() => setSummaryGroup(group)}
                       >
-                        <Ionicons name="stats-chart-outline" size={15} color="#FFFFFF" />
+                        <Ionicons name="stats-chart-outline" size={15} color={colors.onPrimary} />
                         <Text style={styles.summaryBtnText}>Ver resumen pastoral</Text>
                       </Pressable>
                       <Pressable
@@ -365,9 +373,9 @@ export function DiscipleshipGroupsSection({
                         disabled={deletingGroupId === group.id}
                       >
                         {deletingGroupId === group.id ? (
-                          <ActivityIndicator size="small" color={Colors.danger} />
+                          <ActivityIndicator size="small" color={colors.danger} />
                         ) : (
-                          <Ionicons name="trash-outline" size={16} color={Colors.danger} />
+                          <Ionicons name="trash-outline" size={16} color={colors.danger} />
                         )}
                       </Pressable>
                     </View>
@@ -401,11 +409,11 @@ export function DiscipleshipGroupsSection({
 
                   <View style={styles.metaRow}>
                     <View style={styles.metaChip}>
-                      <Ionicons name="person-outline" size={13} color={Colors.textSecondary} />
+                      <Ionicons name="person-outline" size={13} color={colors.textSecondary} />
                       <Text style={styles.metaText}>Líder: {group.leaderName}</Text>
                     </View>
                     <View style={styles.metaChip}>
-                      <Ionicons name="people-outline" size={13} color={Colors.textSecondary} />
+                      <Ionicons name="people-outline" size={13} color={colors.textSecondary} />
                       <Text style={styles.metaText}>
                         {group.memberCount} {group.memberCount === 1 ? 'miembro' : 'miembros'}
                       </Text>
@@ -414,7 +422,7 @@ export function DiscipleshipGroupsSection({
 
                   {group.activePlanTitle ? (
                     <View style={styles.planSuggestRow}>
-                      <Ionicons name="book-outline" size={13} color={Colors.primary} />
+                      <Ionicons name="book-outline" size={13} color={colors.primaryText} />
                       <Text style={styles.planSuggestText}>
                         Plan sugerido: {group.activePlanTitle}
                       </Text>
@@ -427,10 +435,10 @@ export function DiscipleshipGroupsSection({
                     disabled={leavingGroupId === group.id}
                   >
                     {leavingGroupId === group.id ? (
-                      <ActivityIndicator size="small" color={Colors.danger} />
+                      <ActivityIndicator size="small" color={colors.danger} />
                     ) : (
                       <>
-                        <Ionicons name="exit-outline" size={15} color={Colors.danger} />
+                        <Ionicons name="exit-outline" size={15} color={colors.danger} />
                         <Text style={styles.leaveBtnText}>Salir del grupo</Text>
                       </>
                     )}
@@ -464,234 +472,236 @@ export function DiscipleshipGroupsSection({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 14,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardTitle: { fontSize: 17, fontWeight: '700', color: Colors.textPrimary },
-  createBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  createBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  privacyBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 10,
-    padding: 10,
-  },
-  privacyText: { flex: 1, fontSize: 12, color: Colors.primary, lineHeight: 17 },
-  joinSection: { gap: 8 },
-  subLabel: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
-  joinRow: { flexDirection: 'row', gap: 8 },
-  codeInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    backgroundColor: Colors.background,
-    color: Colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-  },
-  joinBtn: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 90,
-  },
-  joinBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  btnDisabled: { opacity: 0.55 },
-  feedbackBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-  },
-  feedbackSuccess: { backgroundColor: '#EDF7F2', borderColor: '#C5E6D6' },
-  feedbackError: { backgroundColor: '#FDF2F2', borderColor: '#F3D0D0' },
-  feedbackText: { flex: 1, fontSize: 12, lineHeight: 17 },
-  feedbackTextSuccess: { color: Colors.success },
-  feedbackTextError: { color: Colors.danger },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-  },
-  mutedText: { fontSize: 13, color: Colors.textSecondary },
-  errorStateBox: {
-    backgroundColor: '#FDF2F2',
-    borderWidth: 1,
-    borderColor: '#F3D0D0',
-    borderRadius: 12,
-    padding: 12,
-    gap: 10,
-  },
-  errorStateText: { fontSize: 13, color: Colors.danger, lineHeight: 18 },
-  retryBtn: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: Colors.danger,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  retryBtnText: { fontSize: 12, fontWeight: '700', color: Colors.danger },
-  emptyBox: {
-    backgroundColor: Colors.background,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 14,
-    gap: 4,
-  },
-  emptyTitle: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
-  emptyHint: { fontSize: 13, color: Colors.textSecondary, lineHeight: 19 },
-  groupsList: { gap: 16 },
-  groupBucket: { gap: 10 },
-  bucketTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  groupItemCard: {
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-  },
-  groupItemTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  groupItemInfo: { flex: 1, gap: 3 },
-  groupName: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
-  groupDesc: { fontSize: 13, color: Colors.textSecondary, lineHeight: 18 },
-  leaderPill: {
-    backgroundColor: Colors.primaryLight,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  leaderPillText: { fontSize: 11, fontWeight: '700', color: Colors.primary },
-  memberPill: {
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  memberPillText: { fontSize: 11, fontWeight: '700', color: Colors.textSecondary },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  metaChip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 12, color: Colors.textSecondary },
-  inviteInlineBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 8,
-  },
-  inviteMiniLabel: { fontSize: 10, fontWeight: '600', color: Colors.textSecondary },
-  inviteMiniCode: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 2,
-  },
-  inviteInlineActions: { flexDirection: 'row', gap: 6 },
-  inlineBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-  },
-  inlineBtnText: { fontSize: 12, fontWeight: '600', color: Colors.primary },
-  groupFooterActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  summaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    borderRadius: 10,
-    paddingVertical: 10,
-  },
-  summaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  trashBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#EBC8C8',
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  planSuggestRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  planSuggestText: { fontSize: 12, fontWeight: '600', color: Colors.primary },
-  leaveBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: '#EBC8C8',
-    backgroundColor: Colors.surface,
-    borderRadius: 10,
-    paddingVertical: 9,
-  },
-  leaveBtnText: { fontSize: 13, fontWeight: '600', color: Colors.danger },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 14,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    cardTitle: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
+    createBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 11,
+      paddingVertical: 7,
+      borderRadius: 10,
+    },
+    createBtnText: { color: colors.onPrimary, fontSize: 12, fontWeight: '700' },
+    privacyBanner: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+      backgroundColor: colors.primaryLight,
+      borderRadius: 10,
+      padding: 10,
+    },
+    privacyText: { flex: 1, fontSize: 12, color: colors.primaryText, lineHeight: 17 },
+    joinSection: { gap: 8 },
+    subLabel: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+    joinRow: { flexDirection: 'row', gap: 8 },
+    codeInput: {
+      flex: 1,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      backgroundColor: colors.background,
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '700',
+      letterSpacing: 1.5,
+    },
+    joinBtn: {
+      backgroundColor: colors.primary,
+      paddingHorizontal: 18,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 90,
+    },
+    joinBtnText: { color: colors.onPrimary, fontSize: 14, fontWeight: '700' },
+    btnDisabled: { opacity: 0.55 },
+    feedbackBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderRadius: 10,
+      padding: 10,
+    },
+    feedbackSuccess: { backgroundColor: colors.successSoft, borderColor: colors.successBorder },
+    feedbackError: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder },
+    feedbackText: { flex: 1, fontSize: 12, lineHeight: 17 },
+    feedbackTextSuccess: { color: colors.success },
+    feedbackTextError: { color: colors.danger },
+    loadingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 12,
+    },
+    mutedText: { fontSize: 13, color: colors.textSecondary },
+    errorStateBox: {
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      borderRadius: 12,
+      padding: 12,
+      gap: 10,
+    },
+    errorStateText: { fontSize: 13, color: colors.danger, lineHeight: 18 },
+    retryBtn: {
+      alignSelf: 'flex-start',
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    retryBtnText: { fontSize: 12, fontWeight: '700', color: colors.danger },
+    emptyBox: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 4,
+    },
+    emptyTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    emptyHint: { fontSize: 13, color: colors.textSecondary, lineHeight: 19 },
+    groupsList: { gap: 16 },
+    groupBucket: { gap: 10 },
+    bucketTitle: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    groupItemCard: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 14,
+      gap: 10,
+    },
+    groupItemTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    groupItemInfo: { flex: 1, gap: 3 },
+    groupName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+    groupDesc: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
+    leaderPill: {
+      backgroundColor: colors.primaryLight,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    leaderPillText: { fontSize: 11, fontWeight: '700', color: colors.primaryText },
+    memberPill: {
+      backgroundColor: colors.surfaceMuted,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    memberPillText: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
+    metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    metaChip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    metaText: { fontSize: 12, color: colors.textSecondary },
+    inviteInlineBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 8,
+    },
+    inviteMiniLabel: { fontSize: 10, fontWeight: '600', color: colors.textSecondary },
+    inviteMiniCode: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: colors.primaryText,
+      letterSpacing: 2,
+    },
+    inviteInlineActions: { flexDirection: 'row', gap: 6 },
+    inlineBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+      borderRadius: 8,
+      paddingHorizontal: 9,
+      paddingVertical: 6,
+    },
+    inlineBtnText: { fontSize: 12, fontWeight: '600', color: colors.primaryText },
+    groupFooterActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    summaryBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      borderRadius: 10,
+      paddingVertical: 10,
+    },
+    summaryBtnText: { color: colors.onPrimary, fontSize: 13, fontWeight: '700' },
+    trashBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    planSuggestRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primaryLight,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    planSuggestText: { fontSize: 12, fontWeight: '600', color: colors.primaryText },
+    leaveBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+      paddingVertical: 9,
+    },
+    leaveBtnText: { fontSize: 13, fontWeight: '600', color: colors.danger },
+  });
+}

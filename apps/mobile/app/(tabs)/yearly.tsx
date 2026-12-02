@@ -35,12 +35,13 @@ import { CanonStatsHeaderCard } from '@/components/yearly/CanonStatsHeaderCard';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
+import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   fetchAllUserCanonLogs,
   markCanonChaptersRead,
   unmarkCanonChapterLogs,
 } from '@/services/canonService';
-import { Colors } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 
 function matchesBookStatus(book: BookProgress, status: CanonBookFilterStatus): boolean {
   if (status === 'all') return true;
@@ -58,6 +59,8 @@ function matchesBookStatus(book: BookProgress, status: CanonBookFilterStatus): b
 export default function YearlyCanonScreen() {
   const { user, profile } = useAuth();
   const { syncVersion } = useOffline();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const userId = user?.id ?? null;
 
@@ -356,7 +359,8 @@ export default function YearlyCanonScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void loadCanonData(true, false)}
-            tintColor={Colors.primary}
+            tintColor={colors.primaryText}
+            colors={[colors.primaryText]}
           />
         }
       >
@@ -364,7 +368,7 @@ export default function YearlyCanonScreen() {
 
         {errorMessage ? (
           <View style={styles.errorBanner}>
-            <Ionicons name="alert-circle-outline" size={18} color={Colors.danger} />
+            <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
             <Text style={styles.errorText}>{errorMessage}</Text>
             <Pressable
               style={styles.retryBtn}
@@ -377,7 +381,7 @@ export default function YearlyCanonScreen() {
 
         {loading && !hasLoadedOnceRef.current ? (
           <View style={styles.loadingCard}>
-            <ActivityIndicator size="large" color={Colors.primary} />
+            <ActivityIndicator size="large" color={colors.primaryText} />
             <Text style={styles.loadingText}>Calculando tu avance en los 66 libros...</Text>
           </View>
         ) : (
@@ -404,7 +408,7 @@ export default function YearlyCanonScreen() {
             {/* Estado vacío cuando los filtros no devuelven libros */}
             {filteredSections.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Ionicons name="book-outline" size={28} color={Colors.textSecondary} />
+                <Ionicons name="book-outline" size={28} color={colors.textSecondary} />
                 <Text style={styles.emptyTitle}>Sin libros con estos filtros</Text>
                 <Text style={styles.emptySubtitle}>
                   Prueba cambiar el filtro de estado o limpiar la búsqueda para ver toda la
@@ -493,110 +497,112 @@ export default function YearlyCanonScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 34,
-    gap: 14,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FDECEC',
-    borderColor: '#F3C6C6',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 13,
-    color: Colors.danger,
-    fontWeight: '600',
-  },
-  retryBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#F3C6C6',
-  },
-  retryBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.danger,
-  },
-  loadingCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingVertical: 40,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    gap: 12,
-  },
-  loadingText: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    fontWeight: '600',
-  },
-  testamentBlock: {
-    gap: 12,
-  },
-  testamentBanner: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    marginTop: 4,
-  },
-  testamentHeading: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  testamentSub: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  emptyCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 28,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  resetBtn: {
-    marginTop: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: Colors.primaryLight,
-  },
-  resetBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 34,
+      gap: 14,
+    },
+    errorBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 12,
+    },
+    errorText: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.danger,
+      fontWeight: '600',
+    },
+    retryBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+    },
+    retryBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.danger,
+    },
+    loadingCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: 40,
+      paddingHorizontal: 20,
+      alignItems: 'center',
+      gap: 12,
+    },
+    loadingText: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      fontWeight: '600',
+    },
+    testamentBlock: {
+      gap: 12,
+    },
+    testamentBanner: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      paddingHorizontal: 4,
+      marginTop: 4,
+    },
+    testamentHeading: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    testamentSub: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 28,
+      alignItems: 'center',
+      gap: 8,
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    emptySubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    resetBtn: {
+      marginTop: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderRadius: 10,
+      backgroundColor: colors.primaryLight,
+    },
+    resetBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+  });
+}
