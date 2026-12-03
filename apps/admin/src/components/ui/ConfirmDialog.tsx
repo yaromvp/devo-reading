@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-export interface ConfirmDialogProps {
+interface ConfirmDialogProps {
   open: boolean;
   title: string;
   message: string;
@@ -8,7 +8,6 @@ export interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
-  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -26,7 +25,6 @@ export function ConfirmDialog({
   confirmLabel = 'Confirmar',
   cancelLabel = 'Cancelar',
   destructive = false,
-  busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -35,11 +33,9 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const onConfirmRef = useRef(onConfirm);
   const onCancelRef = useRef(onCancel);
-  const busyRef = useRef(busy);
   const closingProgrammaticallyRef = useRef(false);
   onConfirmRef.current = onConfirm;
   onCancelRef.current = onCancel;
-  busyRef.current = busy;
 
   const [renderContent, setRenderContent] = useState(open);
 
@@ -77,12 +73,6 @@ export function ConfirmDialog({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const handleCancel = (event: Event) => {
-      if (busyRef.current) {
-        event.preventDefault();
-      }
-    };
-
     const handleClose = () => {
       const choice = dialog.returnValue;
       dialog.returnValue = '';
@@ -97,10 +87,8 @@ export function ConfirmDialog({
       }
     };
 
-    dialog.addEventListener('cancel', handleCancel);
     dialog.addEventListener('close', handleClose);
     return () => {
-      dialog.removeEventListener('cancel', handleCancel);
       dialog.removeEventListener('close', handleClose);
     };
   }, []);
@@ -111,7 +99,7 @@ export function ConfirmDialog({
       className="modal-dialog modal-dialog-confirm"
       aria-labelledby={titleId}
       aria-describedby={descId}
-      {...({ closedby: busy ? 'none' : 'closerequest' } as Record<string, string>)}
+      {...({ closedby: 'closerequest' } as Record<string, string>)}
     >
       {renderContent ? (
         <form method="dialog" className="modal-surface">
@@ -122,7 +110,6 @@ export function ConfirmDialog({
               value="cancel"
               className="icon-close"
               aria-label="Cerrar confirmación"
-              disabled={busy}
             >
               <span aria-hidden="true">✕</span>
             </button>
@@ -139,7 +126,6 @@ export function ConfirmDialog({
               value="cancel"
               className="btn btn-secondary"
               autoFocus={destructive}
-              disabled={busy}
             >
               {cancelLabel}
             </button>
@@ -148,7 +134,6 @@ export function ConfirmDialog({
               value="confirm"
               className={`btn ${destructive ? 'btn-danger' : 'btn-primary'}`}
               autoFocus={!destructive}
-              disabled={busy}
             >
               {confirmLabel}
             </button>

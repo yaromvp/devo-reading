@@ -1,4 +1,5 @@
 import {
+  cleanOptionalText,
   getLocalDateString,
   isValidInviteCodeFormat,
   mapMyGroupRow,
@@ -7,6 +8,7 @@ import {
   type DailyLog,
   type Group,
   type GroupWithMeta,
+  type LeaderRequest,
   type MemberPastoralSummary,
   type RawMyGroupRow,
   type RawPastoralSummaryRow,
@@ -14,6 +16,7 @@ import {
   type UserReadingPlanWithPlan,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
+import { fetchAllSupabasePages } from '../lib/supabasePagination';
 
 export type GroupPlanOption = Pick<ReadingPlan, 'id' | 'title' | 'total_days'>;
 
@@ -52,17 +55,26 @@ export async function fetchMyGroups(): Promise<{
   data: GroupWithMeta[];
   error: string | null;
 }> {
-  const { data, error } = await supabase.rpc('get_my_groups');
+  try {
+    const { data, error } = await supabase.rpc('get_my_groups');
 
-  if (error) {
-    return { data: [], error: mapGroupErrorMessage(error.message) };
+    if (error) {
+      return { data: [], error: mapGroupErrorMessage(error.message) };
+    }
+
+    const rows = (data ?? []) as RawMyGroupRow[];
+    return {
+      data: rows.map(mapMyGroupRow),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      data: [],
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudieron cargar tus grupos.'
+      ),
+    };
   }
-
-  const rows = (data ?? []) as RawMyGroupRow[];
-  return {
-    data: rows.map(mapMyGroupRow),
-    error: null,
-  };
 }
 
 export async function joinGroupByCode(rawInviteCode: string): Promise<{
@@ -77,32 +89,49 @@ export async function joinGroupByCode(rawInviteCode: string): Promise<{
     };
   }
 
-  const { data, error } = await supabase.rpc('join_group_by_code', {
-    p_invite_code: normalized,
-  });
+  try {
+    const { data, error } = await supabase.rpc('join_group_by_code', {
+      p_invite_code: normalized,
+    });
 
-  if (error) {
-    return { groupId: null, error: mapGroupErrorMessage(error.message) };
+    if (error) {
+      return { groupId: null, error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { groupId: (data as string | null) ?? null, error: null };
+  } catch (err) {
+    return {
+      groupId: null,
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo unir al grupo.'
+      ),
+    };
   }
-
-  return { groupId: (data as string | null) ?? null, error: null };
 }
 
 export async function leaveGroup(
   groupId: string,
   userId: string
 ): Promise<{ error: string | null }> {
-  const { error } = await supabase
-    .from('group_members')
-    .delete()
-    .eq('group_id', groupId)
-    .eq('user_id', userId);
+  try {
+    const { error } = await supabase
+      .from('group_members')
+      .delete()
+      .eq('group_id', groupId)
+      .eq('user_id', userId);
 
-  if (error) {
-    return { error: mapGroupErrorMessage(error.message) };
+    if (error) {
+      return { error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { error: null };
+  } catch (err) {
+    return {
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo salir del grupo.'
+      ),
+    };
   }
-
-  return { error: null };
 }
 
 export async function createGroup(params: {
@@ -118,67 +147,101 @@ export async function createGroup(params: {
 
   const trimmedDescription = params.description?.trim() || null;
 
-  const { data, error } = await supabase
-    .from('groups')
-    .insert({
-      leader_id: params.leaderId,
-      name: trimmedName,
-      description: trimmedDescription,
-      active_plan_id: params.activePlanId || null,
-    })
-    .select('*')
-    .single<Group>();
+  try {
+    const { data, error } = await supabase
+      .from('groups')
+      .insert({
+        leader_id: params.leaderId,
+        name: trimmedName,
+        description: trimmedDescription,
+        active_plan_id: params.activePlanId || null,
+      })
+      .select('*')
+      .single<Group>();
 
-  if (error || !data) {
+    if (error || !data) {
+      return {
+        data: null,
+        error: mapGroupErrorMessage(error?.message ?? 'No se pudo crear el grupo.'),
+      };
+    }
+
+    return { data, error: null };
+  } catch (err) {
     return {
       data: null,
-      error: mapGroupErrorMessage(error?.message ?? 'No se pudo crear el grupo.'),
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo crear el grupo.'
+      ),
     };
   }
-
-  return { data, error: null };
 }
 
 export async function deleteGroup(groupId: string): Promise<{ error: string | null }> {
-  const { error } = await supabase.from('groups').delete().eq('id', groupId);
+  try {
+    const { error } = await supabase.from('groups').delete().eq('id', groupId);
 
-  if (error) {
-    return { error: mapGroupErrorMessage(error.message) };
+    if (error) {
+      return { error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { error: null };
+  } catch (err) {
+    return {
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo eliminar el grupo.'
+      ),
+    };
   }
-
-  return { error: null };
 }
 
 export async function removeMemberFromGroup(
   groupId: string,
   memberUserId: string
 ): Promise<{ error: string | null }> {
-  const { error } = await supabase
-    .from('group_members')
-    .delete()
-    .eq('group_id', groupId)
-    .eq('user_id', memberUserId);
+  try {
+    const { error } = await supabase
+      .from('group_members')
+      .delete()
+      .eq('group_id', groupId)
+      .eq('user_id', memberUserId);
 
-  if (error) {
-    return { error: mapGroupErrorMessage(error.message) };
+    if (error) {
+      return { error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { error: null };
+  } catch (err) {
+    return {
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo retirar al miembro del grupo.'
+      ),
+    };
   }
-
-  return { error: null };
 }
 
 export async function regenerateGroupInviteCode(groupId: string): Promise<{
   inviteCode: string | null;
   error: string | null;
 }> {
-  const { data, error } = await supabase.rpc('regenerate_group_invite_code', {
-    p_group_id: groupId,
-  });
+  try {
+    const { data, error } = await supabase.rpc('regenerate_group_invite_code', {
+      p_group_id: groupId,
+    });
 
-  if (error) {
-    return { inviteCode: null, error: mapGroupErrorMessage(error.message) };
+    if (error) {
+      return { inviteCode: null, error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { inviteCode: (data as string | null) ?? null, error: null };
+  } catch (err) {
+    return {
+      inviteCode: null,
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo regenerar el código de invitación.'
+      ),
+    };
   }
-
-  return { inviteCode: (data as string | null) ?? null, error: null };
 }
 
 /**
@@ -189,21 +252,31 @@ export async function fetchGroupPastoralSummary(groupId: string): Promise<{
   data: MemberPastoralSummary[];
   error: string | null;
 }> {
-  const { data, error } = await supabase.rpc('get_group_pastoral_summary', {
-    p_group_id: groupId,
-  });
-
-  if (error) {
-    return { data: [], error: mapGroupErrorMessage(error.message) };
-  }
-
   const todayIso = getLocalDateString();
-  const rows = (data ?? []) as RawPastoralSummaryRow[];
+  try {
+    const { data, error } = await supabase.rpc('get_group_pastoral_summary', {
+      p_group_id: groupId,
+      p_reference_date: todayIso,
+    });
 
-  return {
-    data: rows.map((row) => mapPastoralSummaryRow(row, todayIso)),
-    error: null,
-  };
+    if (error) {
+      return { data: [], error: mapGroupErrorMessage(error.message) };
+    }
+
+    const rows = (data ?? []) as RawPastoralSummaryRow[];
+
+    return {
+      data: rows.map((row) => mapPastoralSummaryRow(row, todayIso)),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      data: [],
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo cargar el resumen pastoral del grupo.'
+      ),
+    };
+  }
 }
 
 export async function fetchPublishedPlansSummary(): Promise<{
@@ -234,14 +307,8 @@ async function fetchAllMemberDailyLogs(memberUserId: string): Promise<{
   data: DailyLog[];
   error: string | null;
 }> {
-  const PAGE_SIZE = 1000;
-  const MAX_PAGES = 25;
-  const allLogs: DailyLog[] = [];
-
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const from = page * PAGE_SIZE;
-    const to = from + PAGE_SIZE - 1;
-    const { data, error } = await supabase
+  const { data, error } = await fetchAllSupabasePages<DailyLog>((from, to) =>
+    supabase
       .from('daily_logs')
       .select(
         'id, user_id, plan_id, plan_portion_id, book_code, chapter, start_verse, end_verse, log_date, is_free_reading, created_at'
@@ -249,64 +316,155 @@ async function fetchAllMemberDailyLogs(memberUserId: string): Promise<{
       .eq('user_id', memberUserId)
       .order('log_date', { ascending: false })
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(from, to)
-      .returns<DailyLog[]>();
+      .returns<DailyLog[]>()
+  );
 
-    if (error) {
-      return { data: allLogs, error: mapGroupErrorMessage(error.message) };
-    }
-
-    const batch = data ?? [];
-    allLogs.push(...batch);
-    if (batch.length < PAGE_SIZE) {
-      break;
-    }
+  if (error) {
+    return { data: [], error: mapGroupErrorMessage(error.message) };
   }
 
-  return { data: allLogs, error: null };
+  return { data, error: null };
 }
 
 export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
   data: MemberReadingDetailData;
   error: string | null;
 }> {
-  const [logsRes, enrollmentsRes] = await Promise.all([
-    fetchAllMemberDailyLogs(memberUserId),
-    supabase
-      .from('user_reading_plans')
-      .select('*, reading_plans(*)')
-      .eq('user_id', memberUserId)
-      .order('is_active', { ascending: false })
-      .order('started_at', { ascending: false })
-      .returns<UserReadingPlanWithPlan[]>(),
-  ]);
+  try {
+    const [logsRes, enrollmentsRes] = await Promise.all([
+      fetchAllMemberDailyLogs(memberUserId),
+      supabase
+        .from('user_reading_plans')
+        .select('*, reading_plans(*)')
+        .eq('user_id', memberUserId)
+        .order('is_active', { ascending: false })
+        .order('started_at', { ascending: false })
+        .returns<UserReadingPlanWithPlan[]>(),
+    ]);
 
-  if (logsRes.error) {
+    if (logsRes.error) {
+      return {
+        data: { logs: [], enrollments: [], planTitlesById: {} },
+        error: logsRes.error,
+      };
+    }
+
+    if (enrollmentsRes.error) {
+      return {
+        data: { logs: logsRes.data, enrollments: [], planTitlesById: {} },
+        error: mapGroupErrorMessage(enrollmentsRes.error.message),
+      };
+    }
+
+    const enrollments = (enrollmentsRes.data ?? []).filter((item) => Boolean(item.reading_plans));
+    const planTitlesById: Record<string, string> = {};
+    for (const enrollment of enrollments) {
+      planTitlesById[enrollment.plan_id] = enrollment.reading_plans.title;
+    }
+
+    return {
+      data: {
+        logs: logsRes.data,
+        enrollments,
+        planTitlesById,
+      },
+      error: null,
+    };
+  } catch (err) {
     return {
       data: { logs: [], enrollments: [], planTitlesById: {} },
-      error: logsRes.error,
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo cargar el detalle de lecturas.'
+      ),
     };
   }
+}
 
-  if (enrollmentsRes.error) {
+export async function fetchMyLatestLeaderRequest(userId: string): Promise<{
+  data: LeaderRequest | null;
+  error: string | null;
+}> {
+  try {
+    const { data, error } = await supabase
+      .from('leader_requests')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle<LeaderRequest>();
+
+    if (error) {
+      const lower = error.message.toLowerCase();
+      if (error.code === '42P01' || error.code === 'PGRST205' || lower.includes('leader_requests')) {
+        return { data: null, error: null };
+      }
+      return { data: null, error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { data: data ?? null, error: null };
+  } catch (err) {
     return {
-      data: { logs: logsRes.data, enrollments: [], planTitlesById: {} },
-      error: mapGroupErrorMessage(enrollmentsRes.error.message),
+      data: null,
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo consultar tu solicitud de líder.'
+      ),
     };
   }
+}
 
-  const enrollments = (enrollmentsRes.data ?? []).filter((item) => Boolean(item.reading_plans));
-  const planTitlesById: Record<string, string> = {};
-  for (const enrollment of enrollments) {
-    planTitlesById[enrollment.plan_id] = enrollment.reading_plans.title;
+export async function submitLeaderRequest(reason?: string | null): Promise<{
+  data: LeaderRequest | null;
+  error: string | null;
+}> {
+  try {
+    const cleanReason = cleanOptionalText(reason);
+    const { data, error } = await supabase
+      .rpc('request_leader_role', {
+        p_reason: cleanReason ? cleanReason.slice(0, 300) : null,
+      })
+      .single<LeaderRequest>();
+
+    if (error) {
+      if (error.code === 'PGRST202') {
+        return {
+          data: null,
+          error: 'Falta aplicar la migración SQL 0008 (solicitudes de líder) en Supabase.',
+        };
+      }
+      return { data: null, error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { data: data ?? null, error: null };
+  } catch (err) {
+    return {
+      data: null,
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo enviar tu solicitud de líder.'
+      ),
+    };
   }
+}
 
-  return {
-    data: {
-      logs: logsRes.data,
-      enrollments,
-      planTitlesById,
-    },
-    error: null,
-  };
+export async function cancelMyLeaderRequest(requestId?: string | null): Promise<{
+  error: string | null;
+}> {
+  try {
+    const { error } = await supabase.rpc('cancel_my_leader_request', {
+      p_request_id: requestId ?? null,
+    });
+
+    if (error) {
+      return { error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { error: null };
+  } catch (err) {
+    return {
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo cancelar tu solicitud.'
+      ),
+    };
+  }
 }

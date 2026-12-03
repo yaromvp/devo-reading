@@ -71,5 +71,3 @@ export const BIBLE_CHAPTER_VERSES: Record<string, readonly number[]> = {
   "JUD": [25], // Judas (1)
   "REV": [20, 29, 22, 11, 14, 17, 17, 13, 21, 11, 19, 17, 18, 20, 8, 21, 18, 24, 21, 15, 27, 21], // Apocalipsis (22)
 } as const;
-
-export const TOTAL_BIBLE_VERSES = 31102;

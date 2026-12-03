@@ -11,5 +11,9 @@
   "include": [
     "**/*.ts",
     "**/*.tsx"
+  ],
+  "exclude": [
+    ".test-dist",
+    "src/__tests__"
   ]
 }

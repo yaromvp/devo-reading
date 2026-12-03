@@ -1,8 +1,10 @@
 import {
   applyPendingPrayerMutations,
+  cleanOptionalText,
   type PrayerRequest,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
+import { fetchAllSupabasePages } from '../lib/supabasePagination';
 import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
 import {
   readCachedPrayerRequests,
@@ -41,59 +43,55 @@ export interface PrayerMutationResult {
   error: string | null;
 }
 
-function cleanOptionalText(value?: string | null): string | null {
-  const trimmed = value?.trim() ?? '';
-  return trimmed.length > 0 ? trimmed : null;
-}
-
 /**
  * Carga las peticiones de oración estrictamente privadas del usuario (`prayer_requests`).
- * Online: consulta Supabase, actualiza caché y aplica cualquier cambio local pendiente.
+ * Online: consulta Supabase paginado, actualiza caché y aplica cualquier cambio local pendiente.
  * Offline: responde de inmediato desde caché local + cola pendiente sin pérdida de datos.
  */
 export async function fetchPrayerRequests(userId: string): Promise<PrayerListResult> {
-  const queue = await readOfflineQueue(userId);
-
-  if (!getGlobalOnlineState()) {
-    const cached = await readCachedPrayerRequests(userId);
+  const readFromCache = async (): Promise<PrayerListResult> => {
+    const [cached, queue] = await Promise.all([
+      readCachedPrayerRequests(userId),
+      readOfflineQueue(userId),
+    ]);
     return {
-      data: applyPendingPrayerMutations(cached, queue),
+      data: applyPendingPrayerMutations(cached, queue, userId),
       fromCache: true,
       error: null,
     };
+  };
+
+  if (!getGlobalOnlineState()) {
+    return readFromCache();
   }
 
   try {
-    const { data, error } = await supabase
-      .from('prayer_requests')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .returns<PrayerRequest[]>();
+    const { data, error } = await fetchAllSupabasePages<PrayerRequest>((from, to) =>
+      supabase
+        .from('prayer_requests')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to)
+        .returns<PrayerRequest[]>()
+    );
 
     if (error) {
       if (isLikelyNetworkError(error)) {
-        const cached = await readCachedPrayerRequests(userId);
-        return {
-          data: applyPendingPrayerMutations(cached, queue),
-          fromCache: true,
-          error: null,
-        };
+        return readFromCache();
       }
       return { data: [], fromCache: false, error: error.message };
     }
 
-    const merged = applyPendingPrayerMutations(data ?? [], queue);
+    // Releer la cola después del fetch remoto para no pisar mutaciones creadas mientras cargaba
+    const latestQueue = await readOfflineQueue(userId);
+    const merged = applyPendingPrayerMutations(data, latestQueue, userId);
     await writeCachedPrayerRequests(userId, merged);
     return { data: merged, fromCache: false, error: null };
   } catch (err) {
     if (isLikelyNetworkError(err)) {
-      const cached = await readCachedPrayerRequests(userId);
-      return {
-        data: applyPendingPrayerMutations(cached, queue),
-        fromCache: true,
-        error: null,
-      };
+      return readFromCache();
     }
     return {
       data: [],
@@ -124,12 +122,23 @@ export async function createPrayerRequest(
   };
 
   const enqueueLocally = async (): Promise<PrayerMutationResult> => {
-    await upsertCachedPrayerRequest(params.userId, optimistic);
-    await enqueueOfflineMutation(params.userId, optimistic.id, {
-      type: 'PRAYER_CREATE',
-      payload: { prayer: optimistic },
-    });
-    return { data: optimistic, queuedOffline: true, error: null };
+    try {
+      await enqueueOfflineMutation(params.userId, optimistic.id, {
+        type: 'PRAYER_CREATE',
+        payload: { prayer: optimistic },
+      });
+      await upsertCachedPrayerRequest(params.userId, optimistic);
+      return { data: optimistic, queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        data: null,
+        queuedOffline: false,
+        error:
+          err instanceof Error
+            ? `No se pudo guardar localmente la petición: ${err.message}`
+            : 'No se pudo guardar localmente la petición (almacenamiento lleno).',
+      };
+    }
   };
 
   if (!getGlobalOnlineState()) {
@@ -219,15 +228,26 @@ export async function updatePrayerRequest(
           created_at: new Date().toISOString(),
         };
 
-    await upsertCachedPrayerRequest(userId, merged);
-    await enqueueOfflineMutation(userId, prayerId, {
-      type: 'PRAYER_UPDATE',
-      payload: {
-        prayerId,
-        updates: payload,
-      },
-    });
-    return { data: merged, queuedOffline: true, error: null };
+    try {
+      await enqueueOfflineMutation(userId, prayerId, {
+        type: 'PRAYER_UPDATE',
+        payload: {
+          prayerId,
+          updates: payload,
+        },
+      });
+      await upsertCachedPrayerRequest(userId, merged);
+      return { data: merged, queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        data: null,
+        queuedOffline: false,
+        error:
+          err instanceof Error
+            ? `No se pudo guardar localmente el cambio: ${err.message}`
+            : 'No se pudo guardar localmente el cambio (almacenamiento lleno).',
+      };
+    }
   };
 
   if (!getGlobalOnlineState()) {
@@ -291,12 +311,22 @@ export async function deletePrayerRequest(
   prayerId: string
 ): Promise<{ queuedOffline: boolean; error: string | null }> {
   const enqueueLocally = async () => {
-    await removeCachedPrayerRequest(userId, prayerId);
-    await enqueueOfflineMutation(userId, prayerId, {
-      type: 'PRAYER_DELETE',
-      payload: { prayerId },
-    });
-    return { queuedOffline: true, error: null };
+    try {
+      await enqueueOfflineMutation(userId, prayerId, {
+        type: 'PRAYER_DELETE',
+        payload: { prayerId },
+      });
+      await removeCachedPrayerRequest(userId, prayerId);
+      return { queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        queuedOffline: false,
+        error:
+          err instanceof Error
+            ? `No se pudo guardar localmente el borrado: ${err.message}`
+            : 'No se pudo guardar localmente el borrado (almacenamiento lleno).',
+      };
+    }
   };
 
   if (!getGlobalOnlineState()) {

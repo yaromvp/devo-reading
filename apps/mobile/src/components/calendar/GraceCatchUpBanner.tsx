@@ -1,20 +1,24 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { GraceCatchUpPlanState } from '@reading-devo/shared';
+import { formatShortDateLabel, type GraceCatchUpPlanState } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 
 interface GraceCatchUpBannerProps {
   activePlansCount: number;
   behindPlans: GraceCatchUpPlanState[];
+  recentMissedDates?: string[];
   onOpenCatchUp: (planId?: string) => void;
+  onOpenFreeGraceCatchUp?: (dateIso: string) => void;
   onExplorePlans: () => void;
 }
 
 export function GraceCatchUpBanner({
   activePlansCount,
   behindPlans,
+  recentMissedDates = [],
   onOpenCatchUp,
+  onOpenFreeGraceCatchUp,
   onExplorePlans,
 }: GraceCatchUpBannerProps) {
   const { colors } = useTheme();
@@ -56,6 +60,46 @@ export function GraceCatchUpBanner({
     );
   }
 
+  if (recentMissedDates.length > 0 && onOpenFreeGraceCatchUp) {
+    const latestMissed = recentMissedDates[0];
+    const missedCount = recentMissedDates.length;
+
+    return (
+      <View style={styles.behindCard}>
+        <View style={styles.topRow}>
+          <View style={styles.iconCircle}>
+            <Ionicons name="heart-outline" size={20} color={colors.graceText} />
+          </View>
+          <View style={styles.textBlock}>
+            <Text style={styles.behindTitle}>Modo Gracia · Lectura libre</Text>
+            <Text style={styles.behindSubtitle}>
+              {missedCount === 1
+                ? `Tienes 1 día reciente sin lectura (${formatShortDateLabel(latestMissed)}). Puedes registrarla a tu ritmo, sin culpa.`
+                : `Tienes ${missedCount} días recientes sin lectura (el más reciente: ${formatShortDateLabel(latestMissed)}). Puedes ponerte al día a tu ritmo, sin culpa.`}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.actionsRow}>
+          <Pressable
+            style={[styles.catchUpBtn, styles.catchUpBtnFlex]}
+            onPress={() => onOpenFreeGraceCatchUp(latestMissed)}
+          >
+            <Ionicons name="sparkles-outline" size={17} color={colors.onPrimary} />
+            <Text style={styles.catchUpBtnText}>
+              Recuperar {formatShortDateLabel(latestMissed)}
+            </Text>
+          </Pressable>
+          {activePlansCount === 0 ? (
+            <Pressable style={styles.exploreBtn} onPress={onExplorePlans}>
+              <Text style={styles.exploreBtnText}>Ver planes</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
   if (activePlansCount > 0) {
     return (
       <View style={styles.onTrackCard}>
@@ -75,7 +119,7 @@ export function GraceCatchUpBanner({
       <View style={styles.textBlock}>
         <Text style={styles.emptyPlanTitle}>Lectura a tu ritmo</Text>
         <Text style={styles.emptyPlanSubtitle}>
-          Tu calendario registra todas tus lecturas libres. Si deseas seguimiento diario con Modo Gracia, explora un plan.
+          ¡Vas al día con tu lectura libre! También puedes tocar cualquier día pasado del calendario para usar Modo Gracia, o explorar un plan.
         </Text>
       </View>
       <Pressable style={styles.exploreBtn} onPress={onExplorePlans}>
@@ -122,6 +166,11 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       lineHeight: 19,
     },
+    actionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
     catchUpBtn: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -131,6 +180,9 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 12,
       paddingHorizontal: 14,
       borderRadius: 12,
+    },
+    catchUpBtnFlex: {
+      flex: 1,
     },
     catchUpBtnText: {
       color: colors.onPrimary,

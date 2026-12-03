@@ -19,6 +19,7 @@ import {
   expandPlanPortionChapters,
   formatChapterNumbersSummary,
   formatDailyLogLabel,
+  formatLongDateLabel,
   formatVerseRangeSuffix,
   getChapterVerseCount,
   getLocalDateString,
@@ -65,44 +66,11 @@ import {
   fetchRecentDevotionalNotes,
   logFreeReadingRange,
   saveDevotionalNote,
-  toggleDevotionalNoteFavorite,
   updateDevotionalNote,
 } from '@/services/readingService';
 import type { ThemeColors } from '@/theme/colors';
 
 const DEFAULT_BOOK = BIBLE_BOOKS[18]; // Salmos
-
-const WEEKDAYS_ES = [
-  'Domingo',
-  'Lunes',
-  'Martes',
-  'Miércoles',
-  'Jueves',
-  'Viernes',
-  'Sábado',
-];
-
-const MONTHS_ES = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-];
-
-function formatTodayHeaderDate(date: Date = new Date()): string {
-  const weekday = WEEKDAYS_ES[date.getDay()] ?? '';
-  const day = date.getDate();
-  const month = MONTHS_ES[date.getMonth()] ?? '';
-  return `${weekday}, ${day} de ${month}`;
-}
 
 function parsePositiveInt(value: string): number | null {
   const cleaned = value.replace(/[^0-9]/g, '');
@@ -135,6 +103,7 @@ export default function DailyScreen() {
   const soapSectionYRef = useRef<number>(0);
   const hasUserSelectedModeRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
+  const requestSeqRef = useRef(0);
   const consumedSoapPrefillRef = useRef<string | null>(null);
   const [exportModalVisible, setExportModalVisible] = useState(false);
 
@@ -250,12 +219,16 @@ export default function DailyScreen() {
   const loadDailyData = useCallback(
     async (isRefresh = false, silent = false) => {
       if (!userId) {
+        requestSeqRef.current += 1;
         setTodayLogs([]);
         setRecentNotes([]);
         setActivePlans([]);
         setLoadingData(false);
+        setRefreshing(false);
         return;
       }
+
+      const seq = ++requestSeqRef.current;
 
       if (isRefresh) {
         setRefreshing(true);
@@ -270,6 +243,8 @@ export default function DailyScreen() {
           fetchRecentDevotionalNotes(userId, 15),
           fetchActivePlansWithCurrentDay(userId),
         ]);
+
+        if (seq !== requestSeqRef.current) return;
 
         if (logsRes.error) {
           setReadingFeedback({
@@ -308,9 +283,11 @@ export default function DailyScreen() {
           }
         }
       } finally {
-        hasLoadedOnceRef.current = true;
-        setLoadingData(false);
-        setRefreshing(false);
+        if (seq === requestSeqRef.current) {
+          hasLoadedOnceRef.current = true;
+          setLoadingData(false);
+          setRefreshing(false);
+        }
       }
     },
     [userId]
@@ -1065,7 +1042,9 @@ export default function DailyScreen() {
     setBusyNoteId(note.id);
 
     const nextFavorite = !note.is_favorite;
-    const { data, error } = await toggleDevotionalNoteFavorite(userId, note.id, nextFavorite);
+    const { data, error } = await updateDevotionalNote(userId, note.id, {
+      is_favorite: nextFavorite,
+    });
     setBusyNoteId(null);
 
     if (error || !data) {
@@ -1150,7 +1129,7 @@ export default function DailyScreen() {
         {/* Cabecera de bienvenida */}
         <View style={styles.heroRow}>
           <View style={styles.heroTextGroup}>
-            <Text style={styles.dateSubtitle}>{formatTodayHeaderDate()}</Text>
+            <Text style={styles.dateSubtitle}>{formatLongDateLabel(getLocalDateString())}</Text>
             <Text style={styles.greeting}>{greetingTitle}</Text>
           </View>
           <View style={styles.todayPill}>

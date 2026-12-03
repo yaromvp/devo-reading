@@ -293,8 +293,10 @@ export function buildChapterSequenceFromSelection(scope: PlanGeneratorScope): Ch
   if (scope.kind === 'single_book') {
     const book = BIBLE_BOOK_MAP.get(scope.bookCode);
     if (!book) return [];
-    const from = Math.max(1, Math.min(book.chapters, Math.floor(scope.startChapter)));
-    const to = Math.max(from, Math.min(book.chapters, Math.floor(scope.endChapter)));
+    const rawStart = Math.floor(scope.startChapter);
+    const rawEnd = Math.floor(scope.endChapter);
+    const from = Math.max(1, Math.min(book.chapters, Math.min(rawStart, rawEnd)));
+    const to = Math.max(from, Math.min(book.chapters, Math.max(rawStart, rawEnd)));
     const result: ChapterRef[] = [];
     for (let ch = from; ch <= to; ch++) {
       result.push({ book_code: book.code, chapter: ch });
@@ -708,7 +710,10 @@ export function validatePlanDraft(
 // Importación / Exportación CSV y JSON
 // ============================================================================
 
-function parseCsvRows(rawText: string, delimiter: string): string[][] {
+function parseCsvRows(
+  rawText: string,
+  delimiter: string
+): { rows: string[][]; hasUnclosedQuote: boolean } {
   const rows: string[][] = [];
   let currentRow: string[] = [];
   let currentField = '';
@@ -732,7 +737,8 @@ function parseCsvRows(rawText: string, delimiter: string): string[][] {
       continue;
     }
 
-    if (ch === '"' && currentField.length === 0) {
+    if (ch === '"' && currentField.trim().length === 0) {
+      currentField = '';
       inQuotes = true;
     } else if (ch === delimiter) {
       currentRow.push(currentField.trim());
@@ -762,7 +768,7 @@ function parseCsvRows(rawText: string, delimiter: string): string[][] {
     rows.push(currentRow);
   }
 
-  return rows;
+  return { rows, hasUnclosedQuote: inQuotes };
 }
 
 function detectCsvDelimiter(firstLine: string): ',' | ';' | '\t' {
@@ -848,7 +854,16 @@ export function parsePlanImportCsv(csvText: string): PlanImportParseResult {
 
   const firstLine = trimmed.split(/\r?\n/)[0] ?? '';
   const delimiter = detectCsvDelimiter(firstLine);
-  const rows = parseCsvRows(trimmed, delimiter);
+  const { rows, hasUnclosedQuote } = parseCsvRows(trimmed, delimiter);
+
+  if (hasUnclosedQuote) {
+    return {
+      days: [],
+      errors: ['El archivo CSV contiene una comilla doble sin cerrar.'],
+      warnings: [],
+      stats: emptyStats,
+    };
+  }
 
   if (rows.length < 2) {
     return {

@@ -211,35 +211,38 @@ const SPANISH_HTML_ENTITIES: Record<string, string> = {
   iexcl: '¡',
 };
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  laquo: '«',
+  raquo: '»',
+  ldquo: '“',
+  rdquo: '”',
+  lsquo: '‘',
+  rsquo: '’',
+  mdash: '—',
+  ndash: '–',
+};
+
 function decodeHtmlEntities(input: string): string {
-  return input
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&laquo;/gi, '«')
-    .replace(/&raquo;/gi, '»')
-    .replace(/&ldquo;/gi, '“')
-    .replace(/&rdquo;/gi, '”')
-    .replace(/&lsquo;/gi, '‘')
-    .replace(/&rsquo;/gi, '’')
-    .replace(/&mdash;/gi, '—')
-    .replace(/&ndash;/gi, '–')
-    .replace(/&([a-zA-Z]+);/g, (full, name: string) => SPANISH_HTML_ENTITIES[name] ?? full)
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
-      const codePoint = Number.parseInt(hex, 16);
-      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
-        ? String.fromCodePoint(codePoint)
-        : '';
-    })
-    .replace(/&#(\d+);/g, (_, num: string) => {
-      const codePoint = Number.parseInt(num, 10);
-      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
-        ? String.fromCodePoint(codePoint)
-        : '';
-    });
+  return input.replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|([a-zA-Z]+));/g, (full, hex, dec, name) => {
+    if (hex) {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    }
+    if (dec) {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    }
+    if (name) {
+      return SPANISH_HTML_ENTITIES[name] ?? NAMED_HTML_ENTITIES[name.toLowerCase()] ?? full;
+    }
+    return full;
+  });
 }
 
 /**
@@ -419,8 +422,8 @@ function extractHelloAoTextParts(
 
   return chunks
     .join(' ')
-    .replace(/\s+([,.;:!?»”’)])/g, '$1')
-    .replace(/([«“‘¡¿(])\s+/g, '$1')
+    .replace(/[ \t]+([,.;:!?»”’)])/g, '$1')
+    .replace(/([«“‘¡¿(])[ \t]+/g, '$1')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n[ \t]+/g, '\n')
     .replace(/[ \t]{2,}/g, ' ')
@@ -511,9 +514,10 @@ export function getAdjacentChapter(
 ): AdjacentChapterRef | null {
   const currentBook = BIBLE_BOOK_MAP.get(bookCode);
   if (!currentBook) return null;
+  if (!Number.isInteger(chapter) || chapter < 1 || chapter > currentBook.chapters) return null;
 
-  const bookIndex = BIBLE_BOOKS.findIndex((item) => item.code === currentBook.code);
-  if (bookIndex < 0) return null;
+  const bookIndex = currentBook.order - 1;
+  if (BIBLE_BOOKS[bookIndex]?.code !== currentBook.code) return null;
 
   if (direction === 'prev') {
     if (chapter > 1) {

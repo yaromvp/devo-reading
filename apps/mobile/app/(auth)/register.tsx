@@ -56,25 +56,28 @@ export default function RegisterScreen() {
 
     setErrorMessage(null);
     setSubmitting(true);
-    const { error, needsEmailConfirmation } = await signUp({
-      email: trimmedEmail,
-      password,
-      fullName: trimmedName,
-    });
-    setSubmitting(false);
+    try {
+      const { error, needsEmailConfirmation } = await signUp({
+        email: trimmedEmail,
+        password,
+        fullName: trimmedName,
+      });
 
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
+      if (error) {
+        setErrorMessage(error);
+        return;
+      }
 
-    if (needsEmailConfirmation) {
-      showAlertMessage(
-        'Revisa tu correo',
-        'Creamos tu cuenta. Confirma tu correo electrónico desde el enlace que te enviamos y luego inicia sesión.',
-        () => router.replace('/(auth)/login'),
-        'Ir a iniciar sesión'
-      );
+      if (needsEmailConfirmation) {
+        showAlertMessage(
+          'Revisa tu correo',
+          'Creamos tu cuenta. Confirma tu correo electrónico desde el enlace que te enviamos y luego inicia sesión.',
+          () => router.replace('/(auth)/login'),
+          'Ir a iniciar sesión'
+        );
+      }
+    } finally {
+      setSubmitting(false);
     }
   }
 

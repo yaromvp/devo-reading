@@ -36,6 +36,7 @@ export function GroupFormModal({
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [plans, setPlans] = useState<AdminPlanOption[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(false);
+  const [plansError, setPlansError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameInvalid, setNameInvalid] = useState(false);
@@ -47,13 +48,25 @@ export function GroupFormModal({
     setDescription(initialGroup?.description ?? '');
     setActivePlanId(initialGroup?.activePlanId ?? '');
     setError(null);
+    setPlansError(null);
     setNameInvalid(false);
 
     let cancelled = false;
     setLoadingPlans(true);
     fetchPublishedPlans()
       .then((res) => {
-        if (!cancelled) setPlans(res.data);
+        if (cancelled) return;
+        setPlans(res.data);
+        if (res.error) {
+          setPlansError(res.error);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPlansError(
+            err instanceof Error ? err.message : 'No se pudo cargar el catálogo de planes.'
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingPlans(false);
@@ -76,29 +89,33 @@ export function GroupFormModal({
     setError(null);
     setSubmitting(true);
 
-    const planValue = activePlanId.trim() === '' ? null : activePlanId;
-    const result = initialGroup
-      ? await updateGroup(initialGroup.id, {
-          name,
-          description,
-          activePlanId: planValue,
-        })
-      : await createGroup({
-          leaderId,
-          name,
-          description,
-          activePlanId: planValue,
-        });
+    try {
+      const planValue = activePlanId.trim() === '' ? null : activePlanId;
+      const result = initialGroup
+        ? await updateGroup(initialGroup.id, {
+            name,
+            description,
+            activePlanId: planValue,
+          })
+        : await createGroup({
+            leaderId,
+            name,
+            description,
+            activePlanId: planValue,
+          });
 
-    setSubmitting(false);
+      if (result.error || !result.data) {
+        setError(result.error ?? 'No se pudo guardar el grupo.');
+        return;
+      }
 
-    if (result.error || !result.data) {
-      setError(result.error ?? 'No se pudo guardar el grupo.');
-      return;
+      onSaved(result.data.id);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar el grupo.');
+    } finally {
+      setSubmitting(false);
     }
-
-    onSaved(result.data.id);
-    onClose();
   }
 
   return (
@@ -190,12 +207,23 @@ export function GroupFormModal({
             disabled={submitting || loadingPlans}
           >
             <option value="">Sin plan fijo (ritmo libre o plan individual)</option>
+            {initialGroup?.activePlanId &&
+            !plans.some((plan) => plan.id === initialGroup.activePlanId) ? (
+              <option value={initialGroup.activePlanId}>
+                {initialGroup.activePlanTitle || 'Plan actual'} (no publicado)
+              </option>
+            ) : null}
             {plans.map((plan) => (
               <option key={plan.id} value={plan.id}>
                 {plan.title} ({plan.total_days} días)
               </option>
             ))}
           </select>
+          {plansError ? (
+            <span className="text-danger text-xs mt-2xs" role="alert">
+              No se pudieron cargar los planes publicados: {plansError}
+            </span>
+          ) : null}
         </div>
 
         {error ? (

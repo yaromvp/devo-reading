@@ -6,12 +6,17 @@ import {
   type OfflineDailyLogCreatePlanPayload,
   type OfflineDailyLogDeletePayload,
   type OfflineQueueItem,
-  type PlanPortion,
   type PrayerRequest,
   type UserProfile,
   type UserReadingPlan,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
+import { fetchAllSupabasePages, type SupabasePageError } from '../lib/supabasePagination';
+import {
+  advancePlanEnrollmentFromCompletedDay,
+  reconcilePlanEnrollmentForDeletedLog,
+} from '../services/planService';
+import { buildProfileUpdatePayload } from '../services/profileService';
 import { getGlobalOnlineState, isLikelyNetworkError } from './networkErrors';
 import {
   mergeCachedDailyLogs,
@@ -23,7 +28,12 @@ import {
   writeCachedProfile,
   writeLastSyncedAt,
 } from './offlineCache';
-import { readOfflineQueue, removeQueueItem, updateQueueItem } from './offlineQueue';
+import {
+  readOfflineQueue,
+  removeQueueItem,
+  setInFlightCreateEntity,
+  updateQueueItem,
+} from './offlineQueue';
 
 const MAX_NON_NETWORK_RETRIES = 3;
 
@@ -42,14 +52,37 @@ function isDuplicateKeyError(error: { code?: string; message?: string } | null):
   return error.code === '23505' || (error.message?.toLowerCase().includes('duplicate key') ?? false);
 }
 
+function isCreateMutation(type: OfflineQueueItem['type']): boolean {
+  return (
+    type === 'DAILY_LOG_CREATE_FREE' ||
+    type === 'DAILY_LOG_CREATE_PLAN' ||
+    type === 'SOAP_NOTE_CREATE' ||
+    type === 'PRAYER_CREATE'
+  );
+}
+
+/**
+ * Evita escribir en caché si la sincronización fue cancelada (logout) o si la mutación
+ * fue reemplazada en cola mientras estaba en vuelo (edición o borrado concurrente).
+ */
+async function canWriteCacheForItem(
+  item: OfflineQueueItem,
+  isCancelled: () => boolean
+): Promise<boolean> {
+  if (isCancelled()) return false;
+  const liveQueue = await readOfflineQueue(item.userId);
+  if (isCancelled()) return false;
+  return liveQueue.some((candidate) => candidate.queueId === item.queueId);
+}
+
 async function advancePlanEnrollmentIfDayCompleted(
   userId: string,
   payload: OfflineDailyLogCreatePlanPayload
-): Promise<void> {
+): Promise<SupabasePageError | null> {
   const { log, enrollmentId, planTotalDays, enrollmentCurrentDay, enrollmentStartedAt, currentDayPortions } =
     payload;
 
-  if (!log.plan_id || currentDayPortions.length === 0) return;
+  if (!log.plan_id || currentDayPortions.length === 0) return null;
 
   const { data: enrollment, error: enrollErr } = await supabase
     .from('user_reading_plans')
@@ -58,148 +91,69 @@ async function advancePlanEnrollmentIfDayCompleted(
     .eq('user_id', userId)
     .maybeSingle<UserReadingPlan>();
 
-  if (enrollErr || !enrollment || enrollment.completed_at) return;
+  if (enrollErr) return enrollErr;
+  if (!enrollment || enrollment.completed_at) return null;
 
   const targetDay = enrollment.current_day;
   // Solo avanzamos si el enrollment sigue en el mismo día (o si ya completó las porciones del día actual)
-  if (targetDay !== enrollmentCurrentDay) return;
+  if (targetDay !== enrollmentCurrentDay) return null;
 
   const allDayItems = expandPlanPortionChapters(currentDayPortions);
-  if (allDayItems.length === 0) return;
+  if (allDayItems.length === 0) return null;
 
   const portionIds = Array.from(new Set(currentDayPortions.map((p) => p.id)));
-  const { data: dayLogs, error: logsErr } = await supabase
-    .from('daily_logs')
-    .select('plan_portion_id, chapter')
-    .eq('user_id', userId)
-    .eq('plan_id', log.plan_id)
-    .eq('is_free_reading', false)
-    .in('plan_portion_id', portionIds)
-    .gte('log_date', enrollmentStartedAt)
-    .returns<Array<{ plan_portion_id: string | null; chapter: number }>>();
+  const logsRes = await fetchAllSupabasePages<{
+    plan_portion_id: string | null;
+    chapter: number;
+  }>((from, to) =>
+    supabase
+      .from('daily_logs')
+      .select('plan_portion_id, chapter')
+      .eq('user_id', userId)
+      .eq('plan_id', log.plan_id!)
+      .eq('is_free_reading', false)
+      .in('plan_portion_id', portionIds)
+      .gte('log_date', enrollmentStartedAt)
+      .order('log_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to)
+      .returns<Array<{ plan_portion_id: string | null; chapter: number }>>()
+  );
 
-  if (logsErr) return;
+  if (logsRes.error) return logsRes.error;
 
   const completedSet = new Set<string>();
-  for (const row of dayLogs ?? []) {
+  for (const row of logsRes.data) {
     if (row.plan_portion_id) {
       completedSet.add(buildPlanChapterKey(row.plan_portion_id, row.chapter));
     }
   }
 
   const isDayComplete = allDayItems.every((item) => completedSet.has(item.key));
-  if (!isDayComplete) return;
+  if (!isDayComplete) return null;
 
-  if (targetDay < planTotalDays) {
-    const [remainingDaysRes, allPlanLogsRes] = await Promise.all([
-      supabase
-        .from('plan_days')
-        .select('day_number, plan_portions(*)')
-        .eq('plan_id', log.plan_id)
-        .gt('day_number', targetDay)
-        .order('day_number', { ascending: true })
-        .returns<Array<{ day_number: number; plan_portions: PlanPortion[] }>>(),
-      supabase
-        .from('daily_logs')
-        .select('plan_portion_id, chapter')
-        .eq('user_id', userId)
-        .eq('plan_id', log.plan_id)
-        .eq('is_free_reading', false)
-        .gte('log_date', enrollment.started_at)
-        .returns<Array<{ plan_portion_id: string | null; chapter: number }>>(),
-    ]);
+  const advanceRes = await advancePlanEnrollmentFromCompletedDay({
+    userId,
+    enrollment,
+    planId: log.plan_id,
+    planTotalDays,
+  });
 
-    let nextDay: number | null = targetDay + 1;
-
-    if (!remainingDaysRes.error && !allPlanLogsRes.error && remainingDaysRes.data) {
-      const loggedKeys = new Set<string>();
-      for (const row of allPlanLogsRes.data ?? []) {
-        if (row.plan_portion_id) {
-          loggedKeys.add(buildPlanChapterKey(row.plan_portion_id, row.chapter));
-        }
-      }
-
-      const firstIncomplete = remainingDaysRes.data.find((day) => {
-        const items = expandPlanPortionChapters(day.plan_portions ?? []);
-        return items.length === 0 || items.some((item) => !loggedKeys.has(item.key));
-      });
-      nextDay = firstIncomplete ? firstIncomplete.day_number : null;
-    }
-
-    if (nextDay !== null && nextDay <= planTotalDays) {
-      await supabase
-        .from('user_reading_plans')
-        .update({ current_day: nextDay })
-        .eq('id', enrollment.id)
-        .eq('user_id', userId);
-      return;
-    }
-  }
-
-  await supabase
-    .from('user_reading_plans')
-    .update({
-      completed_at: new Date().toISOString(),
-      is_active: false,
-    })
-    .eq('id', enrollment.id)
-    .eq('user_id', userId);
+  return advanceRes.error;
 }
 
 async function reconcileDeletedPlanLog(
   userId: string,
   payload: OfflineDailyLogDeletePayload
-): Promise<void> {
-  if (payload.isFreeReading || !payload.planId || !payload.planPortionId) return;
-
-  const [portionRes, enrollmentRes] = await Promise.all([
-    supabase
-      .from('plan_portions')
-      .select('id, plan_days(day_number)')
-      .eq('id', payload.planPortionId)
-      .maybeSingle<{
-        id: string;
-        plan_days: { day_number: number } | Array<{ day_number: number }> | null;
-      }>(),
-    supabase
-      .from('user_reading_plans')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('plan_id', payload.planId)
-      .maybeSingle<UserReadingPlan>(),
-  ]);
-
-  if (portionRes.error || enrollmentRes.error || !enrollmentRes.data) return;
-
-  const enrollment = enrollmentRes.data;
-  if (payload.logDate && payload.logDate < enrollment.started_at) return;
-
-  const planDayRel = portionRes.data?.plan_days;
-  const affectedDayNumber = Array.isArray(planDayRel)
-    ? (planDayRel[0]?.day_number ?? null)
-    : (planDayRel?.day_number ?? null);
-
-  if (!affectedDayNumber) return;
-
-  const wasCompleted = Boolean(enrollment.completed_at);
-  if (!wasCompleted && affectedDayNumber >= enrollment.current_day) return;
-
-  const targetDay = wasCompleted
-    ? affectedDayNumber
-    : Math.min(enrollment.current_day, affectedDayNumber);
-
-  await supabase
-    .from('user_reading_plans')
-    .update({
-      current_day: targetDay,
-      is_active: true,
-      completed_at: null,
-    })
-    .eq('id', enrollment.id)
-    .eq('user_id', userId);
+): Promise<SupabasePageError | null> {
+  const res = await reconcilePlanEnrollmentForDeletedLog(userId, payload);
+  return res.error;
 }
 
-async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
+async function processSingleQueueItem(
+  item: OfflineQueueItem,
+  isCancelled: () => boolean
+): Promise<{
   ok: boolean;
   networkFailure: boolean;
   errorMessage: string | null;
@@ -240,10 +194,14 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
         }
 
         if (existing && existing.length > 0) {
-          if (existing[0].id !== log.id) {
-            await removeCachedDailyLogsByIds(item.userId, [log.id]);
+          if (await canWriteCacheForItem(item, isCancelled)) {
+            if (existing[0].id !== log.id) {
+              await removeCachedDailyLogsByIds(item.userId, [log.id]);
+            }
+            if (!isCancelled()) {
+              await mergeCachedDailyLogs(item.userId, [existing[0]]);
+            }
           }
-          await mergeCachedDailyLogs(item.userId, [existing[0]]);
           return { ok: true, networkFailure: false, errorMessage: null };
         }
 
@@ -276,7 +234,7 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        if (data) {
+        if (data && (await canWriteCacheForItem(item, isCancelled))) {
           await mergeCachedDailyLogs(item.userId, [data]);
         }
         return { ok: true, networkFailure: false, errorMessage: null };
@@ -307,11 +265,25 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           }
 
           if (existing && existing.length > 0) {
-            if (existing[0].id !== log.id) {
-              await removeCachedDailyLogsByIds(item.userId, [log.id]);
+            if (await canWriteCacheForItem(item, isCancelled)) {
+              if (existing[0].id !== log.id) {
+                await removeCachedDailyLogsByIds(item.userId, [log.id]);
+              }
+              if (!isCancelled()) {
+                await mergeCachedDailyLogs(item.userId, [existing[0]]);
+              }
             }
-            await mergeCachedDailyLogs(item.userId, [existing[0]]);
-            await advancePlanEnrollmentIfDayCompleted(item.userId, item.payload);
+            if (isCancelled()) {
+              return { ok: true, networkFailure: false, errorMessage: null };
+            }
+            const advanceErr = await advancePlanEnrollmentIfDayCompleted(item.userId, item.payload);
+            if (advanceErr) {
+              return {
+                ok: false,
+                networkFailure: isLikelyNetworkError(advanceErr),
+                errorMessage: advanceErr.message,
+              };
+            }
             return { ok: true, networkFailure: false, errorMessage: null };
           }
         }
@@ -343,10 +315,20 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        if (data) {
+        if (data && (await canWriteCacheForItem(item, isCancelled))) {
           await mergeCachedDailyLogs(item.userId, [data]);
         }
-        await advancePlanEnrollmentIfDayCompleted(item.userId, item.payload);
+        if (isCancelled()) {
+          return { ok: true, networkFailure: false, errorMessage: null };
+        }
+        const advanceErr = await advancePlanEnrollmentIfDayCompleted(item.userId, item.payload);
+        if (advanceErr) {
+          return {
+            ok: false,
+            networkFailure: isLikelyNetworkError(advanceErr),
+            errorMessage: advanceErr.message,
+          };
+        }
         return { ok: true, networkFailure: false, errorMessage: null };
       }
 
@@ -365,8 +347,20 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        await removeCachedDailyLogsByIds(item.userId, [item.payload.logId]);
-        await reconcileDeletedPlanLog(item.userId, item.payload);
+        if (await canWriteCacheForItem(item, isCancelled)) {
+          await removeCachedDailyLogsByIds(item.userId, [item.payload.logId]);
+        }
+        if (isCancelled()) {
+          return { ok: true, networkFailure: false, errorMessage: null };
+        }
+        const reconcileErr = await reconcileDeletedPlanLog(item.userId, item.payload);
+        if (reconcileErr) {
+          return {
+            ok: false,
+            networkFailure: isLikelyNetworkError(reconcileErr),
+            errorMessage: reconcileErr.message,
+          };
+        }
         return { ok: true, networkFailure: false, errorMessage: null };
       }
 
@@ -403,7 +397,7 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        if (data) {
+        if (data && (await canWriteCacheForItem(item, isCancelled))) {
           await mergeCachedDevotionalNotes(item.userId, [data]);
         }
         return { ok: true, networkFailure: false, errorMessage: null };
@@ -427,7 +421,7 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        if (data) {
+        if (data && (await canWriteCacheForItem(item, isCancelled))) {
           await mergeCachedDevotionalNotes(item.userId, [data]);
         }
         return { ok: true, networkFailure: false, errorMessage: null };
@@ -448,7 +442,9 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        await removeCachedDevotionalNote(item.userId, item.payload.noteId);
+        if (await canWriteCacheForItem(item, isCancelled)) {
+          await removeCachedDevotionalNote(item.userId, item.payload.noteId);
+        }
         return { ok: true, networkFailure: false, errorMessage: null };
       }
 
@@ -481,7 +477,7 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        if (data) {
+        if (data && (await canWriteCacheForItem(item, isCancelled))) {
           await upsertCachedPrayerRequest(item.userId, data);
         }
         return { ok: true, networkFailure: false, errorMessage: null };
@@ -505,7 +501,7 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        if (data) {
+        if (data && (await canWriteCacheForItem(item, isCancelled))) {
           await upsertCachedPrayerRequest(item.userId, data);
         }
         return { ok: true, networkFailure: false, errorMessage: null };
@@ -526,26 +522,14 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        await removeCachedPrayerRequest(item.userId, item.payload.prayerId);
+        if (await canWriteCacheForItem(item, isCancelled)) {
+          await removeCachedPrayerRequest(item.userId, item.payload.prayerId);
+        }
         return { ok: true, networkFailure: false, errorMessage: null };
       }
 
       case 'PROFILE_UPDATE': {
-        const payload: Record<string, string | null> = {
-          updated_at: new Date().toISOString(),
-        };
-        if (item.payload.full_name !== undefined) {
-          payload.full_name = item.payload.full_name.trim();
-        }
-        if (item.payload.preferred_translation !== undefined) {
-          payload.preferred_translation = item.payload.preferred_translation.trim();
-        }
-        if (item.payload.daily_reminder_time !== undefined) {
-          payload.daily_reminder_time =
-            item.payload.daily_reminder_time && item.payload.daily_reminder_time.trim() !== ''
-              ? item.payload.daily_reminder_time.trim()
-              : null;
-        }
+        const payload = buildProfileUpdatePayload(item.payload);
 
         const { data, error } = await supabase
           .from('profiles')
@@ -562,7 +546,7 @@ async function processSingleQueueItem(item: OfflineQueueItem): Promise<{
           };
         }
 
-        if (data) {
+        if (data && (await canWriteCacheForItem(item, isCancelled))) {
           await writeCachedProfile(item.userId, data);
         }
         return { ok: true, networkFailure: false, errorMessage: null };
@@ -674,7 +658,18 @@ export function syncUserQueue(userId: string): Promise<SyncRunResult> {
       );
       if (!item) break;
 
-      const result = await processSingleQueueItem(item);
+      const trackCreate = isCreateMutation(item.type);
+      if (trackCreate) {
+        setInFlightCreateEntity(userId, item.entityId, true);
+      }
+      let result: Awaited<ReturnType<typeof processSingleQueueItem>>;
+      try {
+        result = await processSingleQueueItem(item, isCancelled);
+      } finally {
+        if (trackCreate) {
+          setInFlightCreateEntity(userId, item.entityId, false);
+        }
+      }
 
       if (isCancelled()) {
         return {
@@ -734,11 +729,12 @@ export function syncUserQueue(userId: string): Promise<SyncRunResult> {
   })();
 
   activeSyncByUser.set(userId, runner);
-  runner.finally(() => {
+  const cleanupActiveSync = () => {
     if (activeSyncByUser.get(userId) === runner) {
       activeSyncByUser.delete(userId);
     }
-  });
+  };
+  void runner.then(cleanupActiveSync, cleanupActiveSync);
 
   return runner;
 }

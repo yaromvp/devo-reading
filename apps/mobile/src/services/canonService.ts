@@ -5,6 +5,7 @@ import {
   type DailyLog,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
+import { fetchAllSupabasePages } from '../lib/supabasePagination';
 import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
 import {
   mergeCachedDailyLogs,
@@ -15,9 +16,6 @@ import {
 import { enqueueOfflineMutation, readOfflineQueue } from '../offline/offlineQueue';
 import { generateUuidV4 } from '../offline/uuid';
 import { reconcileEnrollmentAfterPlanLogRemoval } from './planService';
-
-const LOGS_PAGE_SIZE = 1000;
-const MAX_PAGINATION_PAGES = 25; // hasta 25,000 registros de lectura
 
 export interface FetchCanonLogsResult {
   logs: DailyLog[];
@@ -37,12 +35,13 @@ export interface MarkCanonChaptersResult {
  * Offline: devuelve la caché local con todas las lecturas registradas sin conexión.
  */
 export async function fetchAllUserCanonLogs(userId: string): Promise<FetchCanonLogsResult> {
-  const queue = await readOfflineQueue(userId);
-
   const readFromCache = async (): Promise<FetchCanonLogsResult> => {
-    const cached = await readCachedDailyLogs(userId);
+    const [cached, queue] = await Promise.all([
+      readCachedDailyLogs(userId),
+      readOfflineQueue(userId),
+    ]);
     return {
-      logs: applyPendingDailyLogMutations(cached, queue),
+      logs: applyPendingDailyLogMutations(cached, queue, userId),
       fromCache: true,
       error: null,
     };
@@ -53,14 +52,8 @@ export async function fetchAllUserCanonLogs(userId: string): Promise<FetchCanonL
   }
 
   try {
-    const collected: DailyLog[] = [];
-    const seenIds = new Set<string>();
-
-    for (let page = 0; page < MAX_PAGINATION_PAGES; page++) {
-      const from = page * LOGS_PAGE_SIZE;
-      const to = from + LOGS_PAGE_SIZE - 1;
-
-      const { data, error } = await supabase
+    const { data, error } = await fetchAllSupabasePages<DailyLog>((from, to) =>
+      supabase
         .from('daily_logs')
         .select('*')
         .eq('user_id', userId)
@@ -68,29 +61,28 @@ export async function fetchAllUserCanonLogs(userId: string): Promise<FetchCanonL
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .range(from, to)
-        .returns<DailyLog[]>();
+        .returns<DailyLog[]>()
+    );
 
-      if (error) {
-        if (isLikelyNetworkError(error)) {
-          return readFromCache();
-        }
-        return { logs: [], error: error.message };
+    if (error) {
+      if (isLikelyNetworkError(error)) {
+        return readFromCache();
       }
+      return { logs: [], error: error.message };
+    }
 
-      const batch = data ?? [];
-      for (const row of batch) {
-        if (!seenIds.has(row.id)) {
-          seenIds.add(row.id);
-          collected.push(row);
-        }
-      }
-
-      if (batch.length < LOGS_PAGE_SIZE) {
-        break;
+    const collected: DailyLog[] = [];
+    const seenIds = new Set<string>();
+    for (const row of data) {
+      if (!seenIds.has(row.id)) {
+        seenIds.add(row.id);
+        collected.push(row);
       }
     }
 
-    const overlaid = applyPendingDailyLogMutations(collected, queue);
+    // Releer la cola después del fetch remoto para no pisar mutaciones concurrentes
+    const latestQueue = await readOfflineQueue(userId);
+    const overlaid = applyPendingDailyLogMutations(collected, latestQueue, userId);
     await writeCachedDailyLogs(userId, overlaid);
     return { logs: overlaid, fromCache: false, error: null };
   } catch (err) {
@@ -134,7 +126,7 @@ export async function markCanonChaptersRead(params: {
       readCachedDailyLogs(params.userId),
       readOfflineQueue(params.userId),
     ]);
-    const localLogs = applyPendingDailyLogMutations(cached, queue);
+    const localLogs = applyPendingDailyLogMutations(cached, queue, params.userId);
     const alreadyLoggedToday = new Set(
       localLogs
         .filter(
@@ -166,12 +158,23 @@ export async function markCanonChaptersRead(params: {
       created_at: nowIso,
     }));
 
-    await mergeCachedDailyLogs(params.userId, created);
-    for (const log of created) {
-      await enqueueOfflineMutation(params.userId, log.id, {
-        type: 'DAILY_LOG_CREATE_FREE',
-        payload: { log },
-      });
+    try {
+      for (const log of created) {
+        await enqueueOfflineMutation(params.userId, log.id, {
+          type: 'DAILY_LOG_CREATE_FREE',
+          payload: { log },
+        });
+      }
+      await mergeCachedDailyLogs(params.userId, created);
+    } catch (err) {
+      return {
+        data: [],
+        queuedOffline: false,
+        error:
+          err instanceof Error
+            ? `No se pudieron guardar localmente los capítulos: ${err.message}`
+            : 'No se pudieron guardar localmente los capítulos (almacenamiento lleno).',
+      };
     }
 
     return { data: created, queuedOffline: true, error: null };
@@ -267,23 +270,33 @@ export async function unmarkCanonChapterLogs(
     const cached = await readCachedDailyLogs(userId);
     const byId = new Map(cached.map((log) => [log.id, log]));
 
-    await removeCachedDailyLogsByIds(userId, uniqueIds);
-    for (const id of uniqueIds) {
-      const log = byId.get(id);
-      await enqueueOfflineMutation(userId, id, {
-        type: 'DAILY_LOG_DELETE',
-        payload: {
-          logId: id,
-          planId: log?.plan_id ?? null,
-          planPortionId: log?.plan_portion_id ?? null,
-          bookCode: log?.book_code,
-          chapter: log?.chapter,
-          logDate: log?.log_date,
-          isFreeReading: log?.is_free_reading,
-        },
-      });
+    try {
+      for (const id of uniqueIds) {
+        const log = byId.get(id);
+        await enqueueOfflineMutation(userId, id, {
+          type: 'DAILY_LOG_DELETE',
+          payload: {
+            logId: id,
+            planId: log?.plan_id ?? null,
+            planPortionId: log?.plan_portion_id ?? null,
+            bookCode: log?.book_code,
+            chapter: log?.chapter,
+            logDate: log?.log_date,
+            isFreeReading: log?.is_free_reading,
+          },
+        });
+      }
+      await removeCachedDailyLogsByIds(userId, uniqueIds);
+      return { queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        queuedOffline: false,
+        error:
+          err instanceof Error
+            ? `No se pudo guardar localmente el cambio: ${err.message}`
+            : 'No se pudo guardar localmente el cambio (almacenamiento lleno).',
+      };
     }
-    return { queuedOffline: true, error: null };
   };
 
   if (!getGlobalOnlineState()) {

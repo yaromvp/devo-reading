@@ -15,6 +15,7 @@ import {
   evaluateChapterVerseCoverage,
   getChapterVerseCount,
   isFullChapterLog,
+  resolveLogVerseBounds,
 } from './bible';
 import {
   addDaysToDateString,
@@ -22,6 +23,7 @@ import {
   MONTHS_SHORT_ES,
   parseIsoDateParts,
 } from './calendar';
+import { groupValidLogsByBookChapter } from './progress';
 
 const PACE_WINDOW_DAYS = 30;
 const MAX_PROJECTION_DAYS = 3650; // 10 años
@@ -78,9 +80,11 @@ export function groupBooksByTestamentAndSection(books: BookProgress[]): CanonSec
 
   for (const group of map.values()) {
     group.percentage =
-      group.totalChapters > 0
-        ? Math.round((group.completedChapters / group.totalChapters) * 100)
-        : 0;
+      group.totalChapters === 0
+        ? 0
+        : group.completedChapters >= group.totalChapters
+          ? 100
+          : Math.min(99, Math.round((group.completedChapters / group.totalChapters) * 100));
   }
 
   return Array.from(map.values());
@@ -157,13 +161,16 @@ export function calculateCanonPaceProjection(
 
   // Construir eventos de capítulos completados: (log_date, book_code, chapter)
   const completedEvents: Array<{ logDate: string; bookCode: string; chapter: number }> = [];
-  const fullCompletedChapterKeys = new Set<string>();
+  const recentWindowStartIso = addDaysToDateString(todayIso, -(PACE_WINDOW_DAYS - 1));
+  const fullCompletedInRecentWindowKeys = new Set<string>();
   const partialLogsByChapter = new Map<string, DailyLog[]>();
 
   for (const log of validLogs) {
     const key = `${log.book_code}:${log.chapter}`;
     if (isFullChapterLog(log)) {
-      fullCompletedChapterKeys.add(key);
+      if (log.log_date >= recentWindowStartIso) {
+        fullCompletedInRecentWindowKeys.add(key);
+      }
       completedEvents.push({
         logDate: log.log_date,
         bookCode: log.book_code,
@@ -179,9 +186,9 @@ export function calculateCanonPaceProjection(
     }
   }
 
-  // Detectar capítulos completados por partes en O(K + V) sin duplicar capítulos con log completo
+  // Detectar capítulos completados por partes en O(K + V) sin duplicar capítulos leídos completos en la ventana reciente
   for (const [chapterKey, chapterLogs] of partialLogsByChapter.entries()) {
-    if (fullCompletedChapterKeys.has(chapterKey)) continue;
+    if (fullCompletedInRecentWindowKeys.has(chapterKey)) continue;
 
     const sortedAsc = [...chapterLogs].sort((a, b) => a.log_date.localeCompare(b.log_date));
     const { book_code: bookCode, chapter } = sortedAsc[0];
@@ -192,13 +199,9 @@ export function calculateCanonPaceProjection(
     let coveredCount = 0;
 
     for (const log of sortedAsc) {
-      if (log.start_verse == null || !Number.isInteger(log.start_verse)) continue;
-      const rawEnd = log.end_verse ?? log.start_verse;
-      if (!Number.isInteger(rawEnd)) continue;
-
-      const from = Math.max(1, Math.min(log.start_verse, rawEnd));
-      const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
-      for (let verse = from; verse <= to; verse++) {
+      const bounds = resolveLogVerseBounds(log, totalVerses);
+      if (!bounds) continue;
+      for (let verse = bounds[0]; verse <= bounds[1]; verse++) {
         if (covered[verse] === 0) {
           covered[verse] = 1;
           coveredCount += 1;
@@ -296,28 +299,7 @@ export function calculateCanonOverview(
   logs: DailyLog[],
   todayIso: string
 ): CanonOverviewStats {
-  // Una sola pasada de agrupación por (book_code, chapter) para evitar escaneos duplicados
-  const logsByBookChapter = new Map<string, Map<number, DailyLog[]>>();
-
-  for (const log of logs) {
-    const book = BIBLE_BOOK_MAP.get(log.book_code);
-    if (!book) continue;
-    if (!Number.isInteger(log.chapter) || log.chapter < 1 || log.chapter > book.chapters) {
-      continue;
-    }
-
-    let bookChaptersMap = logsByBookChapter.get(log.book_code);
-    if (!bookChaptersMap) {
-      bookChaptersMap = new Map<number, DailyLog[]>();
-      logsByBookChapter.set(log.book_code, bookChaptersMap);
-    }
-    let bucket = bookChaptersMap.get(log.chapter);
-    if (!bucket) {
-      bucket = [];
-      bookChaptersMap.set(log.chapter, bucket);
-    }
-    bucket.push(log);
-  }
+  const logsByBookChapter = groupValidLogsByBookChapter(logs, todayIso);
 
   let totalChaptersCompleted = 0;
   let completedBooksCount = 0;

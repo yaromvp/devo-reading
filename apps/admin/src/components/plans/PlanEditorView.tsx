@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   PLAN_CATEGORY_LABELS,
   mergeGeneratedDays,
@@ -8,11 +8,11 @@ import {
   validatePlanDraft,
   type PlanCategory,
   type PlanDayDraft,
-  type PlanDayWithPortions,
   type PlanGeneratorApplyMode,
   type PlanImportMeta,
   type PlanMetadataDraft,
 } from '@reading-devo/shared';
+import { downloadTextFile, slugifyFileName } from '../../lib/files';
 import {
   fetchAdminPlanDetail,
   savePlanWithSchedule,
@@ -29,7 +29,7 @@ interface PlanEditorViewProps {
   authorId: string;
   openImportOnMount?: boolean;
   onBack: () => void;
-  onSaved: (info: { planId: string; title: string; isPublished: boolean; isNew: boolean }) => void;
+  onSaved: (info: { planId: string; title: string; isPublished: boolean }) => void;
 }
 
 const DEFAULT_METADATA: PlanMetadataDraft = {
@@ -42,26 +42,6 @@ const DEFAULT_METADATA: PlanMetadataDraft = {
 };
 
 const CATEGORY_ENTRIES = Object.entries(PLAN_CATEGORY_LABELS) as Array<[PlanCategory, string]>;
-
-function triggerDownload(filename: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function slugifyFileName(title: string): string {
-  const base = title
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return base || 'plan-lectura';
-}
 
 export function PlanEditorView({
   planId,
@@ -81,7 +61,6 @@ export function PlanEditorView({
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(planId);
   const [metadata, setMetadata] = useState<PlanMetadataDraft>(DEFAULT_METADATA);
   const [days, setDays] = useState<PlanDayDraft[]>([]);
-  const [originalDays, setOriginalDays] = useState<PlanDayWithPortions[]>([]);
   const [enrolledUsersCount, setEnrolledUsersCount] = useState(0);
 
   const [loading, setLoading] = useState(Boolean(planId));
@@ -89,6 +68,7 @@ export function PlanEditorView({
   const [saving, setSaving] = useState(false);
   const [togglingPublish, setTogglingPublish] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveWarning, setSaveWarning] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
@@ -100,40 +80,49 @@ export function PlanEditorView({
 
   const loadRequestIdRef = useRef(0);
 
-  const loadPlan = useCallback(async (targetId: string, options?: { silent?: boolean }) => {
-    const requestId = ++loadRequestIdRef.current;
-    if (!options?.silent) {
-      setLoading(true);
-    }
-    setLoadError(null);
-    try {
-      const res = await fetchAdminPlanDetail(targetId);
-      if (loadRequestIdRef.current !== requestId) return;
-
-      if (res.error || !res.data) {
-        if (!options?.silent) {
-          setLoadError(res.error ?? 'No se pudo cargar el plan.');
-        }
-        return;
-      }
-
-      setCurrentPlanId(res.data.plan.id);
-      setMetadata(res.data.metadata);
-      setDays(res.data.days);
-      setOriginalDays(res.data.originalDays);
-      setEnrolledUsersCount(res.data.enrolledUsersCount);
-      setIsDirty(false);
-    } catch (err) {
-      if (loadRequestIdRef.current !== requestId) return;
+  const loadPlan = useCallback(
+    async (
+      targetId: string,
+      options?: { silent?: boolean }
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const requestId = ++loadRequestIdRef.current;
       if (!options?.silent) {
-        setLoadError(err instanceof Error ? err.message : 'No se pudo cargar el plan.');
+        setLoading(true);
       }
-    } finally {
-      if (loadRequestIdRef.current === requestId && !options?.silent) {
-        setLoading(false);
+      setLoadError(null);
+      try {
+        const res = await fetchAdminPlanDetail(targetId);
+        if (loadRequestIdRef.current !== requestId) return { ok: false };
+
+        if (res.error || !res.data) {
+          const message = res.error ?? 'No se pudo cargar el plan.';
+          if (!options?.silent) {
+            setLoadError(message);
+          }
+          return { ok: false, error: message };
+        }
+
+        setCurrentPlanId(res.data.plan.id);
+        setMetadata(res.data.metadata);
+        setDays(res.data.days);
+        setEnrolledUsersCount(res.data.enrolledUsersCount);
+        setIsDirty(false);
+        return { ok: true };
+      } catch (err) {
+        if (loadRequestIdRef.current !== requestId) return { ok: false };
+        const message = err instanceof Error ? err.message : 'No se pudo cargar el plan.';
+        if (!options?.silent) {
+          setLoadError(message);
+        }
+        return { ok: false, error: message };
+      } finally {
+        if (loadRequestIdRef.current === requestId && !options?.silent) {
+          setLoading(false);
+        }
       }
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!isDirty) return;
@@ -154,18 +143,19 @@ export function PlanEditorView({
       setCurrentPlanId(null);
       setMetadata(DEFAULT_METADATA);
       setDays([]);
-      setOriginalDays([]);
       setEnrolledUsersCount(0);
       setIsDirty(false);
       setLoading(false);
     }
   }, [loadPlan, planId]);
 
-  const stats = useMemo(() => summarizePlanDraft(days), [days]);
+  const deferredDays = useDeferredValue(days);
+
+  const stats = useMemo(() => summarizePlanDraft(deferredDays), [deferredDays]);
 
   const validationIssues = useMemo(
-    () => validatePlanDraft(metadata, days, { forPublish: metadata.is_published }),
-    [days, metadata]
+    () => validatePlanDraft(metadata, deferredDays, { forPublish: metadata.is_published }),
+    [deferredDays, metadata]
   );
 
   const errorIssues = useMemo(
@@ -182,15 +172,17 @@ export function PlanEditorView({
     setMetadata((prev) => ({ ...prev, [key]: value }));
     setIsDirty(true);
     setSaveError(null);
+    setSaveWarning(null);
     setSaveSuccess(null);
   }
 
-  function handleChangeDays(nextDays: PlanDayDraft[]) {
+  const handleChangeDays = useCallback((nextDays: PlanDayDraft[]) => {
     setDays(nextDays);
     setIsDirty(true);
     setSaveError(null);
+    setSaveWarning(null);
     setSaveSuccess(null);
-  }
+  }, []);
 
   function handleApplyGenerated(
     generatedDays: PlanDayDraft[],
@@ -220,6 +212,7 @@ export function PlanEditorView({
     }
     setIsDirty(true);
     setSaveError(null);
+    setSaveWarning(null);
     setSaveSuccess(null);
   }
 
@@ -235,6 +228,7 @@ export function PlanEditorView({
     if (saving || togglingPublish) return;
     const nextPublished = !metadata.is_published;
     setSaveError(null);
+    setSaveWarning(null);
     setSaveSuccess(null);
 
     if (!currentPlanId) {
@@ -267,7 +261,6 @@ export function PlanEditorView({
         planId: currentPlanId,
         title: metadata.title.trim(),
         isPublished: nextPublished,
-        isNew: false,
       });
     } catch (err) {
       setSaveError(
@@ -296,9 +289,9 @@ export function PlanEditorView({
       return;
     }
 
-    const wasNew = !currentPlanId;
     setSaving(true);
     setSaveError(null);
+    setSaveWarning(null);
     setSaveSuccess(null);
 
     try {
@@ -307,7 +300,6 @@ export function PlanEditorView({
         authorId,
         metadata: effectiveMeta,
         days,
-        originalDays,
       });
 
       if (res.error || !res.planId) {
@@ -319,17 +311,26 @@ export function PlanEditorView({
       }
 
       // Recarga silenciosa para sincronizar IDs reales sin desmontar el editor ni perder el scroll
-      await loadPlan(res.planId, { silent: true });
-      setSaveSuccess(
-        effectiveMeta.is_published
-          ? 'Plan guardado y publicado. Ya está disponible en la pestaña Planes de la app móvil.'
-          : 'Borrador guardado correctamente (oculto en la app móvil hasta publicarlo).'
-      );
+      const reloadRes = await loadPlan(res.planId, { silent: true });
+      if (!reloadRes.ok) {
+        setCurrentPlanId(res.planId);
+        setSaveWarning(
+          `El plan se guardó correctamente, pero no se pudieron recargar los identificadores desde el servidor${
+            reloadRes.error ? ` (${reloadRes.error})` : ''
+          }. Recarga el plan antes de continuar editando.`
+        );
+      } else {
+        setSaveSuccess(
+          effectiveMeta.is_published
+            ? 'Plan guardado y publicado. Ya está disponible en la pestaña Planes de la app móvil.'
+            : 'Borrador guardado correctamente (oculto en la app móvil hasta publicarlo).'
+        );
+      }
+
       onSaved({
         planId: res.planId,
         title: effectiveMeta.title.trim(),
         isPublished: effectiveMeta.is_published,
-        isNew: wasNew,
       });
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'No se pudo guardar el plan.');
@@ -341,13 +342,13 @@ export function PlanEditorView({
   function handleExport(kind: 'json' | 'csv') {
     const slug = slugifyFileName(metadata.title);
     if (kind === 'json') {
-      triggerDownload(
+      downloadTextFile(
         `${slug}.json`,
         serializePlanToJson(metadata, days),
         'application/json;charset=utf-8'
       );
     } else {
-      triggerDownload(`${slug}.csv`, serializePlanToCsv(days), 'text/csv;charset=utf-8');
+      downloadTextFile(`${slug}.csv`, serializePlanToCsv(days), 'text/csv;charset=utf-8');
     }
   }
 
@@ -467,6 +468,12 @@ export function PlanEditorView({
       {saveError ? (
         <div className="alert-error mt-md" role="alert">
           {saveError}
+        </div>
+      ) : null}
+
+      {saveWarning ? (
+        <div className="cms-warning-box mt-md" role="alert">
+          {saveWarning}
         </div>
       ) : null}
 

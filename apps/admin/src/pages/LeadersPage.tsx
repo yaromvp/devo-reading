@@ -1,0 +1,514 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  formatShortDateLabel,
+  toLocalDateStringFromIsoOrTimestamp,
+  type AdminLeaderRequestItem,
+  type AdminManageableUser,
+} from '@reading-devo/shared';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import {
+  fetchLeaderRequests,
+  fetchManageableUsers,
+  reviewLeaderRequest,
+  setUserLeaderRole,
+} from '../services/leaderRequestsService';
+
+interface LeadersPageProps {
+  onPendingCountChange?: (count: number) => void;
+}
+
+const REQUEST_STATUS_META: Record<
+  AdminLeaderRequestItem['status'],
+  { label: string; badgeClass: string }
+> = {
+  pending: { label: 'Pendiente', badgeClass: 'badge-info' },
+  approved: { label: 'Aprobada', badgeClass: 'badge-success' },
+  rejected: { label: 'Rechazada', badgeClass: 'badge-danger' },
+  cancelled: { label: 'Cancelada', badgeClass: 'badge-neutral' },
+};
+
+function formatRequestDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const local = toLocalDateStringFromIsoOrTimestamp(iso);
+  return local ? formatShortDateLabel(local) : iso.slice(0, 10);
+}
+
+export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
+  const [requests, setRequests] = useState<AdminLeaderRequestItem[]>([]);
+  const [users, setUsers] = useState<AdminManageableUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
+
+  const [requestFilter, setRequestFilter] = useState<'pending' | 'history'>('pending');
+  const [rejectingRequestId, setRejectingRequestId] = useState<string | null>(null);
+  const [rejectNote, setRejectNote] = useState('');
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+
+  const [userSearch, setUserSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'leader' | 'user'>('all');
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [pendingRoleChange, setPendingRoleChange] = useState<{
+    user: AdminManageableUser;
+    nextRole: 'user' | 'leader';
+  } | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const [reqRes, usersRes] = await Promise.all([
+        fetchLeaderRequests(null),
+        fetchManageableUsers(null),
+      ]);
+
+      if (reqRes.error) {
+        setErrorMessage(reqRes.error);
+        return;
+      }
+      if (usersRes.error) {
+        setErrorMessage(usersRes.error);
+        return;
+      }
+
+      setRequests(reqRes.data);
+      setUsers(usersRes.data);
+      onPendingCountChange?.(reqRes.data.filter((item) => item.status === 'pending').length);
+    } finally {
+      setLoading(false);
+    }
+  }, [onPendingCountChange]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const pendingRequests = useMemo(
+    () => requests.filter((r) => r.status === 'pending'),
+    [requests]
+  );
+  const historyRequests = useMemo(
+    () => requests.filter((r) => r.status !== 'pending'),
+    [requests]
+  );
+  const visibleRequests = requestFilter === 'pending' ? pendingRequests : historyRequests;
+
+  const filteredUsers = useMemo(() => {
+    const query = userSearch.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (!query) return true;
+      return (
+        u.fullName.toLowerCase().includes(query) || u.email.toLowerCase().includes(query)
+      );
+    });
+  }, [roleFilter, userSearch, users]);
+
+  const leadersCount = useMemo(() => users.filter((u) => u.role === 'leader').length, [users]);
+  const membersCount = useMemo(() => users.filter((u) => u.role === 'user').length, [users]);
+
+  async function handleReview(
+    item: AdminLeaderRequestItem,
+    decision: 'approved' | 'rejected',
+    note?: string
+  ) {
+    if (busyRequestId) return;
+    setBusyRequestId(item.id);
+    setFeedback(null);
+    try {
+      const res = await reviewLeaderRequest({
+        requestId: item.id,
+        decision,
+        reviewNote: note ?? null,
+      });
+
+      if (res.error) {
+        setFeedback({ type: 'error', text: res.error });
+        return;
+      }
+
+      if (rejectingRequestId === item.id) {
+        setRejectingRequestId(null);
+        setRejectNote('');
+      }
+      setFeedback({
+        type: 'success',
+        text:
+          decision === 'approved'
+            ? `¡${item.fullName} ahora es Líder y ya puede crear y supervisar grupos!`
+            : `Solicitud de ${item.fullName} marcada como rechazada.`,
+      });
+      await loadAll();
+    } finally {
+      setBusyRequestId(null);
+    }
+  }
+
+  async function handleConfirmRoleChange() {
+    if (!pendingRoleChange || busyUserId) return;
+    const { user, nextRole } = pendingRoleChange;
+    setPendingRoleChange(null);
+    setBusyUserId(user.userId);
+    setFeedback(null);
+
+    try {
+      const res = await setUserLeaderRole(user.userId, nextRole);
+      if (res.error) {
+        setFeedback({ type: 'error', text: res.error });
+        return;
+      }
+
+      setFeedback({
+        type: 'success',
+        text:
+          nextRole === 'leader'
+            ? `${user.fullName} fue promovido a Líder.`
+            : `${user.fullName} volvió a ser Miembro y perdió privilegios de liderazgo.`,
+      });
+      await loadAll();
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
+  return (
+    <div>
+      <header className="page-header">
+        <div>
+          <h1>Líderes y Solicitudes</h1>
+          <p className="muted">
+            Aprueba solicitudes de liderazgo y administra quién puede crear y supervisar grupos de
+            discipulado.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => void loadAll()}
+          disabled={loading}
+        >
+          {loading ? 'Actualizando...' : 'Actualizar'}
+        </button>
+      </header>
+
+      {/* KPIs principales reutilizando .grid-3 y .card.kpi-card */}
+      <div className="grid-3">
+        <div className={`card kpi-card ${pendingRequests.length > 0 ? 'kpi-card-alert' : ''}`}>
+          <div className="muted">Solicitudes pendientes</div>
+          <div className="stat-value tabular-nums">{loading ? '—' : pendingRequests.length}</div>
+          <div className="kpi-sub">
+            {pendingRequests.length === 0
+              ? 'Bandeja al día'
+              : 'Esperando revisión de un administrador'}
+          </div>
+        </div>
+
+        <div className="card kpi-card">
+          <div className="muted">Líderes activos</div>
+          <div className="stat-value stat-success tabular-nums">{loading ? '—' : leadersCount}</div>
+          <div className="kpi-sub">Pueden crear y supervisar grupos</div>
+        </div>
+
+        <div className="card kpi-card">
+          <div className="muted">Miembros</div>
+          <div className="stat-value tabular-nums">{loading ? '—' : membersCount}</div>
+          <div className="kpi-sub">Usuarios estándar registrados</div>
+        </div>
+      </div>
+
+      {errorMessage ? (
+        <div className="alert-error mt-md" role="alert">
+          {errorMessage}
+        </div>
+      ) : null}
+
+      {feedback ? (
+        <div
+          className={`${feedback.type === 'success' ? 'alert-success' : 'alert-error'} mt-md`}
+          role={feedback.type === 'success' ? 'status' : 'alert'}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
+
+      {/* Sección 1: Solicitudes en tarjetas limpias */}
+      <section className="card mt-lg">
+        <div className="card-header">
+          <div>
+            <h2>Solicitudes para ser Líder</h2>
+            <p className="muted">
+              Al aprobar una solicitud, el usuario recibe el rol <code>leader</code> de inmediato.
+            </p>
+          </div>
+          <div className="segmented" role="group" aria-label="Filtro de solicitudes">
+            <button
+              type="button"
+              className={`seg-btn ${requestFilter === 'pending' ? 'active' : ''}`}
+              aria-pressed={requestFilter === 'pending'}
+              onClick={() => setRequestFilter('pending')}
+            >
+              Pendientes ({pendingRequests.length})
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${requestFilter === 'history' ? 'active' : ''}`}
+              aria-pressed={requestFilter === 'history'}
+              onClick={() => setRequestFilter('history')}
+            >
+              Historial ({historyRequests.length})
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="muted mt-md">Cargando solicitudes...</p>
+        ) : visibleRequests.length === 0 ? (
+          <div
+            className={`empty-state ${requestFilter === 'pending' ? 'empty-state-success' : ''}`}
+          >
+            {requestFilter === 'pending'
+              ? 'No hay solicitudes pendientes por revisar.'
+              : 'Aún no hay solicitudes revisadas en el historial.'}
+          </div>
+        ) : (
+          <div className="leader-requests-list">
+            {visibleRequests.map((item) => {
+              const isBusy = busyRequestId === item.id;
+              const isRejecting = rejectingRequestId === item.id;
+              const statusMeta = REQUEST_STATUS_META[item.status];
+
+              return (
+                <article key={item.id} className="leader-request-card">
+                  <div className="leader-request-head">
+                    <div>
+                      <strong>{item.fullName}</strong>
+                      <div className="table-sub">{item.email}</div>
+                    </div>
+                    <div className="leader-request-meta">
+                      <span className="muted tabular-nums">
+                        {formatRequestDate(item.createdAt)}
+                      </span>
+                      <span className={`badge ${statusMeta.badgeClass}`}>{statusMeta.label}</span>
+                    </div>
+                  </div>
+
+                  <div className="leader-request-reason">
+                    {item.reason ? (
+                      <p>{item.reason}</p>
+                    ) : (
+                      <p className="muted">El usuario no escribió un motivo adicional.</p>
+                    )}
+                    {item.reviewNote ? (
+                      <p className="table-sub mt-xs">Nota del administrador: {item.reviewNote}</p>
+                    ) : null}
+                  </div>
+
+                  <div className="leader-request-footer">
+                    {item.status === 'pending' ? (
+                      isRejecting ? (
+                        <div className="leader-reject-box">
+                          <input
+                            type="text"
+                            className="search-input"
+                            placeholder="Motivo opcional del rechazo (visible para el usuario)..."
+                            maxLength={300}
+                            value={rejectNote}
+                            disabled={isBusy}
+                            autoFocus
+                            onChange={(e) => setRejectNote(e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            disabled={isBusy}
+                            onClick={() => void handleReview(item, 'rejected', rejectNote)}
+                          >
+                            {isBusy ? 'Procesando...' : 'Confirmar rechazo'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setRejectingRequestId(null);
+                              setRejectNote('');
+                            }}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            disabled={isBusy}
+                            onClick={() => void handleReview(item, 'approved')}
+                          >
+                            {isBusy ? 'Aprobando...' : 'Aprobar como líder'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setRejectingRequestId(item.id);
+                              setRejectNote('');
+                            }}
+                          >
+                            Rechazar
+                          </button>
+                        </div>
+                      )
+                    ) : (
+                      <span className="table-sub">
+                        {item.reviewedByName
+                          ? `Revisado por ${item.reviewedByName} · ${formatRequestDate(item.reviewedAt)}`
+                          : `Actualizado el ${formatRequestDate(item.reviewedAt ?? item.createdAt)}`}
+                      </span>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Sección 2: Directorio de Usuarios y Líderes */}
+      <section className="card mt-lg">
+        <div className="card-header">
+          <div>
+            <h2>Directorio de Usuarios y Líderes</h2>
+            <p className="muted">
+              Promueve miembros a líder o revoca privilegios de liderazgo. Las cuentas{' '}
+              <code>admin</code> están protegidas y no se muestran aquí.
+            </p>
+          </div>
+        </div>
+
+        <div className="toolbar">
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Buscar por nombre o correo..."
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            aria-label="Buscar usuario por nombre o correo"
+          />
+          <div className="filter-pills" role="group" aria-label="Filtrar por rol">
+            <button
+              type="button"
+              className={`pill-btn ${roleFilter === 'all' ? 'active' : ''}`}
+              aria-pressed={roleFilter === 'all'}
+              onClick={() => setRoleFilter('all')}
+            >
+              Todos ({users.length})
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${roleFilter === 'leader' ? 'active' : ''}`}
+              aria-pressed={roleFilter === 'leader'}
+              onClick={() => setRoleFilter('leader')}
+            >
+              Líderes ({leadersCount})
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${roleFilter === 'user' ? 'active' : ''}`}
+              aria-pressed={roleFilter === 'user'}
+              onClick={() => setRoleFilter('user')}
+            >
+              Miembros ({membersCount})
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="muted mt-md">Cargando directorio...</p>
+        ) : filteredUsers.length === 0 ? (
+          <div className="empty-state">No se encontraron usuarios con los filtros actuales.</div>
+        ) : (
+          <div className="table-wrap mt-sm">
+            <table>
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Rol actual</th>
+                  <th>Grupos liderados</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user) => {
+                  const isBusy = busyUserId === user.userId;
+                  const isLeader = user.role === 'leader';
+                  return (
+                    <tr key={user.userId}>
+                      <td>
+                        <strong>{user.fullName}</strong>
+                        <div className="table-sub">{user.email}</div>
+                      </td>
+                      <td>
+                        <div className="leader-request-meta">
+                          <span className={`badge ${isLeader ? 'badge-success' : 'badge-neutral'}`}>
+                            {isLeader ? 'Líder' : 'Miembro'}
+                          </span>
+                          {user.hasPendingRequest ? (
+                            <span className="badge badge-info">Solicitud pendiente</span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="tabular-nums">{user.groupsLedCount}</td>
+                      <td>
+                        {isLeader ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            disabled={isBusy}
+                            onClick={() => setPendingRoleChange({ user, nextRole: 'user' })}
+                          >
+                            {isBusy ? 'Guardando...' : 'Revocar a miembro'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            disabled={isBusy}
+                            onClick={() => setPendingRoleChange({ user, nextRole: 'leader' })}
+                          >
+                            {isBusy ? 'Guardando...' : 'Promover a líder'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingRoleChange)}
+        title={
+          pendingRoleChange?.nextRole === 'leader' ? 'Promover a Líder' : 'Revocar rol de Líder'
+        }
+        message={
+          pendingRoleChange?.nextRole === 'leader'
+            ? `¿Deseas promover a ${pendingRoleChange.user.fullName} al rol de Líder? Podrá crear grupos de discipulado y consultar el avance cuantitativo de sus miembros.`
+            : `¿Deseas revocar el rol de Líder a ${pendingRoleChange?.user.fullName ?? ''}? Perderá acceso al panel pastoral y a la gestión de sus grupos.`
+        }
+        confirmLabel={
+          pendingRoleChange?.nextRole === 'leader' ? 'Sí, promover' : 'Sí, revocar rol'
+        }
+        destructive={pendingRoleChange?.nextRole === 'user'}
+        onCancel={() => setPendingRoleChange(null)}
+        onConfirm={() => void handleConfirmRoleChange()}
+      />
+    </div>
+  );
+}

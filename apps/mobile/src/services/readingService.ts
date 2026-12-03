@@ -3,6 +3,7 @@ import {
   applyPendingDailyLogMutations,
   applyPendingSoapNoteMutations,
   buildDailyLogSignature,
+  cleanOptionalText,
   evaluateChapterVerseCoverage,
   expandChapterRange,
   getChapterVerseCount,
@@ -99,20 +100,16 @@ export interface UpdateDevotionalNotePayload {
   is_favorite?: boolean;
 }
 
-export function cleanOptionalText(value?: string | null): string | null {
-  const trimmed = value?.trim() ?? '';
-  return trimmed.length > 0 ? trimmed : null;
-}
-
 export async function fetchDailyLogsByDate(
   userId: string,
   logDate: string = getLocalDateString()
 ): Promise<{ data: DailyLog[]; error: { message: string } | null; fromCache?: boolean }> {
-  const queue = await readOfflineQueue(userId);
-
   const readFromCache = async () => {
-    const cached = await readCachedDailyLogs(userId);
-    const overlaid = applyPendingDailyLogMutations(cached, queue);
+    const [cached, queue] = await Promise.all([
+      readCachedDailyLogs(userId),
+      readOfflineQueue(userId),
+    ]);
+    const overlaid = applyPendingDailyLogMutations(cached, queue, userId);
     return {
       data: overlaid.filter((item) => item.log_date === logDate),
       error: null,
@@ -142,7 +139,8 @@ export async function fetchDailyLogsByDate(
 
     const remoteLogs = data ?? [];
     await mergeCachedDailyLogs(userId, remoteLogs, { startDate: logDate, endDate: logDate });
-    const overlaid = applyPendingDailyLogMutations(remoteLogs, queue).filter(
+    const latestQueue = await readOfflineQueue(userId);
+    const overlaid = applyPendingDailyLogMutations(remoteLogs, latestQueue, userId).filter(
       (item) => item.log_date === logDate
     );
     return { data: overlaid, error: null, fromCache: false };
@@ -199,12 +197,25 @@ export async function logFreeReading(params: {
   };
 
   const saveOffline = async () => {
-    await mergeCachedDailyLogs(params.userId, [optimistic]);
-    await enqueueOfflineMutation(params.userId, optimistic.id, {
-      type: 'DAILY_LOG_CREATE_FREE',
-      payload: { log: optimistic },
-    });
-    return { data: optimistic, queuedOffline: true, error: null };
+    try {
+      await enqueueOfflineMutation(params.userId, optimistic.id, {
+        type: 'DAILY_LOG_CREATE_FREE',
+        payload: { log: optimistic },
+      });
+      await mergeCachedDailyLogs(params.userId, [optimistic]);
+      return { data: optimistic, queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        data: null,
+        queuedOffline: false,
+        error: {
+          message:
+            err instanceof Error
+              ? `No se pudo guardar localmente la lectura: ${err.message}`
+              : 'No se pudo guardar localmente la lectura (almacenamiento lleno).',
+        },
+      };
+    }
   };
 
   if (!getGlobalOnlineState()) {
@@ -309,7 +320,7 @@ export async function logFreeReadingRange(
       readCachedDailyLogs(params.userId),
       readOfflineQueue(params.userId),
     ]);
-    const localTodayLogs = applyPendingDailyLogMutations(cachedLogs, queue).filter(
+    const localTodayLogs = applyPendingDailyLogMutations(cachedLogs, queue, params.userId).filter(
       (row) => row.book_code === params.bookCode && row.log_date === logDate
     );
 
@@ -356,12 +367,24 @@ export async function logFreeReadingRange(
       created_at: nowIso,
     }));
 
-    await mergeCachedDailyLogs(params.userId, createdLogs);
-    for (const log of createdLogs) {
-      await enqueueOfflineMutation(params.userId, log.id, {
-        type: 'DAILY_LOG_CREATE_FREE',
-        payload: { log },
-      });
+    try {
+      for (const log of createdLogs) {
+        await enqueueOfflineMutation(params.userId, log.id, {
+          type: 'DAILY_LOG_CREATE_FREE',
+          payload: { log },
+        });
+      }
+      await mergeCachedDailyLogs(params.userId, createdLogs);
+    } catch (err) {
+      return {
+        data: [],
+        skippedChapters,
+        queuedOffline: false,
+        error:
+          err instanceof Error
+            ? `No se pudieron guardar localmente las lecturas: ${err.message}`
+            : 'No se pudieron guardar localmente las lecturas (almacenamiento lleno).',
+      };
     }
 
     return {
@@ -544,7 +567,7 @@ export async function logFreeReadingVerseRanges(
       readCachedDailyLogs(params.userId),
       readOfflineQueue(params.userId),
     ]);
-    const localChapterLogs = applyPendingDailyLogMutations(cachedLogs, queue).filter(
+    const localChapterLogs = applyPendingDailyLogMutations(cachedLogs, queue, params.userId).filter(
       (row) =>
         row.book_code === params.bookCode &&
         row.chapter === params.chapter &&
@@ -609,12 +632,25 @@ export async function logFreeReadingVerseRanges(
       created_at: nowIso,
     }));
 
-    await mergeCachedDailyLogs(params.userId, createdLogs);
-    for (const log of createdLogs) {
-      await enqueueOfflineMutation(params.userId, log.id, {
-        type: 'DAILY_LOG_CREATE_FREE',
-        payload: { log },
-      });
+    try {
+      for (const log of createdLogs) {
+        await enqueueOfflineMutation(params.userId, log.id, {
+          type: 'DAILY_LOG_CREATE_FREE',
+          payload: { log },
+        });
+      }
+      await mergeCachedDailyLogs(params.userId, createdLogs);
+    } catch (err) {
+      return {
+        data: [],
+        skippedRanges,
+        alreadyCoveredByFullChapter: false,
+        queuedOffline: false,
+        error:
+          err instanceof Error
+            ? `No se pudieron guardar localmente los versículos: ${err.message}`
+            : 'No se pudieron guardar localmente los versículos (almacenamiento lleno).',
+      };
     }
 
     return {
@@ -758,20 +794,32 @@ export async function deleteDailyLog(
   meta?: Pick<DailyLog, 'plan_id' | 'plan_portion_id' | 'book_code' | 'chapter' | 'log_date' | 'is_free_reading'>
 ): Promise<{ queuedOffline?: boolean; error: { message: string } | null }> {
   const deleteOffline = async () => {
-    await removeCachedDailyLogsByIds(userId, [logId]);
-    await enqueueOfflineMutation(userId, logId, {
-      type: 'DAILY_LOG_DELETE',
-      payload: {
-        logId,
-        planId: meta?.plan_id ?? null,
-        planPortionId: meta?.plan_portion_id ?? null,
-        bookCode: meta?.book_code,
-        chapter: meta?.chapter,
-        logDate: meta?.log_date,
-        isFreeReading: meta?.is_free_reading,
-      },
-    });
-    return { queuedOffline: true, error: null };
+    try {
+      await enqueueOfflineMutation(userId, logId, {
+        type: 'DAILY_LOG_DELETE',
+        payload: {
+          logId,
+          planId: meta?.plan_id ?? null,
+          planPortionId: meta?.plan_portion_id ?? null,
+          bookCode: meta?.book_code,
+          chapter: meta?.chapter,
+          logDate: meta?.log_date,
+          isFreeReading: meta?.is_free_reading,
+        },
+      });
+      await removeCachedDailyLogsByIds(userId, [logId]);
+      return { queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        queuedOffline: false,
+        error: {
+          message:
+            err instanceof Error
+              ? `No se pudo guardar localmente el borrado: ${err.message}`
+              : 'No se pudo guardar localmente el borrado (almacenamiento lleno).',
+        },
+      };
+    }
   };
 
   if (!getGlobalOnlineState()) {
@@ -819,7 +867,7 @@ export async function fetchChapterVerseCoverage(
       readCachedDailyLogs(userId),
       readOfflineQueue(userId),
     ]);
-    const localLogs = applyPendingDailyLogMutations(cached, queue).filter(
+    const localLogs = applyPendingDailyLogMutations(cached, queue, userId).filter(
       (row) => row.book_code === bookCode && row.chapter === chapter
     );
     return {
@@ -865,50 +913,16 @@ export async function fetchChapterVerseCoverage(
   }
 }
 
-export async function logPlanReading(params: {
-  userId: string;
-  planId: string;
-  planPortionId: string;
-  bookCode: string;
-  chapter: number;
-  logDate?: string;
-}) {
-  const logDate = params.logDate ?? getLocalDateString();
-
-  return supabase
-    .from('daily_logs')
-    .insert({
-      id: generateUuidV4(),
-      user_id: params.userId,
-      plan_id: params.planId,
-      plan_portion_id: params.planPortionId,
-      book_code: params.bookCode,
-      chapter: params.chapter,
-      log_date: logDate,
-      is_free_reading: false,
-    })
-    .select('*')
-    .single<DailyLog>();
-}
-
-export async function fetchUserReadingLogs(userId: string) {
-  return supabase
-    .from('daily_logs')
-    .select('*')
-    .eq('user_id', userId)
-    .order('log_date', { ascending: false })
-    .returns<DailyLog[]>();
-}
-
 export async function fetchRecentDevotionalNotes(
   userId: string,
   limit = 15
 ): Promise<{ data: DevotionalNote[]; error: { message: string } | null; fromCache?: boolean }> {
-  const queue = await readOfflineQueue(userId);
-
   const readFromCache = async () => {
-    const cached = await readCachedDevotionalNotes(userId);
-    const overlaid = applyPendingSoapNoteMutations(cached, queue).slice(0, limit);
+    const [cached, queue] = await Promise.all([
+      readCachedDevotionalNotes(userId),
+      readOfflineQueue(userId),
+    ]);
+    const overlaid = applyPendingSoapNoteMutations(cached, queue, userId).slice(0, limit);
     return { data: overlaid, error: null, fromCache: true };
   };
 
@@ -935,7 +949,8 @@ export async function fetchRecentDevotionalNotes(
 
     const remoteNotes = data ?? [];
     await mergeCachedDevotionalNotes(userId, remoteNotes);
-    const overlaid = applyPendingSoapNoteMutations(remoteNotes, queue).slice(0, limit);
+    const latestQueue = await readOfflineQueue(userId);
+    const overlaid = applyPendingSoapNoteMutations(remoteNotes, latestQueue, userId).slice(0, limit);
     return { data: overlaid, error: null, fromCache: false };
   } catch (err) {
     if (isLikelyNetworkError(err)) {
@@ -969,12 +984,25 @@ export async function saveDevotionalNote(
   };
 
   const saveOffline = async () => {
-    await mergeCachedDevotionalNotes(note.user_id, [optimistic]);
-    await enqueueOfflineMutation(note.user_id, optimistic.id, {
-      type: 'SOAP_NOTE_CREATE',
-      payload: { note: optimistic },
-    });
-    return { data: optimistic, queuedOffline: true, error: null };
+    try {
+      await enqueueOfflineMutation(note.user_id, optimistic.id, {
+        type: 'SOAP_NOTE_CREATE',
+        payload: { note: optimistic },
+      });
+      await mergeCachedDevotionalNotes(note.user_id, [optimistic]);
+      return { data: optimistic, queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        data: null,
+        queuedOffline: false,
+        error: {
+          message:
+            err instanceof Error
+              ? `No se pudo guardar localmente la nota: ${err.message}`
+              : 'No se pudo guardar localmente la nota (almacenamiento lleno).',
+        },
+      };
+    }
   };
 
   if (!getGlobalOnlineState()) {
@@ -1075,15 +1103,28 @@ export async function updateDevotionalNote(
           updated_at: nowIso,
         };
 
-    await mergeCachedDevotionalNotes(userId, [optimistic]);
-    await enqueueOfflineMutation(userId, noteId, {
-      type: 'SOAP_NOTE_UPDATE',
-      payload: {
-        noteId,
-        updates: normalizedUpdates,
-      },
-    });
-    return { data: optimistic, queuedOffline: true, error: null };
+    try {
+      await enqueueOfflineMutation(userId, noteId, {
+        type: 'SOAP_NOTE_UPDATE',
+        payload: {
+          noteId,
+          updates: normalizedUpdates,
+        },
+      });
+      await mergeCachedDevotionalNotes(userId, [optimistic]);
+      return { data: optimistic, queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        data: null,
+        queuedOffline: false,
+        error: {
+          message:
+            err instanceof Error
+              ? `No se pudo guardar localmente el cambio: ${err.message}`
+              : 'No se pudo guardar localmente el cambio (almacenamiento lleno).',
+        },
+      };
+    }
   };
 
   if (!getGlobalOnlineState()) {
@@ -1120,25 +1161,29 @@ export async function updateDevotionalNote(
   }
 }
 
-export async function toggleDevotionalNoteFavorite(
-  userId: string,
-  noteId: string,
-  isFavorite: boolean
-) {
-  return updateDevotionalNote(userId, noteId, { is_favorite: isFavorite });
-}
-
 export async function deleteDevotionalNote(
   userId: string,
   noteId: string
 ): Promise<{ queuedOffline?: boolean; error: { message: string } | null }> {
   const deleteOffline = async () => {
-    await removeCachedDevotionalNote(userId, noteId);
-    await enqueueOfflineMutation(userId, noteId, {
-      type: 'SOAP_NOTE_DELETE',
-      payload: { noteId },
-    });
-    return { queuedOffline: true, error: null };
+    try {
+      await enqueueOfflineMutation(userId, noteId, {
+        type: 'SOAP_NOTE_DELETE',
+        payload: { noteId },
+      });
+      await removeCachedDevotionalNote(userId, noteId);
+      return { queuedOffline: true, error: null };
+    } catch (err) {
+      return {
+        queuedOffline: false,
+        error: {
+          message:
+            err instanceof Error
+              ? `No se pudo guardar localmente el borrado: ${err.message}`
+              : 'No se pudo guardar localmente el borrado (almacenamiento lleno).',
+        },
+      };
+    }
   };
 
   if (!getGlobalOnlineState()) {

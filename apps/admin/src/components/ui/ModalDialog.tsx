@@ -7,7 +7,6 @@ interface ModalDialogProps {
   size?: 'default' | 'wide';
   /** `any` permite light-dismiss (clic fuera + Esc); `closerequest` solo Esc; `none` solo cierre programático. */
   closedBy?: 'any' | 'closerequest' | 'none';
-  className?: string;
   children: ReactNode;
 }
 
@@ -32,7 +31,6 @@ export function ModalDialog({
   onClose,
   size = 'default',
   closedBy = 'any',
-  className = '',
   children,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -129,8 +127,7 @@ export function ModalDialog({
     };
   }, [closedBy]);
 
-  const sizeClass = size === 'wide' ? 'modal-card-wide' : '';
-  const dialogClass = ['modal-dialog', sizeClass, className].filter(Boolean).join(' ');
+  const dialogClass = size === 'wide' ? 'modal-dialog modal-card-wide' : 'modal-dialog';
 
   return (
     <dialog

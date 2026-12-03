@@ -14,9 +14,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   addDaysToDateString,
+  formatLongDateLabel,
+  formatMonthYearLabel,
   getLocalDateString,
   getMonthGrid,
   parseIsoDateParts,
+  toLocalDateStringFromIsoOrTimestamp,
+  WEEKDAY_NARROW_MON_ES,
   type PrayerRequest,
 } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -30,40 +34,10 @@ interface AnswerPrayerModalProps {
   onConfirm: (params: { answeredAtIso: string; testimony: string }) => Promise<void>;
 }
 
-const WEEKDAY_HEADERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-
-const MONTHS_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-];
-
-const WEEKDAYS_LONG_ES = [
-  'Domingo',
-  'Lunes',
-  'Martes',
-  'Miércoles',
-  'Jueves',
-  'Viernes',
-  'Sábado',
-];
-
 function formatSelectedDateLong(dateIso: string): string {
   const parts = parseIsoDateParts(dateIso);
   if (!parts) return dateIso;
-  const localDate = new Date(parts.year, parts.month - 1, parts.day);
-  const weekday = WEEKDAYS_LONG_ES[localDate.getDay()] ?? '';
-  const monthName = (MONTHS_ES[parts.month - 1] ?? '').toLowerCase();
-  return `${weekday}, ${parts.day} de ${monthName} de ${parts.year}`;
+  return `${formatLongDateLabel(dateIso)} de ${parts.year}`;
 }
 
 export function AnswerPrayerModal({
@@ -96,7 +70,7 @@ export function AnswerPrayerModal({
 
   useEffect(() => {
     if (!visible || !prayer) return;
-    const rawDate = prayer.answered_at ? prayer.answered_at.slice(0, 10) : todayIso;
+    const rawDate = toLocalDateStringFromIsoOrTimestamp(prayer.answered_at) ?? todayIso;
     const clampedDate = rawDate > todayIso ? todayIso : rawDate;
     const parsed = parseIsoDateParts(clampedDate) ?? todayParts;
 
@@ -266,7 +240,7 @@ export function AnswerPrayerModal({
                     </Pressable>
 
                     <Text style={styles.calendarMonthTitle}>
-                      {MONTHS_ES[calendarMonth]} {calendarYear}
+                      {formatMonthYearLabel(calendarYear, calendarMonth)}
                     </Text>
 
                     <Pressable
@@ -287,7 +261,7 @@ export function AnswerPrayerModal({
                   </View>
 
                   <View style={styles.weekdaysRow}>
-                    {WEEKDAY_HEADERS.map((letter) => (
+                    {WEEKDAY_NARROW_MON_ES.map((letter) => (
                       <Text key={letter} style={styles.weekdayLabel}>
                         {letter}
                       </Text>

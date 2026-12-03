@@ -11,15 +11,21 @@ import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import {
   buildInviteShareMessage,
+  formatShortDateLabel,
   normalizeInviteCode,
+  toLocalDateStringFromIsoOrTimestamp,
   type GroupWithMeta,
+  type LeaderRequest,
   type UserRole,
 } from '@reading-devo/shared';
 import {
+  cancelMyLeaderRequest,
   deleteGroup,
   fetchMyGroups,
+  fetchMyLatestLeaderRequest,
   joinGroupByCode,
   leaveGroup,
+  submitLeaderRequest,
 } from '@/services/groupService';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
@@ -61,19 +67,42 @@ export function DiscipleshipGroupsSection({
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const [summaryGroup, setSummaryGroup] = useState<GroupWithMeta | null>(null);
 
+  // Solicitud de rol de líder (solo para usuarios con role = 'user')
+  const [leaderRequest, setLeaderRequest] = useState<LeaderRequest | null>(null);
+  const [requestFormOpen, setRequestFormOpen] = useState(false);
+  const [requestReason, setRequestReason] = useState('');
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [cancellingRequest, setCancellingRequest] = useState(false);
+  const [requestFeedback, setRequestFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
   const loadGroups = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
-    const result = await fetchMyGroups();
-    setLoading(false);
+    try {
+      const [groupsRes, requestRes] = await Promise.all([
+        fetchMyGroups(),
+        canLeadGroups ? Promise.resolve({ data: null, error: null }) : fetchMyLatestLeaderRequest(userId),
+      ]);
 
-    if (result.error) {
-      setLoadError(result.error);
-      return;
+      if (!canLeadGroups && !requestRes.error) {
+        setLeaderRequest(requestRes.data);
+      } else if (canLeadGroups) {
+        setLeaderRequest(null);
+      }
+
+      if (groupsRes.error) {
+        setLoadError(groupsRes.error);
+        return;
+      }
+
+      setGroups(groupsRes.data);
+    } finally {
+      setLoading(false);
     }
-
-    setGroups(result.data);
-  }, []);
+  }, [canLeadGroups, userId]);
 
   useEffect(() => {
     void loadGroups();
@@ -94,23 +123,78 @@ export function DiscipleshipGroupsSection({
 
     setJoinFeedback(null);
     setJoining(true);
-    const result = await joinGroupByCode(normalized);
-    setJoining(false);
+    try {
+      const result = await joinGroupByCode(normalized);
 
-    if (result.error) {
-      setJoinFeedback({ type: 'error', text: result.error });
-      return;
+      if (result.error) {
+        setJoinFeedback({ type: 'error', text: result.error });
+        return;
+      }
+
+      const alreadyMember = groups.some((g) => g.id === result.groupId);
+      setInviteCodeInput('');
+      setJoinFeedback({
+        type: 'success',
+        text: alreadyMember
+          ? 'Ya formabas parte de este grupo.'
+          : '¡Te uniste al grupo de discipulado correctamente!',
+      });
+      await loadGroups();
+    } finally {
+      setJoining(false);
     }
+  }
 
-    const alreadyMember = groups.some((g) => g.id === result.groupId);
-    setInviteCodeInput('');
-    setJoinFeedback({
-      type: 'success',
-      text: alreadyMember
-        ? 'Ya formabas parte de este grupo.'
-        : '¡Te uniste al grupo de discipulado correctamente!',
+  async function handleSubmitLeaderRequest() {
+    if (submittingRequest) return;
+    setSubmittingRequest(true);
+    setRequestFeedback(null);
+    try {
+      const res = await submitLeaderRequest(requestReason);
+      if (res.error) {
+        setRequestFeedback({ type: 'error', text: res.error });
+        return;
+      }
+      setLeaderRequest(res.data);
+      setRequestReason('');
+      setRequestFormOpen(false);
+      setRequestFeedback({
+        type: 'success',
+        text: '¡Solicitud enviada! Un administrador la revisará pronto.',
+      });
+    } finally {
+      setSubmittingRequest(false);
+    }
+  }
+
+  function handleCancelLeaderRequest() {
+    if (!leaderRequest || cancellingRequest) return;
+    const requestId = leaderRequest.id;
+    confirmAction({
+      title: 'Cancelar solicitud',
+      message: '¿Deseas cancelar tu solicitud pendiente para ser líder?',
+      confirmLabel: 'Sí, cancelar',
+      cancelLabel: 'Volver',
+      destructive: true,
+      onConfirm: async () => {
+        setCancellingRequest(true);
+        setRequestFeedback(null);
+        try {
+          const res = await cancelMyLeaderRequest(requestId);
+          if (res.error) {
+            setRequestFeedback({ type: 'error', text: res.error });
+            return;
+          }
+          setLeaderRequest((prev) => (prev ? { ...prev, status: 'cancelled' } : null));
+          setRequestFeedback({
+            type: 'success',
+            text: 'Tu solicitud fue cancelada.',
+          });
+        } finally {
+          setCancellingRequest(false);
+        }
+      },
     });
-    await loadGroups();
   }
 
   async function handleCopyInviteCode(group: GroupWithMeta) {
@@ -141,13 +225,16 @@ export function DiscipleshipGroupsSection({
       destructive: true,
       onConfirm: async () => {
         setLeavingGroupId(group.id);
-        const { error } = await leaveGroup(group.id, userId);
-        setLeavingGroupId(null);
-        if (error) {
-          showAlertMessage('Error', error);
-          return;
+        try {
+          const { error } = await leaveGroup(group.id, userId);
+          if (error) {
+            showAlertMessage('Error', error);
+            return;
+          }
+          setGroups((prev) => prev.filter((item) => item.id !== group.id));
+        } finally {
+          setLeavingGroupId(null);
         }
-        setGroups((prev) => prev.filter((item) => item.id !== group.id));
       },
     });
   }
@@ -160,13 +247,16 @@ export function DiscipleshipGroupsSection({
       destructive: true,
       onConfirm: async () => {
         setDeletingGroupId(group.id);
-        const { error } = await deleteGroup(group.id);
-        setDeletingGroupId(null);
-        if (error) {
-          showAlertMessage('Error', error);
-          return;
+        try {
+          const { error } = await deleteGroup(group.id);
+          if (error) {
+            showAlertMessage('Error', error);
+            return;
+          }
+          setGroups((prev) => prev.filter((item) => item.id !== group.id));
+        } finally {
+          setDeletingGroupId(null);
         }
-        setGroups((prev) => prev.filter((item) => item.id !== group.id));
       },
     });
   }
@@ -197,6 +287,134 @@ export function DiscipleshipGroupsSection({
           Tus reflexiones SOAP y peticiones de oración son 100% privadas. Los líderes solo ven tu avance cuantitativo de lectura.
         </Text>
       </View>
+
+      {/* Solicitud de rol de líder (solo para miembros) */}
+      {!canLeadGroups ? (
+        <View style={styles.leaderRequestCard}>
+          <View style={styles.leaderRequestHeader}>
+            <Ionicons name="ribbon-outline" size={18} color={colors.primaryText} />
+            <Text style={styles.leaderRequestTitle}>¿Diriges un grupo o célula?</Text>
+          </View>
+
+          {leaderRequest?.status === 'pending' ? (
+            <View style={styles.leaderRequestBody}>
+              <View style={styles.pendingPill}>
+                <Ionicons name="time-outline" size={13} color={colors.warningText} />
+                <Text style={styles.pendingPillText}>Solicitud en revisión</Text>
+              </View>
+              <Text style={styles.leaderRequestHint}>
+                Enviada el{' '}
+                {formatShortDateLabel(
+                  toLocalDateStringFromIsoOrTimestamp(leaderRequest.created_at) ?? ''
+                )}
+                . Cuando un administrador la apruebe, podrás crear y supervisar tus grupos.
+              </Text>
+              {leaderRequest.reason ? (
+                <Text style={styles.leaderRequestQuote}>“{leaderRequest.reason}”</Text>
+              ) : null}
+              <Pressable
+                style={[styles.cancelReqBtn, cancellingRequest && styles.btnDisabled]}
+                disabled={cancellingRequest}
+                onPress={() => void handleCancelLeaderRequest()}
+              >
+                <Text style={styles.cancelReqBtnText}>
+                  {cancellingRequest ? 'Cancelando...' : 'Cancelar solicitud'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.leaderRequestBody}>
+              {leaderRequest?.status === 'rejected' ? (
+                <View style={styles.rejectedBox}>
+                  <Text style={styles.rejectedTitle}>Tu solicitud anterior no fue aprobada</Text>
+                  {leaderRequest.review_note ? (
+                    <Text style={styles.rejectedNote}>Nota: {leaderRequest.review_note}</Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={styles.leaderRequestHint}>
+                  Solicita el rol de líder para crear tus propios grupos de discipulado y acompañar el progreso de lectura de tus miembros.
+                </Text>
+              )}
+
+              {requestFormOpen ? (
+                <View style={styles.requestForm}>
+                  <TextInput
+                    style={styles.reasonInput}
+                    placeholder="Motivo o ministerio (opcional, ej. Líder de jóvenes)"
+                    placeholderTextColor={colors.textSecondary}
+                    value={requestReason}
+                    onChangeText={setRequestReason}
+                    maxLength={300}
+                    multiline
+                    editable={!submittingRequest}
+                  />
+                  <View style={styles.requestFormActions}>
+                    <Pressable
+                      style={styles.cancelFormBtn}
+                      disabled={submittingRequest}
+                      onPress={() => {
+                        setRequestFormOpen(false);
+                        setRequestFeedback(null);
+                      }}
+                    >
+                      <Text style={styles.cancelFormBtnText}>Cancelar</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.submitReqBtn, submittingRequest && styles.btnDisabled]}
+                      disabled={submittingRequest}
+                      onPress={() => void handleSubmitLeaderRequest()}
+                    >
+                      {submittingRequest ? (
+                        <ActivityIndicator size="small" color={colors.onPrimary} />
+                      ) : (
+                        <Text style={styles.submitReqBtnText}>Enviar solicitud</Text>
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Pressable
+                  style={styles.openReqBtn}
+                  onPress={() => {
+                    setRequestFormOpen(true);
+                    setRequestFeedback(null);
+                  }}
+                >
+                  <Ionicons name="paper-plane-outline" size={15} color={colors.onPrimary} />
+                  <Text style={styles.openReqBtnText}>
+                    {leaderRequest?.status === 'rejected'
+                      ? 'Enviar nueva solicitud'
+                      : 'Solicitar ser líder'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          {requestFeedback ? (
+            <View
+              style={[
+                styles.feedbackBox,
+                requestFeedback.type === 'success'
+                  ? styles.feedbackSuccess
+                  : styles.feedbackError,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.feedbackText,
+                  requestFeedback.type === 'success'
+                    ? styles.feedbackTextSuccess
+                    : styles.feedbackTextError,
+                ]}
+              >
+                {requestFeedback.text}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* Unirse con código */}
       <View style={styles.joinSection}>
@@ -703,5 +921,151 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 9,
     },
     leaveBtnText: { fontSize: 13, fontWeight: '600', color: colors.danger },
+    leaderRequestCard: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 10,
+    },
+    leaderRequestHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    leaderRequestTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    leaderRequestBody: {
+      gap: 8,
+    },
+    leaderRequestHint: {
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.textSecondary,
+    },
+    leaderRequestQuote: {
+      fontSize: 12,
+      fontStyle: 'italic',
+      color: colors.textPrimary,
+      backgroundColor: colors.surface,
+      padding: 8,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    pendingPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 5,
+      backgroundColor: colors.warningSoft,
+      borderColor: colors.warningBorder,
+      borderWidth: 1,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    pendingPillText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.warningText,
+    },
+    rejectedBox: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+      borderWidth: 1,
+      borderRadius: 8,
+      padding: 9,
+      gap: 3,
+    },
+    rejectedTitle: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.danger,
+    },
+    rejectedNote: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    openReqBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      borderRadius: 10,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+    },
+    openReqBtnText: {
+      color: colors.onPrimary,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    requestForm: {
+      gap: 8,
+    },
+    reasonInput: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      minHeight: 68,
+      textAlignVertical: 'top',
+      color: colors.textPrimary,
+      fontSize: 13,
+    },
+    requestFormActions: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    cancelFormBtn: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    cancelFormBtnText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    submitReqBtn: {
+      flex: 1.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: colors.primary,
+    },
+    submitReqBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    cancelReqBtn: {
+      alignSelf: 'flex-start',
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      backgroundColor: colors.surface,
+    },
+    cancelReqBtnText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.danger,
+    },
   });
 }

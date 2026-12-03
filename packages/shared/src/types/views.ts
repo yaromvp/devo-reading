@@ -1,10 +1,12 @@
 import type {
   DailyLog,
+  LeaderRequestStatus,
   PlanCategory,
   PlanDay,
   PlanPortion,
   ReadingPlan,
   UserReadingPlan,
+  UserRole,
 } from './database';
 
 export type DayCompletionStatus =
@@ -351,4 +353,41 @@ export interface PlanDraftStats {
   uniqueBooksCount: number;
   averageChaptersPerDay: number;
   daysWithoutPortions: number;
+}
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export interface MemberBookReadingBreakdown {
+  bookCode: string;
+  bookName: string;
+  chaptersSummary: string;
+  uniqueChaptersCount: number;
+  partialChaptersCount: number;
+  planLogsCount: number;
+  freeLogsCount: number;
+}
+
+export interface AdminLeaderRequestItem {
+  id: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  currentRole: UserRole;
+  status: LeaderRequestStatus;
+  reason: string | null;
+  reviewNote: string | null;
+  reviewedBy: string | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminManageableUser {
+  userId: string;
+  fullName: string;
+  email: string;
+  role: 'user' | 'leader';
+  groupsLedCount: number;
+  hasPendingRequest: boolean;
+  createdAt: string;
 }

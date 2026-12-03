@@ -128,3 +128,17 @@ export interface PrayerRequest {
   testimony?: string | null;
   created_at: string;
 }
+
+export type LeaderRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+
+export interface LeaderRequest {
+  id: string;
+  user_id: string;
+  status: LeaderRequestStatus;
+  reason?: string | null;
+  review_note?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}

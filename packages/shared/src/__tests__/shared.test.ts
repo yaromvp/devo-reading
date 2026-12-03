@@ -6,30 +6,47 @@ import {
   applyPendingPrayerMutations,
   applyPendingSoapNoteMutations,
   buildCalendarDaySummaries,
+  buildChapterSequenceFromSelection,
+  buildExportFilename,
+  buildJournalHtml,
   buildJournalMarkdown,
+  buildMemberBookBreakdowns,
   calculateActiveStreakStatus,
   calculateCanonOverview,
   calculateCanonPaceProjection,
   calculateGroupPastoralMetrics,
   calculatePastoralDashboardOverview,
   calculatePlanProgress,
-  calculateReadingStreak,
   collectChapterReadVerses,
+  collectPendingEntityIds,
   diffCalendarDays,
   enqueueAndCoalesceMutation,
   evaluateChapterCompletionFast,
   evaluateChapterVerseCoverage,
+  filterAndSortPrayers,
   filterExportDataset,
+  generatePlanDaysFromSelection,
+  getAdjacentChapter,
   getMonthGrid,
+  groupBooksByTestamentAndSection,
   groupConsecutiveVerseRanges,
+  isGraceCatchUpLog,
   mapPastoralSummaryRow,
+  mergeGeneratedDays,
   parseBiblePassageString,
+  parseBollsChapterResponse,
+  parseHelloAoChapterResponse,
   parseIsoDateParts,
   parsePlanImportCsv,
   parsePlanImportJson,
+  resolveExportDateRange,
+  resolveReadableTranslation,
   sanitizeBollsVerseHtml,
   serializePlanToCsv,
+  shiftReminderTime,
+  summarizePlanDraft,
   toLocalDateStringFromIsoOrTimestamp,
+  validatePlanDraft,
 } from '../index';
 import type { DailyLog, DevotionalNote, OfflineQueueItem, PrayerRequest } from '../index';
 
@@ -97,7 +114,6 @@ test('bible: partial verse coverage completes chapter accurately in O(K+V)', () 
 
 test('progress: streak calculation ignores invalid/future dates and matches active status', () => {
   const dates = ['2026-03-07', '2026-03-08', '2026-03-09', '2026-03-10', '2026-02-31', '2026-03-20'];
-  assert.equal(calculateReadingStreak(dates, 0, '2026-03-10'), 4);
 
   const status = calculateActiveStreakStatus(dates, '2026-03-10', 0);
   assert.equal(status.currentStreak, 4);
@@ -458,4 +474,368 @@ test('bible: collectChapterReadVerses tracks partial and full coverage accuratel
   assert.equal(full.isFullChapterLogged, true);
   assert.equal(full.isCompleteByCoverage, true);
   assert.equal(full.coveredVerses.size, 6);
+});
+
+test('offline: coalescing assigns incoming queueId, isolates userId, and sorts mixed ISO timestamps', () => {
+  const baseCreate: OfflineQueueItem = {
+    queueId: 'q-old',
+    userId: 'u-1',
+    entityId: 'note-1',
+    createdAt: '2026-03-10T10:00:00.000Z',
+    attempts: 0,
+    status: 'pending',
+    lastError: null,
+    type: 'SOAP_NOTE_CREATE',
+    payload: {
+      note: {
+        id: 'note-1',
+        user_id: 'u-1',
+        note_date: '2026-03-10',
+        observation: 'v1',
+        tags: [],
+        is_favorite: false,
+        created_at: '2026-03-10T10:00:00.000Z',
+        updated_at: '2026-03-10T10:00:00.000Z',
+      },
+    },
+  };
+
+  // Same entityId for another user must NOT coalesce
+  const otherUserUpdate: OfflineQueueItem = {
+    queueId: 'q-other',
+    userId: 'u-2',
+    entityId: 'note-1',
+    createdAt: '2026-03-10T10:01:00.000Z',
+    attempts: 0,
+    status: 'pending',
+    lastError: null,
+    type: 'SOAP_NOTE_UPDATE',
+    payload: {
+      noteId: 'note-1',
+      updates: { observation: 'other', updated_at: '2026-03-10T10:01:00.000Z' },
+    },
+  };
+  const isolated = enqueueAndCoalesceMutation([baseCreate], otherUserUpdate);
+  assert.equal(isolated.length, 2);
+  assert.deepEqual(Array.from(collectPendingEntityIds(isolated, 'u-1')), ['note-1']);
+  assert.deepEqual(Array.from(collectPendingEntityIds(isolated, 'u-3')), []);
+
+  // Same user edit must replace queueId so in-flight removeQueueItem('q-old') does not drop v2
+  const sameUserUpdate: OfflineQueueItem = {
+    ...otherUserUpdate,
+    queueId: 'q-new',
+    userId: 'u-1',
+    payload: {
+      noteId: 'note-1',
+      updates: { observation: 'v2', updated_at: '2026-03-10T10:02:00.000Z' },
+    },
+  };
+  const merged = enqueueAndCoalesceMutation([baseCreate], sameUserUpdate);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].queueId, 'q-new');
+
+  // Mixed ISO offsets sort chronologically (14:00-05:00 = 19:00Z is newer than 15:00Z)
+  const sorted = applyPendingDailyLogMutations(
+    [
+      makeLog({ id: 'older', created_at: '2026-03-10T15:00:00.000Z' }),
+      makeLog({ id: 'newer', created_at: '2026-03-10T14:00:00-05:00' }),
+    ],
+    []
+  );
+  assert.equal(sorted[0].id, 'newer');
+});
+
+test('planCms: CSV spaces before quotes, unclosed quotes, inverted single_book, 365-day generator & validation', () => {
+  const spacedCsv = parsePlanImportCsv(
+    'day_number,book_code,start_chapter,end_chapter,devotional_title,memory_verse\n1,PRO,1,1, "Día 1, Gozo",Prov 1:7'
+  );
+  assert.equal(spacedCsv.errors.length, 0);
+  assert.equal(spacedCsv.days[0].devotional_title, 'Día 1, Gozo');
+  assert.equal(spacedCsv.days[0].memory_verse, 'Prov 1:7');
+
+  const unclosed = parsePlanImportCsv('day_number,book_code,start_chapter,end_chapter,devotional_title\n1,PRO,1,1,"Sin cierre');
+  assert.ok(unclosed.errors.some((e) => e.includes('comilla')));
+
+  const inverted = buildChapterSequenceFromSelection({
+    kind: 'single_book',
+    bookCode: 'GEN',
+    startChapter: 10,
+    endChapter: 5,
+  });
+  assert.equal(inverted.length, 6);
+  assert.equal(inverted[0].chapter, 5);
+  assert.equal(inverted[5].chapter, 10);
+
+  const wholeBible = generatePlanDaysFromSelection({
+    scope: { kind: 'preset', presetId: 'whole_bible' },
+    distributionMode: 'by_days',
+    targetDays: 365,
+    chaptersPerDay: 3,
+  });
+  assert.equal(wholeBible.length, 365);
+  assert.equal(summarizePlanDraft(wholeBible).totalChapters, 1189);
+
+  const mergedParallel = mergeGeneratedDays(
+    [
+      {
+        id: 'day-uuid-1',
+        tempId: 't1',
+        day_number: 1,
+        devotional_title: 'Existente',
+        devotional_text: '',
+        memory_verse: '',
+        portions: [
+          {
+            id: 'por-uuid-1',
+            tempId: 'p1',
+            book_code: 'GEN',
+            start_chapter: 1,
+            end_chapter: 1,
+            start_verse: null,
+            end_verse: null,
+          },
+        ],
+      },
+    ],
+    [wholeBible[0]],
+    'combine_parallel'
+  );
+  assert.equal(mergedParallel[0].id, 'day-uuid-1');
+  assert.equal(mergedParallel[0].portions[0].id, 'por-uuid-1');
+  assert.ok(mergedParallel[0].portions.length >= 2);
+
+  const validationIssues = validatePlanDraft(
+    {
+      title: 'Test Plan',
+      description: '',
+      category: 'thematic',
+      cover_image_url: 'javascript:alert(1)',
+      is_published: true,
+      is_official: true,
+    },
+    [
+      {
+        tempId: 'd1',
+        day_number: 1,
+        devotional_title: '',
+        devotional_text: '',
+        memory_verse: '',
+        portions: [
+          {
+            tempId: 'p1',
+            book_code: 'GEN',
+            start_chapter: 1,
+            end_chapter: 3,
+            start_verse: 1,
+            end_verse: 5,
+          },
+        ],
+      },
+    ],
+    { forPublish: true }
+  );
+  assert.ok(validationIssues.some((i) => i.message.includes('URL de portada')));
+  assert.ok(validationIssues.some((i) => i.message.includes('capítulo inicial y final son iguales')));
+});
+
+test('bibleReader: no double-decode of &amp;, poetic line breaks preserved, bounds & O(1) adjacent chapter', () => {
+  const sanitized = sanitizeBollsVerseHtml('literal &amp;lt;tag&amp;gt; y &amp;aacute;');
+  assert.equal(sanitized.text, 'literal &lt;tag&gt; y &aacute;');
+
+  const tr = resolveReadableTranslation('NBV').translation;
+  const parsedHelloAo = parseHelloAoChapterResponse(
+    {
+      chapter: {
+        content: [
+          { type: 'heading', content: ['Salmo de David'] },
+          { type: 'verse', number: 1, content: ['Dijo «', { lineBreak: true }, 'Hola»'] },
+        ],
+      },
+    },
+    { translation: tr, bookCode: 'PSA', chapter: 23 }
+  );
+  assert.equal(parsedHelloAo.error, null);
+  assert.equal(parsedHelloAo.content?.verses[0].text, 'Dijo «\nHola»');
+  assert.equal(parsedHelloAo.content?.verses[0].heading, 'Salmo de David');
+
+  const bollsBlocked = parseBollsChapterResponse(
+    [{ pk: 1, verse: 1, text: 'Copyright Biblica, Inc. All rights reserved.' }],
+    { translation: resolveReadableTranslation('RVR1960').translation, bookCode: 'GEN', chapter: 1 }
+  );
+  assert.ok(bollsBlocked.error?.includes('derechos editoriales'));
+
+  assert.equal(getAdjacentChapter('GEN', 1, 'prev'), null);
+  assert.equal(getAdjacentChapter('GEN', 100, 'prev'), null);
+  assert.equal(getAdjacentChapter('GEN', -5, 'next'), null);
+  assert.deepEqual(getAdjacentChapter('GEN', 50, 'next')?.bookCode, 'EXO');
+  assert.equal(getAdjacentChapter('REV', 22, 'next'), null);
+});
+
+test('exportJournal: HTML XSS escaping, invalid todayIso fallback, filename sanitization & CRLF normalization', () => {
+  const rangeInvalid = resolveExportDateRange({ periodPreset: 'last_30_days' }, 'bad-date');
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(rangeInvalid.endDate ?? ''));
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(rangeInvalid.startDate ?? ''));
+
+  const janPrev = resolveExportDateRange({ periodPreset: 'previous_month' }, '2026-01-10');
+  assert.equal(janPrev.startDate, '2025-12-01');
+  assert.equal(janPrev.endDate, '2025-12-31');
+
+  assert.equal(buildExportFilename('../../etc/passwd', 'pdf'), 'reading-devo-diario-etc-passwd.pdf');
+
+  const dataset = filterExportDataset({
+    notes: [
+      {
+        id: 'n-xss',
+        user_id: 'u1',
+        note_date: '2026-03-10',
+        scripture: '<script>alert(1)</script>',
+        observation: 'Line1\r\nLine2',
+        application: 'App\r\nLine',
+        prayer: 'Pray\r\nLine',
+        tags: ['<b>tag</b>'],
+        is_favorite: false,
+        created_at: '2026-03-10T10:00:00.000Z',
+        updated_at: '2026-03-10T10:00:00.000Z',
+      },
+    ],
+    prayers: [],
+    options: {
+      periodPreset: 'all',
+      includeSoapNotes: true,
+      favoritesOnly: false,
+      includePrayers: false,
+      prayerStatusFilter: 'all',
+    },
+    userName: 'Ana <img src=x>',
+    todayIso: '2026-03-10',
+  });
+
+  const md = buildJournalMarkdown(dataset);
+  assert.ok(!md.includes('\r'));
+
+  const html = buildJournalHtml(dataset);
+  assert.ok(!html.includes('<script>'));
+  assert.ok(!html.includes('<img src=x>'));
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+});
+
+test('calendar, canon, prayer & pastoral: deduplication, 99% cap, re-read pace, passage punctuation & breakdowns', () => {
+  // Same-day partial logs for same chapter do not double-count chapter total
+  const daySummaries = buildCalendarDaySummaries({
+    dates: ['2026-03-10'],
+    todayIso: '2026-03-10',
+    logs: [
+      makeLog({ id: 'p1', book_code: 'PSA', chapter: 23, start_verse: 1, end_verse: 3 }),
+      makeLog({ id: 'p2', book_code: 'PSA', chapter: 23, start_verse: 4, end_verse: 6 }),
+    ],
+    notes: [],
+  });
+  assert.equal(daySummaries['2026-03-10'].freeChaptersRead, 1);
+  assert.equal(daySummaries['2026-03-10'].chaptersRead, 1);
+
+  // Incomplete section caps at 99% instead of rounding 248/249 -> 100%
+  const sections = groupBooksByTestamentAndSection([
+    {
+      code: 'EST',
+      name: 'Ester',
+      shortName: 'Est',
+      testament: 'AT',
+      section: 'Históricos',
+      totalChapters: 249,
+      completedChapters: 248,
+      percentage: 99,
+    },
+  ]);
+  assert.equal(sections[0].percentage, 99);
+
+  // Re-reading a chapter by verses in 2026 after a 2024 full log counts as active pace
+  const rereadPace = calculateCanonPaceProjection(
+    [
+      makeLog({ id: 'old', book_code: 'PSA', chapter: 23, log_date: '2024-01-01' }),
+      makeLog({ id: 'r1', book_code: 'PSA', chapter: 23, start_verse: 1, end_verse: 3, log_date: '2026-03-08' }),
+      makeLog({ id: 'r2', book_code: 'PSA', chapter: 23, start_verse: 4, end_verse: 6, log_date: '2026-03-09' }),
+    ],
+    1,
+    '2026-03-10'
+  );
+  assert.equal(rereadPace.status, 'active');
+  assert.equal(rereadPace.chaptersInWindow, 1);
+
+  // parseBiblePassageString avoids endVerse === startVerse and handles trailing punctuation
+  const clamped = parseBiblePassageString('Salmos 23:8-12');
+  assert.equal(clamped?.startVerse, 6);
+  assert.equal(clamped?.endVerse, null);
+
+  const punctuated = parseBiblePassageString('Romanos 8:28.');
+  assert.equal(punctuated?.book.code, 'ROM');
+  assert.equal(punctuated?.chapter, 8);
+  assert.equal(punctuated?.startVerse, 28);
+
+  const multiVerse = parseBiblePassageString('Filipenses 4:6-7, 13');
+  assert.equal(multiVerse?.book.code, 'PHP');
+  assert.equal(multiVerse?.startVerse, 6);
+  assert.equal(multiVerse?.endVerse, 7);
+
+  // Reminder midnight wraparound
+  assert.equal(shiftReminderTime('23:50', 15), '00:05');
+  assert.equal(shiftReminderTime('00:05', -15), '23:50');
+
+  // Prayer sorting handles mixed ISO offsets
+  const prayersSorted = filterAndSortPrayers([
+    {
+      id: 'p-older',
+      user_id: 'u1',
+      title: 'Older',
+      is_answered: false,
+      created_at: '2026-03-10T15:00:00.000Z',
+    },
+    {
+      id: 'p-newer',
+      user_id: 'u1',
+      title: 'Newer',
+      is_answered: false,
+      created_at: '2026-03-10T14:00:00-05:00',
+    },
+  ]);
+  assert.equal(prayersSorted[0].id, 'p-newer');
+
+  // Member book breakdown distinguishes partial verses from full chapters
+  const breakdowns = buildMemberBookBreakdowns([
+    makeLog({ id: 'part', book_code: 'PSA', chapter: 119, start_verse: 1, end_verse: 8 }),
+    makeLog({ id: 'full', book_code: 'PSA', chapter: 23, start_verse: null, end_verse: null }),
+  ]);
+  assert.equal(breakdowns[0].bookCode, 'PSA');
+  assert.equal(breakdowns[0].uniqueChaptersCount, 1);
+  assert.equal(breakdowns[0].partialChaptersCount, 1);
+
+  // Free reading Grace Catch-up: retroactive free logs count as grace_catchup
+  const retroactiveFreeLog = makeLog({
+    id: 'free-grace',
+    book_code: 'GEN',
+    chapter: 1,
+    log_date: '2026-03-08',
+    is_free_reading: true,
+    created_at: '2026-03-10T15:00:00.000Z',
+  });
+  const sameDayFreeLog = makeLog({
+    id: 'free-normal',
+    book_code: 'GEN',
+    chapter: 2,
+    log_date: '2026-03-09',
+    is_free_reading: true,
+    created_at: '2026-03-09T15:00:00.000Z',
+  });
+  assert.equal(isGraceCatchUpLog(retroactiveFreeLog), true);
+  assert.equal(isGraceCatchUpLog(sameDayFreeLog), false);
+
+  const graceFreeSummaries = buildCalendarDaySummaries({
+    dates: ['2026-03-08', '2026-03-09'],
+    todayIso: '2026-03-10',
+    logs: [retroactiveFreeLog, sameDayFreeLog],
+    notes: [],
+  });
+  assert.equal(graceFreeSummaries['2026-03-08'].status, 'grace_catchup');
+  assert.equal(graceFreeSummaries['2026-03-08'].graceCatchUpChaptersRead, 1);
+  assert.equal(graceFreeSummaries['2026-03-09'].status, 'free_only');
+  assert.equal(graceFreeSummaries['2026-03-09'].graceCatchUpChaptersRead, 0);
 });

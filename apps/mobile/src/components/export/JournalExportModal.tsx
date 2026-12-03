@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
   filterExportDataset,
+  formatMonthYearLabel,
   getLocalDateString,
   parseIsoDateParts,
   type DevotionalNote,
@@ -47,21 +48,6 @@ const PERIOD_PRESETS: Array<{ key: ExportPeriodPreset; label: string }> = [
   { key: 'all', label: 'Todo' },
   { key: 'custom_month', label: 'Elegir mes' },
 ];
-
-const MONTHS_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-] as const;
 
 const PRAYER_FILTER_LABELS: Array<{ key: PrayerFilterStatus; label: string }> = [
   { key: 'all', label: 'Todas' },
@@ -194,27 +180,29 @@ export function JournalExportModal({
     setExportingFormat(format);
     setFeedback(null);
 
-    const result =
-      format === 'pdf'
-        ? await exportJournalAsPdf(dataset)
-        : format === 'md'
-          ? await exportJournalAsMarkdown(dataset)
-          : await copyJournalMarkdownToClipboard(dataset);
+    try {
+      const result =
+        format === 'pdf'
+          ? await exportJournalAsPdf(dataset)
+          : format === 'md'
+            ? await exportJournalAsMarkdown(dataset)
+            : await copyJournalMarkdownToClipboard(dataset);
 
-    setExportingFormat(null);
+      if (!result.success) {
+        setFeedback({
+          type: 'error',
+          text: result.error ?? 'No se pudo completar la exportación.',
+        });
+        return;
+      }
 
-    if (!result.success) {
       setFeedback({
-        type: 'error',
-        text: result.error ?? 'No se pudo completar la exportación.',
+        type: 'success',
+        text: result.message,
       });
-      return;
+    } finally {
+      setExportingFormat(null);
     }
-
-    setFeedback({
-      type: 'success',
-      text: result.message,
-    });
   }
 
   return (
@@ -271,7 +259,7 @@ export function JournalExportModal({
                   <Ionicons name="chevron-back" size={18} color={colors.primaryText} />
                 </Pressable>
                 <Text style={styles.monthStepperText}>
-                  {MONTHS_ES[customMonthIndex]} {customYear}
+                  {formatMonthYearLabel(customYear, customMonthIndex)}
                 </Text>
                 <Pressable
                   style={styles.monthStepBtn}

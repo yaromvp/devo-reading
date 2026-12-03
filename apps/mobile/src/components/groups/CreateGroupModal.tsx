@@ -83,21 +83,24 @@ export function CreateGroupModal({
 
     setError(null);
     setSubmitting(true);
-    const result = await createGroup({
-      leaderId,
-      name,
-      description,
-      activePlanId: selectedPlanId,
-    });
-    setSubmitting(false);
+    try {
+      const result = await createGroup({
+        leaderId,
+        name,
+        description,
+        activePlanId: selectedPlanId,
+      });
 
-    if (result.error || !result.data) {
-      setError(result.error ?? 'No se pudo crear el grupo.');
-      return;
+      if (result.error || !result.data) {
+        setError(result.error ?? 'No se pudo crear el grupo.');
+        return;
+      }
+
+      setCreatedGroup(result.data);
+      onCreated(result.data);
+    } finally {
+      setSubmitting(false);
     }
-
-    setCreatedGroup(result.data);
-    onCreated(result.data);
   }
 
   async function handleCopyCode() {

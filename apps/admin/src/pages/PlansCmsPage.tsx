@@ -11,6 +11,7 @@ import {
 import { PlanEditorView } from '../components/plans/PlanEditorView';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAdminAuth } from '../context/AuthContext';
+import { downloadTextFile, slugifyFileName } from '../lib/files';
 import {
   deletePlan,
   duplicatePlan,
@@ -28,16 +29,6 @@ type EditorMode =
 interface BannerFeedback {
   type: 'success' | 'error';
   text: string;
-}
-
-function downloadJsonFile(filename: string, content: string) {
-  const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function PlansCmsPage() {
@@ -196,14 +187,12 @@ export function PlansCmsPage() {
         return;
       }
 
-      const slug =
-        normalizeSearchText(plan.title)
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '') || 'plan';
+      const slug = slugifyFileName(plan.title, 'plan');
 
-      downloadJsonFile(
+      downloadTextFile(
         `${slug}.json`,
-        serializePlanToJson(res.data.metadata, res.data.days)
+        serializePlanToJson(res.data.metadata, res.data.days),
+        'application/json;charset=utf-8'
       );
     } catch (err) {
       setFeedback({

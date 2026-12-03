@@ -1,7 +1,10 @@
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { PrayerRequest } from '@reading-devo/shared';
+import {
+  toLocalDateStringFromIsoOrTimestamp,
+  type PrayerRequest,
+} from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 import { confirmAction } from '@/utils/confirmDialog';
@@ -17,8 +20,8 @@ interface PrayerCardProps {
 }
 
 function formatReadableDate(isoString?: string | null): string {
-  if (!isoString) return '';
-  const datePart = isoString.slice(0, 10);
+  const datePart = toLocalDateStringFromIsoOrTimestamp(isoString);
+  if (!datePart) return '';
   const parts = datePart.split('-');
   if (parts.length !== 3) return datePart;
   return `${parts[2]}/${parts[1]}/${parts[0]}`;

@@ -13,7 +13,7 @@ import * as Network from 'expo-network';
 import { collectPendingEntityIds, type OfflineQueueItem } from '@reading-devo/shared';
 import { useAuth } from './AuthContext';
 import { setGlobalOnlineState } from '../offline/networkErrors';
-import { readLastSyncedAt } from '../offline/offlineCache';
+import { readLastSyncedAt, removeCachedOptimisticItems } from '../offline/offlineCache';
 import {
   discardFailedQueueItems,
   readOfflineQueue,
@@ -51,10 +51,12 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const userId = user?.id ?? null;
 
   const [isOnline, setIsOnline] = useState<boolean>(() => {
-    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
-      return navigator.onLine;
-    }
-    return true;
+    const initialOnline =
+      Platform.OS === 'web' && typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
+        ? navigator.onLine
+        : true;
+    setGlobalOnlineState(initialOnline);
+    return initialOnline;
   });
   const [isSyncing, setIsSyncing] = useState(false);
   const [queue, setQueue] = useState<OfflineQueueItem[]>([]);
@@ -74,6 +76,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   userIdRef.current = userId;
 
   const updateOnlineStatus = useCallback((nextOnline: boolean) => {
+    isOnlineRef.current = nextOnline;
     setGlobalOnlineState(nextOnline);
     setIsOnline(nextOnline);
   }, []);
@@ -95,10 +98,14 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       setSyncError(null);
       try {
         const result = await syncUserQueue(userId);
+        if (userIdRef.current !== userId) return null;
+
         const latestQueue = await readOfflineQueue(userId);
+        if (userIdRef.current !== userId) return null;
         setQueue(latestQueue);
 
         const syncedAt = await readLastSyncedAt(userId);
+        if (userIdRef.current !== userId) return null;
         setLastSyncedAt(syncedAt);
 
         if (result.syncedCount > 0) {
@@ -118,7 +125,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
         return result;
       } finally {
-        setIsSyncing(false);
+        if (userIdRef.current === userId) {
+          setIsSyncing(false);
+        }
       }
     },
     [refreshProfile, scheduleClearSyncMessage, userId]
@@ -188,6 +197,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   // Cargar cola y última sincronización al cambiar de usuario
   useEffect(() => {
     if (!userId) {
+      setIsSyncing(false);
       setQueue([]);
       setLastSyncedAt(null);
       setLastSyncMessage(null);
@@ -249,7 +259,11 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   const discardFailedItems = useCallback(async () => {
     if (!userId) return;
-    await discardFailedQueueItems(userId);
+    const discarded = await discardFailedQueueItems(userId);
+    if (discarded.length > 0) {
+      await removeCachedOptimisticItems(userId, discarded);
+      setSyncVersion((prev) => prev + 1);
+    }
     setSyncError(null);
   }, [userId]);
 
@@ -264,8 +278,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   );
 
   const pendingEntityIds = useMemo<ReadonlySet<string>>(
-    () => collectPendingEntityIds(queue),
-    [queue]
+    () => collectPendingEntityIds(queue, userId ?? undefined),
+    [queue, userId]
   );
 
   const value = useMemo<OfflineContextValue>(

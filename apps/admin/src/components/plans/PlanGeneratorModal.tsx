@@ -1,9 +1,8 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   BIBLE_BOOKS,
   BIBLE_BOOK_MAP,
   PLAN_GENERATOR_PRESETS,
-  buildChapterSequenceFromSelection,
   formatPlanPortionLabel,
   generatePlanDaysFromSelection,
   type PlanDayDraft,
@@ -23,6 +22,49 @@ interface PlanGeneratorModalProps {
 }
 
 type ScopeTab = 'preset' | 'single_book' | 'book_range';
+
+function clampInt(raw: string, min: number, max: number): number {
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed)) return min;
+  return Math.max(min, Math.min(max, parsed));
+}
+
+function countChaptersInSelection(scope: PlanGeneratorScope): number {
+  if (scope.kind === 'single_book') {
+    const book = BIBLE_BOOK_MAP.get(scope.bookCode);
+    if (!book) return 0;
+    const rawStart = Math.floor(scope.startChapter);
+    const rawEnd = Math.floor(scope.endChapter);
+    const from = Math.max(1, Math.min(book.chapters, Math.min(rawStart, rawEnd)));
+    const to = Math.max(from, Math.min(book.chapters, Math.max(rawStart, rawEnd)));
+    return to - from + 1;
+  }
+
+  let startBookCode: string;
+  let endBookCode: string;
+
+  if (scope.kind === 'preset') {
+    const preset = PLAN_GENERATOR_PRESETS.find((item) => item.id === scope.presetId);
+    if (!preset) return 0;
+    startBookCode = preset.startBookCode;
+    endBookCode = preset.endBookCode;
+  } else {
+    startBookCode = scope.startBookCode;
+    endBookCode = scope.endBookCode;
+  }
+
+  const startBook = BIBLE_BOOK_MAP.get(startBookCode);
+  const endBook = BIBLE_BOOK_MAP.get(endBookCode);
+  if (!startBook || !endBook) return 0;
+
+  const fromIdx = Math.min(startBook.order - 1, endBook.order - 1);
+  const toIdx = Math.max(startBook.order - 1, endBook.order - 1);
+  let sum = 0;
+  for (let i = fromIdx; i <= toIdx; i++) {
+    sum += BIBLE_BOOKS[i].chapters;
+  }
+  return sum;
+}
 
 export function PlanGeneratorModal({
   open,
@@ -55,8 +97,8 @@ export function PlanGeneratorModal({
 
   const [distributionMode, setDistributionMode] =
     useState<PlanGeneratorDistributionMode>('by_days');
-  const [targetDays, setTargetDays] = useState(31);
-  const [chaptersPerDay, setChaptersPerDay] = useState(2);
+  const [targetDaysInput, setTargetDaysInput] = useState('31');
+  const [chaptersPerDayInput, setChaptersPerDayInput] = useState('2');
 
   const [autoDevotionalTitle, setAutoDevotionalTitle] = useState(true);
   const [titleTemplate, setTitleTemplate] = useState('Día {day} — {portions}');
@@ -83,28 +125,44 @@ export function PlanGeneratorModal({
     };
   }, [endBookCode, endChapter, presetId, scopeTab, singleBookCode, startBookCode, startChapter]);
 
-  const totalChapters = useMemo(
-    () => buildChapterSequenceFromSelection(scope).length,
-    [scope]
-  );
+  const totalChapters = useMemo(() => {
+    if (!open) return 0;
+    return countChaptersInSelection(scope);
+  }, [open, scope]);
 
-  const previewDays = useMemo(
-    () =>
-      generatePlanDaysFromSelection({
-        scope,
-        distributionMode,
-        targetDays,
-        chaptersPerDay,
-        devotionalTitleTemplate: autoDevotionalTitle ? titleTemplate : '',
-      }),
-    [autoDevotionalTitle, chaptersPerDay, distributionMode, scope, targetDays, titleTemplate]
-  );
+  const maxTargetDays = Math.max(1, totalChapters);
+  const targetDays = clampInt(targetDaysInput, 1, maxTargetDays);
+  const chaptersPerDay = clampInt(chaptersPerDayInput, 1, 30);
+
+  // Ajusta `targetDays` si el alcance elegido ahora tiene menos capítulos
+  useEffect(() => {
+    if (!open || totalChapters <= 0) return;
+    setTargetDaysInput((prev) => {
+      if (prev.trim() === '') return prev;
+      const parsed = Number.parseInt(prev, 10);
+      if (Number.isFinite(parsed) && parsed > totalChapters) {
+        return String(totalChapters);
+      }
+      return prev;
+    });
+  }, [open, totalChapters]);
+
+  const previewDays = useMemo(() => {
+    if (!open) return [];
+    return generatePlanDaysFromSelection({
+      scope,
+      distributionMode,
+      targetDays,
+      chaptersPerDay,
+      devotionalTitleTemplate: autoDevotionalTitle ? titleTemplate : '',
+    });
+  }, [autoDevotionalTitle, chaptersPerDay, distributionMode, open, scope, targetDays, titleTemplate]);
 
   function handleSelectPreset(nextId: PlanGeneratorPresetId) {
     setPresetId(nextId);
     const preset = PLAN_GENERATOR_PRESETS.find((item) => item.id === nextId);
     if (preset) {
-      setTargetDays(preset.suggestedDays);
+      setTargetDaysInput(String(preset.suggestedDays));
     }
   }
 
@@ -114,11 +172,13 @@ export function PlanGeneratorModal({
     if (book) {
       setStartChapter(1);
       setEndChapter(book.chapters);
-      setTargetDays(Math.min(book.chapters, 30));
+      setTargetDaysInput(String(Math.min(book.chapters, 30)));
     }
   }
 
   function handleConfirmApply() {
+    setTargetDaysInput(String(targetDays));
+    setChaptersPerDayInput(String(chaptersPerDay));
     if (previewDays.length === 0) return;
     onApply(previewDays, existingDaysCount > 0 ? applyMode : 'replace');
     onClose();
@@ -331,11 +391,10 @@ export function PlanGeneratorModal({
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  max={Math.max(1, totalChapters)}
-                  value={targetDays}
-                  onChange={(e) =>
-                    setTargetDays(Math.max(1, Number.parseInt(e.target.value, 10) || 1))
-                  }
+                  max={maxTargetDays}
+                  value={targetDaysInput}
+                  onChange={(e) => setTargetDaysInput(e.target.value)}
+                  onBlur={() => setTargetDaysInput(String(targetDays))}
                 />
               </div>
             ) : (
@@ -348,10 +407,9 @@ export function PlanGeneratorModal({
                   inputMode="numeric"
                   min={1}
                   max={30}
-                  value={chaptersPerDay}
-                  onChange={(e) =>
-                    setChaptersPerDay(Math.max(1, Number.parseInt(e.target.value, 10) || 1))
-                  }
+                  value={chaptersPerDayInput}
+                  onChange={(e) => setChaptersPerDayInput(e.target.value)}
+                  onBlur={() => setChaptersPerDayInput(String(chaptersPerDay))}
                 />
               </div>
             )}

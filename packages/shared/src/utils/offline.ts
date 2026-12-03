@@ -93,8 +93,6 @@ export type OfflineMutationBody =
   | { type: 'PRAYER_DELETE'; payload: OfflinePrayerDeletePayload }
   | { type: 'PROFILE_UPDATE'; payload: OfflineProfileUpdatePayload };
 
-export type OfflineMutationType = OfflineMutationBody['type'];
-
 export type OfflineQueueItem = OfflineMutationBody & {
   queueId: string;
   userId: string;
@@ -105,11 +103,20 @@ export type OfflineQueueItem = OfflineMutationBody & {
   lastError: string | null;
 };
 
+function compareIsoTimestampsDesc(a: string, b: string): number {
+  const msA = Date.parse(a);
+  const msB = Date.parse(b);
+  if (Number.isFinite(msA) && Number.isFinite(msB) && msA !== msB) {
+    return msB - msA;
+  }
+  return b.localeCompare(a);
+}
+
 /**
  * Encola una nueva mutación offline aplicando reglas determinísticas de compactación (*coalescing*):
  * - CREATE + DELETE de la misma entidad -> se cancelan mutuamente (0 operaciones a enviar).
- * - CREATE + UPDATE de la misma entidad -> se fusionan en el CREATE original.
- * - UPDATE + UPDATE de la misma entidad -> se fusionan en un único UPDATE.
+ * - CREATE + UPDATE de la misma entidad -> se fusionan en el CREATE original (con nuevo queueId).
+ * - UPDATE + UPDATE de la misma entidad -> se fusionan en un único UPDATE (con nuevo queueId).
  * - UPDATE + DELETE de la misma entidad -> se elimina el UPDATE y queda solo el DELETE.
  */
 export function enqueueAndCoalesceMutation(
@@ -117,12 +124,14 @@ export function enqueueAndCoalesceMutation(
   incoming: OfflineQueueItem
 ): OfflineQueueItem[] {
   const next = [...queue];
+  const sameEntity = (item: OfflineQueueItem) =>
+    item.userId === incoming.userId && item.entityId === incoming.entityId;
 
   // 1. Lecturas (daily_logs): DELETE cancela un CREATE offline previo de la misma lectura
   if (incoming.type === 'DAILY_LOG_DELETE') {
     const createIdx = next.findIndex(
       (item) =>
-        item.entityId === incoming.entityId &&
+        sameEntity(item) &&
         (item.type === 'DAILY_LOG_CREATE_FREE' || item.type === 'DAILY_LOG_CREATE_PLAN')
     );
     if (createIdx !== -1) {
@@ -130,7 +139,7 @@ export function enqueueAndCoalesceMutation(
       return next;
     }
     const alreadyDeleting = next.some(
-      (item) => item.entityId === incoming.entityId && item.type === 'DAILY_LOG_DELETE'
+      (item) => sameEntity(item) && item.type === 'DAILY_LOG_DELETE'
     );
     if (alreadyDeleting) return next;
     next.push(incoming);
@@ -140,13 +149,14 @@ export function enqueueAndCoalesceMutation(
   // 2. Notas SOAP (devotional_notes)
   if (incoming.type === 'SOAP_NOTE_UPDATE') {
     const createIdx = next.findIndex(
-      (item) => item.entityId === incoming.entityId && item.type === 'SOAP_NOTE_CREATE'
+      (item) => sameEntity(item) && item.type === 'SOAP_NOTE_CREATE'
     );
     if (createIdx !== -1) {
       const existing = next[createIdx];
       if (existing.type === 'SOAP_NOTE_CREATE') {
         next[createIdx] = {
           ...existing,
+          queueId: incoming.queueId,
           attempts: 0,
           status: 'pending',
           lastError: null,
@@ -162,13 +172,14 @@ export function enqueueAndCoalesceMutation(
     }
 
     const updateIdx = next.findIndex(
-      (item) => item.entityId === incoming.entityId && item.type === 'SOAP_NOTE_UPDATE'
+      (item) => sameEntity(item) && item.type === 'SOAP_NOTE_UPDATE'
     );
     if (updateIdx !== -1) {
       const existing = next[updateIdx];
       if (existing.type === 'SOAP_NOTE_UPDATE') {
         next[updateIdx] = {
           ...existing,
+          queueId: incoming.queueId,
           attempts: 0,
           status: 'pending',
           lastError: null,
@@ -190,13 +201,13 @@ export function enqueueAndCoalesceMutation(
 
   if (incoming.type === 'SOAP_NOTE_DELETE') {
     const createIdx = next.findIndex(
-      (item) => item.entityId === incoming.entityId && item.type === 'SOAP_NOTE_CREATE'
+      (item) => sameEntity(item) && item.type === 'SOAP_NOTE_CREATE'
     );
     if (createIdx !== -1) {
       return next.filter(
         (item) =>
           !(
-            item.entityId === incoming.entityId &&
+            sameEntity(item) &&
             (item.type === 'SOAP_NOTE_CREATE' || item.type === 'SOAP_NOTE_UPDATE')
           )
       );
@@ -205,7 +216,7 @@ export function enqueueAndCoalesceMutation(
     const filtered = next.filter(
       (item) =>
         !(
-          item.entityId === incoming.entityId &&
+          sameEntity(item) &&
           (item.type === 'SOAP_NOTE_UPDATE' || item.type === 'SOAP_NOTE_DELETE')
         )
     );
@@ -216,13 +227,14 @@ export function enqueueAndCoalesceMutation(
   // 3. Peticiones de Oración (prayer_requests)
   if (incoming.type === 'PRAYER_UPDATE') {
     const createIdx = next.findIndex(
-      (item) => item.entityId === incoming.entityId && item.type === 'PRAYER_CREATE'
+      (item) => sameEntity(item) && item.type === 'PRAYER_CREATE'
     );
     if (createIdx !== -1) {
       const existing = next[createIdx];
       if (existing.type === 'PRAYER_CREATE') {
         next[createIdx] = {
           ...existing,
+          queueId: incoming.queueId,
           attempts: 0,
           status: 'pending',
           lastError: null,
@@ -238,13 +250,14 @@ export function enqueueAndCoalesceMutation(
     }
 
     const updateIdx = next.findIndex(
-      (item) => item.entityId === incoming.entityId && item.type === 'PRAYER_UPDATE'
+      (item) => sameEntity(item) && item.type === 'PRAYER_UPDATE'
     );
     if (updateIdx !== -1) {
       const existing = next[updateIdx];
       if (existing.type === 'PRAYER_UPDATE') {
         next[updateIdx] = {
           ...existing,
+          queueId: incoming.queueId,
           attempts: 0,
           status: 'pending',
           lastError: null,
@@ -266,13 +279,13 @@ export function enqueueAndCoalesceMutation(
 
   if (incoming.type === 'PRAYER_DELETE') {
     const createIdx = next.findIndex(
-      (item) => item.entityId === incoming.entityId && item.type === 'PRAYER_CREATE'
+      (item) => sameEntity(item) && item.type === 'PRAYER_CREATE'
     );
     if (createIdx !== -1) {
       return next.filter(
         (item) =>
           !(
-            item.entityId === incoming.entityId &&
+            sameEntity(item) &&
             (item.type === 'PRAYER_CREATE' || item.type === 'PRAYER_UPDATE')
           )
       );
@@ -281,7 +294,7 @@ export function enqueueAndCoalesceMutation(
     const filtered = next.filter(
       (item) =>
         !(
-          item.entityId === incoming.entityId &&
+          sameEntity(item) &&
           (item.type === 'PRAYER_UPDATE' || item.type === 'PRAYER_DELETE')
         )
     );
@@ -292,13 +305,14 @@ export function enqueueAndCoalesceMutation(
   // 4. Perfil (profiles): fusionar múltiples actualizaciones de perfil en una sola
   if (incoming.type === 'PROFILE_UPDATE') {
     const profileIdx = next.findIndex(
-      (item) => item.type === 'PROFILE_UPDATE' && item.entityId === incoming.entityId
+      (item) => item.type === 'PROFILE_UPDATE' && sameEntity(item)
     );
     if (profileIdx !== -1) {
       const existing = next[profileIdx];
       if (existing.type === 'PROFILE_UPDATE') {
         next[profileIdx] = {
           ...existing,
+          queueId: incoming.queueId,
           attempts: 0,
           status: 'pending',
           lastError: null,
@@ -342,7 +356,7 @@ export function applyPendingDailyLogMutations(
 
   return Array.from(byId.values()).sort((a, b) => {
     if (a.log_date !== b.log_date) return b.log_date.localeCompare(a.log_date);
-    return b.created_at.localeCompare(a.created_at);
+    return compareIsoTimestampsDesc(a.created_at, b.created_at);
   });
 }
 
@@ -378,7 +392,7 @@ export function applyPendingSoapNoteMutations(
 
   return Array.from(byId.values()).sort((a, b) => {
     if (a.note_date !== b.note_date) return b.note_date.localeCompare(a.note_date);
-    return b.updated_at.localeCompare(a.updated_at);
+    return compareIsoTimestampsDesc(a.updated_at, b.updated_at);
   });
 }
 
@@ -412,16 +426,19 @@ export function applyPendingPrayerMutations(
     }
   }
 
-  return Array.from(byId.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return Array.from(byId.values()).sort((a, b) =>
+    compareIsoTimestampsDesc(a.created_at, b.created_at)
+  );
 }
 
 /**
  * Recolecta los IDs de entidades que tienen alguna mutación pendiente o fallida en cola
  * para mostrar un indicador visual ("Pendiente") en la UI.
  */
-export function collectPendingEntityIds(queue: OfflineQueueItem[]): Set<string> {
+export function collectPendingEntityIds(queue: OfflineQueueItem[], userId?: string): Set<string> {
   const ids = new Set<string>();
   for (const item of queue) {
+    if (userId && item.userId !== userId) continue;
     ids.add(item.entityId);
   }
   return ids;

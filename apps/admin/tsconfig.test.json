@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".test-dist",
+    "rootDir": "src"
+  },
+  "include": [
+    "src/vite-env.d.ts",
+    "src/lib/supabase.ts",
+    "src/services/**/*.ts",
+    "src/__tests__/**/*.ts"
+  ]
+}

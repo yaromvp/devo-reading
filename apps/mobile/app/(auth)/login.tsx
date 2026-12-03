@@ -42,11 +42,13 @@ export default function LoginScreen() {
 
     setErrorMessage(null);
     setSubmitting(true);
-    const { error } = await signIn(trimmedEmail, password);
-    setSubmitting(false);
-
-    if (error) {
-      setErrorMessage(error);
+    try {
+      const { error } = await signIn(trimmedEmail, password);
+      if (error) {
+        setErrorMessage(error);
+      }
+    } finally {
+      setSubmitting(false);
     }
   }
 

@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import type { UserProfile } from '@reading-devo/shared';
+import { mapAuthErrorMessage, type UserProfile } from '@reading-devo/shared';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 interface AdminAuthActionResult {
@@ -22,6 +22,8 @@ interface AdminAuthContextValue {
   profile: UserProfile | null;
   loading: boolean;
   profileLoading: boolean;
+  profileResolved: boolean;
+  profileError: string | null;
   isAuthorized: boolean;
   signIn: (email: string, password: string) => Promise<AdminAuthActionResult>;
   signOut: () => Promise<AdminAuthActionResult>;
@@ -29,28 +31,6 @@ interface AdminAuthContextValue {
 }
 
 const AdminAuthContext = createContext<AdminAuthContextValue | undefined>(undefined);
-
-function mapAuthErrorMessage(rawMessage: string): string {
-  const lower = rawMessage.toLowerCase();
-
-  if (lower.includes('invalid login credentials')) {
-    return 'Correo electrónico o contraseña incorrectos.';
-  }
-  if (lower.includes('email not confirmed')) {
-    return 'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada.';
-  }
-  if (lower.includes('invalid email')) {
-    return 'Ingresa un correo electrónico válido.';
-  }
-  if (lower.includes('rate limit')) {
-    return 'Demasiados intentos recientes. Espera un momento e inténtalo nuevamente.';
-  }
-  if (lower.includes('failed to fetch') || lower.includes('network')) {
-    return 'No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.';
-  }
-
-  return rawMessage;
-}
 
 async function fetchProfileById(userId: string) {
   return supabase
@@ -67,6 +47,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [loadedProfileUserId, setLoadedProfileUserId] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const profileRequestIdRef = useRef(0);
 
@@ -80,13 +62,20 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       if (error) {
         console.warn('[AdminAuth] Error cargando perfil:', error.message);
         setProfile(null);
+        setProfileError(mapAuthErrorMessage(error.message));
+        setLoadedProfileUserId(userId);
         return;
       }
       setProfile(data ?? null);
+      setProfileError(null);
+      setLoadedProfileUserId(userId);
     } catch (err) {
       if (profileRequestIdRef.current !== requestId) return;
       console.warn('[AdminAuth] Excepción cargando perfil:', err);
+      const message = err instanceof Error ? err.message : 'No se pudo cargar tu perfil.';
       setProfile(null);
+      setProfileError(mapAuthErrorMessage(message));
+      setLoadedProfileUserId(userId);
     } finally {
       if (profileRequestIdRef.current === requestId) {
         setProfileLoading(false);
@@ -135,10 +124,13 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       // Invalidar cualquier carga de perfil en vuelo tras cerrar sesión
       profileRequestIdRef.current += 1;
       setProfile(null);
+      setLoadedProfileUserId(null);
+      setProfileError(null);
       setProfileLoading(false);
       return;
     }
 
+    setProfileError(null);
     void loadProfile(userId);
   }, [loadProfile, userId]);
 
@@ -182,6 +174,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setSession(null);
       setProfile(null);
+      setLoadedProfileUserId(null);
+      setProfileError(null);
       setProfileLoading(false);
     }
     return { error: null };
@@ -192,6 +186,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     await loadProfile(userId);
   }, [loadProfile, userId]);
 
+  const profileResolved = !userId || loadedProfileUserId === userId;
   const isAuthorized = profile?.role === 'leader' || profile?.role === 'admin';
 
   const value = useMemo<AdminAuthContextValue>(
@@ -201,12 +196,25 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       profileLoading,
+      profileResolved,
+      profileError,
       isAuthorized,
       signIn,
       signOut,
       refreshProfile,
     }),
-    [session, profile, loading, profileLoading, isAuthorized, signIn, signOut, refreshProfile]
+    [
+      session,
+      profile,
+      loading,
+      profileLoading,
+      profileResolved,
+      profileError,
+      isAuthorized,
+      signIn,
+      signOut,
+      refreshProfile,
+    ]
   );
 
   return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;

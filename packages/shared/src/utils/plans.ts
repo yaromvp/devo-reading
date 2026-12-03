@@ -127,3 +127,18 @@ export function calculatePlanProgress(
     isCompleted: false,
   };
 }
+
+/**
+ * Ordena porciones de un día de lectura en orden canónico / capítulo / versículo.
+ */
+export function sortPlanPortions<
+  T extends Pick<PlanPortion, 'book_code' | 'start_chapter' | 'start_verse'>,
+>(portions: T[]): T[] {
+  return [...portions].sort((a, b) => {
+    const orderA = BIBLE_BOOK_MAP.get(a.book_code)?.order ?? 999;
+    const orderB = BIBLE_BOOK_MAP.get(b.book_code)?.order ?? 999;
+    if (orderA !== orderB) return orderA - orderB;
+    if (a.start_chapter !== b.start_chapter) return a.start_chapter - b.start_chapter;
+    return (a.start_verse ?? 0) - (b.start_verse ?? 0);
+  });
+}

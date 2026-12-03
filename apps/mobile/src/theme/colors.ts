@@ -1,4 +1,3 @@
-export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
 export interface ThemeColors {
@@ -114,6 +113,3 @@ export const DarkColors: ThemeColors = {
   switchTrackTrue: '#3F7D66',
   switchThumbInactive: '#C2CEC8',
 };
-
-/** Compatibilidad con constantes estáticas existentes (modo claro por defecto). */
-export const Colors = LightColors;

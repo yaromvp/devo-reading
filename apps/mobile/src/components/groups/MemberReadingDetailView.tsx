@@ -9,12 +9,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import {
   addDaysToDateString,
-  BIBLE_BOOK_MAP,
   buildCalendarDaySummaries,
+  buildMemberBookBreakdowns,
   calculateActiveStreakStatus,
   calculateCanonProgress,
   calculateMonthlySummary,
-  formatChapterNumbersSummary,
+  computeWeeklyReadingStats,
   formatDailyLogLabel,
   formatLongDateLabel,
   formatMonthYearLabel,
@@ -25,14 +25,15 @@ import {
   getMonthGrid,
   getWeekDates,
   getWeekStartMonday,
+  groupLogsByDate,
   isGraceCatchUpLog,
   parseIsoDateParts,
   TOTAL_BIBLE_CHAPTERS,
   WEEKDAY_SHORT_MON_ES,
-  type DailyLog,
-  type DayCompletionStatus,
+  type MemberBookReadingBreakdown,
   type MemberPastoralSummary,
 } from '@reading-devo/shared';
+import { getCalendarStatusTheme } from '@/components/calendar/calendarStatusTheme';
 import {
   fetchMemberReadingDetail,
   type MemberReadingDetailData,
@@ -48,57 +49,6 @@ interface MemberReadingDetailViewProps {
 
 type CalendarMode = 'weekly' | 'monthly';
 
-interface BookBreakdownItem {
-  bookCode: string;
-  bookName: string;
-  chaptersSummary: string;
-  uniqueCount: number;
-  planCount: number;
-  freeCount: number;
-}
-
-function getCalendarStatusColors(
-  status: DayCompletionStatus,
-  colors: ThemeColors,
-  isDark: boolean
-): {
-  bg: string;
-  border: string;
-  text: string;
-} {
-  if (isDark) {
-    switch (status) {
-      case 'completed':
-        return { bg: colors.successSoft, border: colors.successBorder, text: colors.success };
-      case 'grace_catchup':
-        return { bg: colors.graceLight, border: colors.graceBorder, text: colors.graceText };
-      case 'partial':
-        return { bg: colors.warningSoft, border: colors.warningBorder, text: colors.warningText };
-      case 'free_only':
-        return { bg: colors.accentSoft, border: colors.accentBorder, text: colors.accentText };
-      case 'missed':
-        return { bg: colors.surface, border: colors.border, text: colors.textSecondary };
-      case 'upcoming':
-        return { bg: colors.surfaceMuted, border: 'transparent', text: colors.textMuted };
-    }
-  }
-
-  switch (status) {
-    case 'completed':
-      return { bg: '#D7EBE2', border: '#9ECBB7', text: '#1E4D38' };
-    case 'grace_catchup':
-      return { bg: '#D8EDF2', border: '#99CBD7', text: '#1F5460' };
-    case 'partial':
-      return { bg: '#F5EBD4', border: '#DEC387', text: '#7D5712' };
-    case 'free_only':
-      return { bg: '#F8E9D9', border: '#E2BD96', text: '#7C4A1D' };
-    case 'missed':
-      return { bg: colors.surface, border: colors.border, text: colors.textSecondary };
-    case 'upcoming':
-      return { bg: colors.surfaceMuted, border: 'transparent', text: colors.textMuted };
-  }
-}
-
 export function MemberReadingDetailView({
   member,
   groupName,
@@ -106,6 +56,7 @@ export function MemberReadingDetailView({
 }: MemberReadingDetailViewProps) {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const statusTheme = useMemo(() => getCalendarStatusTheme(isDark), [isDark]);
 
   const todayIso = useMemo(() => getLocalDateString(), []);
   const todayParts = useMemo(
@@ -206,21 +157,10 @@ export function MemberReadingDetailView({
     [monthBounds.monthDates, monthCursor.monthIndex, monthCursor.year, summariesByDate, todayIso]
   );
 
-  const weeklyStats = useMemo(() => {
-    let activeDays = 0;
-    let totalChapters = 0;
-    let planChapters = 0;
-    let freeChapters = 0;
-    for (const d of weekDates) {
-      const s = summariesByDate[d];
-      if (!s) continue;
-      if (s.chaptersRead > 0) activeDays += 1;
-      totalChapters += s.chaptersRead;
-      planChapters += s.planChaptersRead;
-      freeChapters += s.freeChaptersRead;
-    }
-    return { activeDays, totalChapters, planChapters, freeChapters };
-  }, [summariesByDate, weekDates]);
+  const weeklyStats = useMemo(
+    () => computeWeeklyReadingStats(weekDates, summariesByDate),
+    [summariesByDate, weekDates]
+  );
 
   const streakStatus = useMemo(
     () =>
@@ -238,18 +178,7 @@ export function MemberReadingDetailView({
     [canonProgress.books]
   );
 
-  const logsByDate = useMemo(() => {
-    const map = new Map<string, DailyLog[]>();
-    for (const log of detail.logs) {
-      const bucket = map.get(log.log_date);
-      if (bucket) {
-        bucket.push(log);
-      } else {
-        map.set(log.log_date, [log]);
-      }
-    }
-    return map;
-  }, [detail.logs]);
+  const logsByDate = useMemo(() => groupLogsByDate(detail.logs), [detail.logs]);
 
   const selectedDayLogs = useMemo(
     () => logsByDate.get(selectedDate) ?? [],
@@ -264,35 +193,10 @@ export function MemberReadingDetailView({
       .map((date) => ({ date, logs: logsByDate.get(date) ?? [] }));
   }, [logsByDate]);
 
-  const bookBreakdowns = useMemo<BookBreakdownItem[]>(() => {
-    const map = new Map<string, { chapters: number[]; planCount: number; freeCount: number }>();
-    for (const log of detail.logs) {
-      let bucket = map.get(log.book_code);
-      if (!bucket) {
-        bucket = { chapters: [], planCount: 0, freeCount: 0 };
-        map.set(log.book_code, bucket);
-      }
-      bucket.chapters.push(log.chapter);
-      if (log.is_free_reading) {
-        bucket.freeCount += 1;
-      } else {
-        bucket.planCount += 1;
-      }
-    }
-
-    const items: BookBreakdownItem[] = [];
-    for (const [bookCode, entry] of map.entries()) {
-      items.push({
-        bookCode,
-        bookName: BIBLE_BOOK_MAP.get(bookCode)?.name ?? bookCode,
-        chaptersSummary: formatChapterNumbersSummary(entry.chapters),
-        uniqueCount: new Set(entry.chapters).size,
-        planCount: entry.planCount,
-        freeCount: entry.freeCount,
-      });
-    }
-    return items.sort((a, b) => b.uniqueCount - a.uniqueCount);
-  }, [detail.logs]);
+  const bookBreakdowns = useMemo<MemberBookReadingBreakdown[]>(
+    () => buildMemberBookBreakdowns(detail.logs),
+    [detail.logs]
+  );
 
   function handleSelectDate(dateIso: string) {
     setSelectedDate(dateIso);
@@ -329,12 +233,12 @@ export function MemberReadingDetailView({
 
   const legendColors = useMemo(
     () => ({
-      completed: getCalendarStatusColors('completed', colors, isDark),
-      free: getCalendarStatusColors('free_only', colors, isDark),
-      grace: getCalendarStatusColors('grace_catchup', colors, isDark),
-      missed: getCalendarStatusColors('missed', colors, isDark),
+      completed: statusTheme.completed,
+      free: statusTheme.free_only,
+      grace: statusTheme.grace_catchup,
+      missed: statusTheme.missed,
     }),
-    [colors, isDark]
+    [statusTheme]
   );
 
   if (loading) {
@@ -488,7 +392,7 @@ export function MemberReadingDetailView({
               {weekDates.map((dateIso, idx) => {
                 const summary = summariesByDate[dateIso];
                 const status = summary?.status ?? (dateIso > todayIso ? 'upcoming' : 'missed');
-                const cellColors = getCalendarStatusColors(status, colors, isDark);
+                const visual = statusTheme[status];
                 const dayNum = parseIsoDateParts(dateIso)?.day ?? '';
                 const isSelected = dateIso === selectedDate;
                 const isToday = dateIso === todayIso;
@@ -498,17 +402,17 @@ export function MemberReadingDetailView({
                     key={dateIso}
                     style={[
                       styles.weekCell,
-                      { backgroundColor: cellColors.bg, borderColor: cellColors.border },
+                      { backgroundColor: visual.cellBackground, borderColor: visual.cellBorder },
                       isToday && styles.todayOutline,
                       isSelected && styles.selectedOutline,
                     ]}
                     onPress={() => setSelectedDate(dateIso)}
                   >
-                    <Text style={[styles.weekCellDay, { color: cellColors.text }]}>
+                    <Text style={[styles.weekCellDay, { color: visual.cellText }]}>
                       {WEEKDAY_SHORT_MON_ES[idx]}
                     </Text>
-                    <Text style={[styles.weekCellNum, { color: cellColors.text }]}>{dayNum}</Text>
-                    <Text style={[styles.weekCellCount, { color: cellColors.text }]}>
+                    <Text style={[styles.weekCellNum, { color: visual.cellText }]}>{dayNum}</Text>
+                    <Text style={[styles.weekCellCount, { color: visual.cellText }]}>
                       {summary && summary.chaptersRead > 0 ? `${summary.chaptersRead}c` : '—'}
                     </Text>
                   </Pressable>
@@ -538,7 +442,7 @@ export function MemberReadingDetailView({
                   {row.map((cell) => {
                     const summary = summariesByDate[cell.date];
                     const status = summary?.status ?? (cell.date > todayIso ? 'upcoming' : 'missed');
-                    const cellColors = getCalendarStatusColors(status, colors, isDark);
+                    const visual = statusTheme[status];
                     const isSelected = cell.date === selectedDate;
                     const isToday = cell.date === todayIso;
 
@@ -547,18 +451,18 @@ export function MemberReadingDetailView({
                         key={cell.date}
                         style={[
                           styles.monthCell,
-                          { backgroundColor: cellColors.bg, borderColor: cellColors.border },
+                          { backgroundColor: visual.cellBackground, borderColor: visual.cellBorder },
                           !cell.inCurrentMonth && styles.outMonthCell,
                           isToday && styles.todayOutline,
                           isSelected && styles.selectedOutline,
                         ]}
                         onPress={() => handleSelectDate(cell.date)}
                       >
-                        <Text style={[styles.monthCellNum, { color: cellColors.text }]}>
+                        <Text style={[styles.monthCellNum, { color: visual.cellText }]}>
                           {cell.dayNumber}
                         </Text>
                         {summary && summary.chaptersRead > 0 ? (
-                          <Text style={[styles.monthCellBadge, { color: cellColors.text }]}>
+                          <Text style={[styles.monthCellBadge, { color: visual.cellText }]}>
                             {summary.chaptersRead}
                           </Text>
                         ) : null}
@@ -578,8 +482,8 @@ export function MemberReadingDetailView({
               style={[
                 styles.legendDot,
                 {
-                  backgroundColor: legendColors.completed.bg,
-                  borderColor: legendColors.completed.border,
+                  backgroundColor: legendColors.completed.cellBackground,
+                  borderColor: legendColors.completed.cellBorder,
                 },
               ]}
             />
@@ -590,8 +494,8 @@ export function MemberReadingDetailView({
               style={[
                 styles.legendDot,
                 {
-                  backgroundColor: legendColors.free.bg,
-                  borderColor: legendColors.free.border,
+                  backgroundColor: legendColors.free.cellBackground,
+                  borderColor: legendColors.free.cellBorder,
                 },
               ]}
             />
@@ -602,8 +506,8 @@ export function MemberReadingDetailView({
               style={[
                 styles.legendDot,
                 {
-                  backgroundColor: legendColors.grace.bg,
-                  borderColor: legendColors.grace.border,
+                  backgroundColor: legendColors.grace.cellBackground,
+                  borderColor: legendColors.grace.cellBorder,
                 },
               ]}
             />
@@ -614,8 +518,8 @@ export function MemberReadingDetailView({
               style={[
                 styles.legendDot,
                 {
-                  backgroundColor: legendColors.missed.bg,
-                  borderColor: legendColors.missed.border,
+                  backgroundColor: legendColors.missed.cellBackground,
+                  borderColor: legendColors.missed.cellBorder,
                 },
               ]}
             />
@@ -702,7 +606,11 @@ export function MemberReadingDetailView({
               <View key={book.bookCode} style={styles.bookItem}>
                 <View style={styles.bookItemTop}>
                   <Text style={styles.bookName}>{book.bookName}</Text>
-                  <Text style={styles.bookCount}>{book.uniqueCount} cap.</Text>
+                  <Text style={styles.bookCount}>
+                    {book.uniqueChaptersCount > 0
+                      ? `${book.uniqueChaptersCount} cap.`
+                      : `${book.partialChaptersCount} parcial`}
+                  </Text>
                 </View>
                 <Text style={styles.bookChapters}>Capítulos: {book.chaptersSummary}</Text>
               </View>

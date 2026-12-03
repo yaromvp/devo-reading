@@ -280,13 +280,13 @@ export function formatShortDateLabel(dateIso: string): string {
 }
 
 /**
- * Determina si un registro de lectura de plan fue ingresado retroactivamente
- * mediante Grace Catch-up (`created_at` posterior al cierre del día local `log_date`).
+ * Determina si un registro de lectura (de plan o libre) fue ingresado retroactivamente
+ * mediante Modo Gracia (`created_at` posterior al cierre del día local `log_date`).
  */
 export function isGraceCatchUpLog(
   log: Pick<DailyLog, 'log_date' | 'created_at' | 'is_free_reading'>
 ): boolean {
-  if (log.is_free_reading || !log.created_at) return false;
+  if (!log.created_at) return false;
 
   const parts = parseIsoDateParts(log.log_date);
   if (!parts) return false;
@@ -350,14 +350,16 @@ export function buildCalendarDaySummaries({
 
   for (const date of sortedDatesAsc) {
     const dayLogs = logsByDate.get(date) ?? [];
-    let planChaptersRead = 0;
-    let freeChaptersRead = 0;
-    let graceCatchUpChaptersRead = 0;
+    const planChapterKeys = new Set<string>();
+    const freeChapterKeys = new Set<string>();
+    const graceChapterKeys = new Set<string>();
 
     const touchedPlanDayIds = new Set<string>();
     const graceTouchedPlanDayIds = new Set<string>();
     let hasUnresolvedNormalPlanLog = false;
     let hasUnresolvedGracePlanLog = false;
+    let hasNormalFreeLog = false;
+    let hasGraceFreeLog = false;
 
     // Precalcular límite local del día una sola vez por fecha
     const dateParts = parseIsoDateParts(date);
@@ -374,19 +376,27 @@ export function buildCalendarDaySummaries({
       : null;
 
     for (const log of dayLogs) {
-      if (log.is_free_reading) {
-        freeChaptersRead++;
-        continue;
-      }
-
-      planChaptersRead++;
+      const chapterKey = `${log.book_code}:${log.chapter}`;
       let isGrace = false;
       if (localEndOfDayCutoffMs !== null && log.created_at) {
         const createdMs = Date.parse(log.created_at);
         isGrace = Number.isFinite(createdMs) && createdMs > localEndOfDayCutoffMs;
       }
+
+      if (log.is_free_reading) {
+        freeChapterKeys.add(chapterKey);
+        if (isGrace) {
+          hasGraceFreeLog = true;
+          graceChapterKeys.add(chapterKey);
+        } else {
+          hasNormalFreeLog = true;
+        }
+        continue;
+      }
+
+      planChapterKeys.add(chapterKey);
       if (isGrace) {
-        graceCatchUpChaptersRead++;
+        graceChapterKeys.add(chapterKey);
       }
 
       if (log.plan_portion_id) {
@@ -414,6 +424,9 @@ export function buildCalendarDaySummaries({
       }
     }
 
+    const planChaptersRead = planChapterKeys.size;
+    const freeChaptersRead = freeChapterKeys.size;
+    const graceCatchUpChaptersRead = graceChapterKeys.size;
     const totalChapters = planChaptersRead + freeChaptersRead;
     let status: DayCompletionStatus;
 
@@ -448,7 +461,7 @@ export function buildCalendarDaySummaries({
         status = 'partial';
       }
     } else {
-      status = 'free_only';
+      status = hasNormalFreeLog ? 'free_only' : hasGraceFreeLog ? 'grace_catchup' : 'free_only';
     }
 
     dateMetricsMap.set(date, {

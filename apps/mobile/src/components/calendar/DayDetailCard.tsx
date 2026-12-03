@@ -25,6 +25,7 @@ interface DayDetailCardProps {
   behindPlans: GraceCatchUpPlanState[];
   onGoToToday: () => void;
   onOpenCatchUp: (planId?: string) => void;
+  onOpenFreeGraceCatchUp?: (dateIso: string) => void;
 }
 
 export function DayDetailCard({
@@ -37,6 +38,7 @@ export function DayDetailCard({
   behindPlans,
   onGoToToday,
   onOpenCatchUp,
+  onOpenFreeGraceCatchUp,
 }: DayDetailCardProps) {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -44,6 +46,7 @@ export function DayDetailCard({
 
   const isToday = selectedDate === todayIso;
   const isFuture = selectedDate > todayIso;
+  const isPast = selectedDate < todayIso;
   const status = summary?.status ?? (isFuture ? 'upcoming' : 'missed');
   const visual = statusTheme[status];
 
@@ -141,6 +144,14 @@ export function DayDetailCard({
                 <Ionicons name="sunny-outline" size={16} color={colors.onPrimary} />
                 <Text style={styles.goTodayBtnText}>Registrar lectura en Hoy</Text>
               </Pressable>
+            ) : isPast && onOpenFreeGraceCatchUp ? (
+              <Pressable
+                style={styles.freeGraceBtn}
+                onPress={() => onOpenFreeGraceCatchUp(selectedDate)}
+              >
+                <Ionicons name="heart-outline" size={16} color={colors.onPrimary} />
+                <Text style={styles.goTodayBtnText}>Registrar lectura (Modo Gracia)</Text>
+              </Pressable>
             ) : null}
           </View>
         ) : (
@@ -200,6 +211,17 @@ export function DayDetailCard({
                 </View>
               );
             })}
+            {isPast && onOpenFreeGraceCatchUp ? (
+              <Pressable
+                style={styles.addFreeGraceBtn}
+                onPress={() => onOpenFreeGraceCatchUp(selectedDate)}
+              >
+                <Ionicons name="add-circle-outline" size={16} color={colors.graceText} />
+                <Text style={styles.addFreeGraceBtnText}>
+                  Agregar lectura libre (Modo Gracia)
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         )}
       </View>
@@ -443,6 +465,34 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 10,
       paddingHorizontal: 14,
       borderRadius: 10,
+    },
+    freeGraceBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.grace,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: 10,
+    },
+    addFreeGraceBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.graceLight,
+      borderWidth: 1,
+      borderColor: colors.graceBorder,
+      paddingVertical: 9,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      marginTop: 2,
+    },
+    addFreeGraceBtnText: {
+      color: colors.graceText,
+      fontSize: 12,
+      fontWeight: '700',
     },
     goTodayBtnText: {
       color: colors.onPrimary,

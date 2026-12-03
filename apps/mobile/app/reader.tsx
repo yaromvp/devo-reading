@@ -19,6 +19,7 @@ import {
   buildDailyLogSignature,
   buildPlanChapterKey,
   collectChapterReadVerses,
+  expandPlanPortionChapters,
   formatSelectedVersesReference,
   formatVerseSelectionQuote,
   getAdjacentChapter,
@@ -26,6 +27,7 @@ import {
   groupConsecutiveVerseRanges,
   resolveReadableTranslation,
   type ActiveBibleTranslationCode,
+  type ActivePlanDailyState,
   type BibleBook,
   type BibleChapterContent,
   type BibleVerse,
@@ -34,6 +36,7 @@ import {
 import { BookPickerModal } from '@/components/daily/BookPickerModal';
 import { ReaderSettingsSheet } from '@/components/reader/ReaderSettingsSheet';
 import { useAuth } from '@/context/AuthContext';
+import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
   clearBibleReaderCache,
@@ -82,6 +85,7 @@ interface ReaderBanner {
  */
 export default function BibleReaderScreen() {
   const { user, profile } = useAuth();
+  const { syncVersion } = useOffline();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -200,8 +204,10 @@ export default function BibleReaderScreen() {
   const selectedVerseSet = useMemo(() => new Set<number>(selectedVerseNumbers), [selectedVerseNumbers]);
   const [banner, setBanner] = useState<ReaderBanner | null>(null);
 
-  // Estado de lectura marcada hoy (capítulo completo o versículos parciales)
-  const [todayChapterLogs, setTodayChapterLogs] = useState<DailyLog[]>([]);
+  // Estado de lectura marcada hoy (cacheado en memoria y filtrado por capítulo activo)
+  const [todayLogs, setTodayLogs] = useState<DailyLog[]>([]);
+  const [activePlanState, setActivePlanState] = useState<ActivePlanDailyState | null>(null);
+  const [planStateLoaded, setPlanStateLoaded] = useState(false);
   const [markingRead, setMarkingRead] = useState(false);
   const [markingSelectedVerses, setMarkingSelectedVerses] = useState(false);
 
@@ -247,14 +253,52 @@ export default function BibleReaderScreen() {
     [bookCode, chapter]
   );
 
-  const isActivePlanTarget = useMemo(
-    () =>
-      Boolean(
-        initialPlanContext &&
-          initialPlanContext.bookCode === bookCode &&
-          initialPlanContext.chapter === chapter
-      ),
-    [bookCode, chapter, initialPlanContext]
+  const activePlanChapterTarget = useMemo(() => {
+    if (!initialPlanContext) return null;
+
+    const currentPortions = activePlanState?.currentDayData?.plan_portions;
+    if (activePlanState && currentPortions && currentPortions.length > 0) {
+      const expanded = expandPlanPortionChapters(currentPortions);
+      const matches = expanded.filter(
+        (item) => item.bookCode === bookCode && item.chapter === chapter
+      );
+      if (matches.length === 0) return null;
+
+      const pendingMatch = matches.find(
+        (item) => !activePlanState.completedLogsByKey[item.key]
+      );
+      const chosen = pendingMatch ?? matches[0];
+      return {
+        planId: activePlanState.plan.id,
+        portionId: chosen.portionId,
+        key: chosen.key,
+        isCompleted: Boolean(activePlanState.completedLogsByKey[chosen.key]),
+      };
+    }
+
+    // Respaldo mientras carga el estado del plan para evitar parpadeo en el capítulo inicial
+    if (
+      !planStateLoaded &&
+      initialPlanContext.bookCode === bookCode &&
+      initialPlanContext.chapter === chapter
+    ) {
+      return {
+        planId: initialPlanContext.planId,
+        portionId: initialPlanContext.planPortionId,
+        key: buildPlanChapterKey(initialPlanContext.planPortionId, chapter),
+        isCompleted: false,
+      };
+    }
+
+    return null;
+  }, [activePlanState, bookCode, chapter, initialPlanContext, planStateLoaded]);
+
+  const isActivePlanTarget = Boolean(activePlanChapterTarget);
+  const isPlanTargetCompleted = Boolean(activePlanChapterTarget?.isCompleted);
+
+  const todayChapterLogs = useMemo(
+    () => todayLogs.filter((log) => log.book_code === bookCode && log.chapter === chapter),
+    [bookCode, chapter, todayLogs]
   );
 
   const readStateToday = useMemo(
@@ -265,25 +309,36 @@ export default function BibleReaderScreen() {
   const readVersesTodaySet = readStateToday.coveredVerses;
 
   const isMarkedReadToday = isActivePlanTarget
-    ? readStateToday.isFullChapterLogged
+    ? isPlanTargetCompleted
     : readStateToday.isCompleteByCoverage;
 
-  // Cargar preferencias y contador de caché una vez
+  // Cargar preferencias una vez al montar
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [prefs, count] = await Promise.all([
-        loadBibleReaderPreferences(),
-        getBibleReaderCacheCount(),
-      ]);
+      const prefs = await loadBibleReaderPreferences();
       if (!active) return;
       setPreferences(prefs);
-      setCachedCount(count);
     })();
     return () => {
       active = false;
     };
   }, []);
+
+  // Consultar el tamaño de la caché bíblica solo cuando se abre el panel de ajustes
+  useEffect(() => {
+    if (!settingsVisible) return;
+    let active = true;
+    void (async () => {
+      const count = await getBibleReaderCacheCount();
+      if (active) {
+        setCachedCount(count);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [settingsVisible]);
 
   const loadChapter = useCallback(
     async (
@@ -320,11 +375,6 @@ export default function BibleReaderScreen() {
       } else {
         setChapterData(result.data);
         setErrorMessage(null);
-      }
-
-      const count = await getBibleReaderCacheCount();
-      if (seq === requestSeqRef.current) {
-        setCachedCount(count);
       }
     },
     [cancelPendingAutoScroll]
@@ -460,11 +510,11 @@ export default function BibleReaderScreen() {
     void loadChapter(bookCode, chapter, translationCode, false);
   }, [bookCode, chapter, translationCode, loadChapter]);
 
-  // Verificar registros de hoy para este capítulo (capítulo completo o por versículos)
+  // Cargar registros de hoy una sola vez al montar o tras sincronizar (sin refetch al cambiar de capítulo)
   useEffect(() => {
     let active = true;
     if (!userId) {
-      setTodayChapterLogs([]);
+      setTodayLogs([]);
       return;
     }
 
@@ -472,16 +522,39 @@ export default function BibleReaderScreen() {
       const todayIso = getLocalDateString();
       const { data } = await fetchDailyLogsByDate(userId, todayIso);
       if (!active) return;
-      const chapterLogs = (data ?? []).filter(
-        (log) => log.book_code === bookCode && log.chapter === chapter
-      );
-      setTodayChapterLogs(chapterLogs);
+      setTodayLogs(data ?? []);
     })();
 
     return () => {
       active = false;
     };
-  }, [bookCode, chapter, userId]);
+  }, [syncVersion, userId]);
+
+  // Cargar el día activo del plan cuando el lector se abrió desde un Plan Diario
+  // para mantener el contexto al avanzar a otros capítulos del mismo día (y del día siguiente al completarlo)
+  useEffect(() => {
+    let active = true;
+    const planId = initialPlanContext?.planId;
+    if (!userId || !planId) {
+      setActivePlanState(null);
+      setPlanStateLoaded(true);
+      return;
+    }
+
+    setPlanStateLoaded(false);
+    void (async () => {
+      const res = await fetchActivePlansWithCurrentDay(userId);
+      if (!active) return;
+      if (!res.error) {
+        setActivePlanState(res.data.find((item) => item.plan.id === planId) ?? null);
+      }
+      setPlanStateLoaded(true);
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [initialPlanContext?.planId, syncVersion, userId]);
 
   function handleApplyReaderSettings(
     nextPrefs: BibleReaderPreferences,
@@ -590,7 +663,7 @@ export default function BibleReaderScreen() {
         return;
       }
 
-      setTodayChapterLogs((prev) => [...result.data, ...prev]);
+      setTodayLogs((prev) => [...result.data, ...prev]);
       setSelectedVerseNumbers([]);
 
       const savedRef = formatSelectedVersesReference(
@@ -683,43 +756,109 @@ export default function BibleReaderScreen() {
     setBanner(null);
 
     try {
-      // Si se abrió desde una porción activa de un Plan Diario, registrar vinculado al plan
-      if (isActivePlanTarget && initialPlanContext) {
+      // Si el capítulo pertenece al día activo del Plan Diario con el que se abrió el lector
+      if (activePlanChapterTarget && initialPlanContext) {
         const plansRes = await fetchActivePlansWithCurrentDay(userId);
-        const planState = plansRes.data.find((item) => item.plan.id === initialPlanContext.planId);
-        const key = buildPlanChapterKey(initialPlanContext.planPortionId, chapter);
-
-        if (planState && planState.currentDayData && !planState.completedLogsByKey[key]) {
-          const result = await completePlanChapter({
-            userId,
-            enrollment: planState.enrollment,
-            plan: planState.plan,
-            currentDayPortions: planState.currentDayData.plan_portions,
-            portionId: initialPlanContext.planPortionId,
-            bookCode,
-            chapter,
-            completedKeysBefore: Object.keys(planState.completedLogsByKey),
-            logDate: getLocalDateString(),
+        if (plansRes.error) {
+          setBanner({
+            type: 'error',
+            text: `No se pudo verificar tu plan diario: ${plansRes.error}`,
           });
+          return;
+        }
 
-          if (!result.error) {
-            if (result.log) {
-              const savedLog = result.log;
-              setTodayChapterLogs((prev) =>
-                prev.some((row) => row.id === savedLog.id) ? prev : [savedLog, ...prev]
+        const planState = plansRes.data.find((item) => item.plan.id === activePlanChapterTarget.planId);
+        setActivePlanState(planState ?? null);
+        setPlanStateLoaded(true);
+
+        if (!planState || !planState.currentDayData) {
+          setBanner({
+            type: 'info',
+            text: `${currentBook.name} ${chapter} ya no pertenece al día pendiente de tu plan.`,
+          });
+          return;
+        }
+
+        const expandedNow = expandPlanPortionChapters(planState.currentDayData.plan_portions);
+        const matchingNow = expandedNow.filter(
+          (item) => item.bookCode === bookCode && item.chapter === chapter
+        );
+        const targetItem =
+          matchingNow.find((item) => !planState.completedLogsByKey[item.key]) ?? matchingNow[0];
+
+        if (!targetItem) {
+          setBanner({
+            type: 'info',
+            text: `${currentBook.name} ${chapter} ya no pertenece al día pendiente de tu plan.`,
+          });
+          return;
+        }
+
+        const existingPlanLog = planState.completedLogsByKey[targetItem.key];
+        if (existingPlanLog) {
+          setTodayLogs((prev) =>
+            prev.some((row) => row.id === existingPlanLog.id) ? prev : [existingPlanLog, ...prev]
+          );
+          setBanner({
+            type: 'info',
+            text: `${currentBook.name} ${chapter} ya está marcado en tu plan diario.`,
+          });
+          return;
+        }
+
+        const result = await completePlanChapter({
+          userId,
+          enrollment: planState.enrollment,
+          plan: planState.plan,
+          currentDayPortions: planState.currentDayData.plan_portions,
+          portionId: targetItem.portionId,
+          bookCode,
+          chapter,
+          completedKeysBefore: Object.keys(planState.completedLogsByKey),
+          logDate: getLocalDateString(),
+        });
+
+        if (result.error) {
+          setBanner({
+            type: 'error',
+            text: `No se pudo marcar en tu plan diario: ${result.error}`,
+          });
+          return;
+        }
+
+        if (result.log) {
+          const savedLog = result.log;
+          setTodayLogs((prev) =>
+            prev.some((row) => row.id === savedLog.id) ? prev : [savedLog, ...prev]
+          );
+
+          if (result.advancedToDay || result.completedPlan) {
+            // Refrescar el estado del plan para reconocer de inmediato las porciones del nuevo día
+            const refreshed = await fetchActivePlansWithCurrentDay(userId);
+            if (!refreshed.error) {
+              setActivePlanState(
+                refreshed.data.find((item) => item.plan.id === planState.plan.id) ?? null
               );
             }
-            setBanner({
-              type: 'success',
-              text: result.advancedToDay
-                ? `¡${currentBook.name} ${chapter} marcado! Completaste el día y avanzaste al Día ${result.advancedToDay}.`
-                : result.completedPlan
-                  ? `¡Felicidades! Completaste el plan "${planState.plan.title}".`
-                  : `${currentBook.name} ${chapter} marcado en tu plan diario${result.queuedOffline ? ' (sin conexión)' : ''}.`,
+          } else {
+            setActivePlanState({
+              ...planState,
+              completedLogsByKey: {
+                ...planState.completedLogsByKey,
+                [targetItem.key]: savedLog,
+              },
             });
-            return;
           }
         }
+        setBanner({
+          type: 'success',
+          text: result.advancedToDay
+            ? `¡${currentBook.name} ${chapter} marcado! Completaste el día y avanzaste al Día ${result.advancedToDay}.`
+            : result.completedPlan
+              ? `¡Felicidades! Completaste el plan "${planState.plan.title}".`
+              : `${currentBook.name} ${chapter} marcado en tu plan diario${result.queuedOffline ? ' (sin conexión)' : ''}.`,
+        });
+        return;
       }
 
       // Registro unificado en Lectura Libre (`daily_logs`)
@@ -740,7 +879,7 @@ export default function BibleReaderScreen() {
 
       if (result.data) {
         const savedLog = result.data;
-        setTodayChapterLogs((prev) =>
+        setTodayLogs((prev) =>
           prev.some((row) => row.id === savedLog.id) ? prev : [savedLog, ...prev]
         );
       }
@@ -1217,11 +1356,13 @@ export default function BibleReaderScreen() {
                   ]}
                   numberOfLines={1}
                 >
-                  {isMarkedReadToday
-                    ? 'Leído hoy'
+                  {isActivePlanTarget && isPlanTargetCompleted
+                    ? 'Completado en tu plan'
                     : isActivePlanTarget
                       ? 'Completar en mi plan'
-                      : 'Marcar capítulo leído'}
+                      : isMarkedReadToday
+                        ? 'Leído hoy'
+                        : 'Marcar capítulo leído'}
                 </Text>
               </>
             )}

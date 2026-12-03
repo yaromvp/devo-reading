@@ -1,11 +1,16 @@
+import { BIBLE_BOOK_MAP } from '../data/bibleCanon';
+import type { DailyLog } from '../types/database';
 import type {
+  CalendarDaySummary,
   GroupWithMeta,
+  MemberBookReadingBreakdown,
   MemberPastoralSummary,
   PastoralDashboardOverview,
   PastoralFollowUpAlert,
   PastoralGroupMetrics,
   PastoralMemberStatus,
 } from '../types/views';
+import { evaluateChapterCompletionFast, formatChapterNumbersSummary } from './bible';
 import {
   diffCalendarDays,
   parseIsoDateParts,
@@ -329,4 +334,154 @@ export function buildInviteShareMessage(params: {
   inviteCode: string;
 }): string {
   return `Te invito a unirte a nuestro grupo de discipulado "${params.groupName}" en Reading Devo.\n\nCódigo de invitación: ${params.inviteCode}\n\nIngresa a la app → pestaña Perfil → Grupos de Discipulado y escribe este código. (Tus notas devocionales y oraciones siempre serán 100% privadas).`;
+}
+
+/**
+ * Limpia texto opcional: devuelve `null` si está vacío o solo contiene espacios.
+ */
+export function cleanOptionalText(value?: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Traduce los errores comunes de Supabase Auth a mensajes claros en español.
+ */
+export function mapAuthErrorMessage(rawMessage: string): string {
+  const lower = rawMessage.toLowerCase();
+
+  if (lower.includes('invalid login credentials')) {
+    return 'Correo electrónico o contraseña incorrectos.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada.';
+  }
+  if (lower.includes('user already registered')) {
+    return 'Ya existe una cuenta registrada con este correo electrónico.';
+  }
+  if (lower.includes('password should be at least')) {
+    return 'La contraseña debe tener al menos 6 caracteres.';
+  }
+  if (lower.includes('unable to validate email address') || lower.includes('invalid email')) {
+    return 'Ingresa un correo electrónico válido.';
+  }
+  if (lower.includes('rate limit')) {
+    return 'Demasiados intentos recientes. Espera un momento e inténtalo nuevamente.';
+  }
+  if (lower.includes('failed to fetch') || lower.includes('network')) {
+    return 'No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.';
+  }
+
+  return rawMessage;
+}
+
+/**
+ * Agrupa `daily_logs` por `log_date` (YYYY-MM-DD) preservando el orden original.
+ */
+export function groupLogsByDate(logs: DailyLog[]): Map<string, DailyLog[]> {
+  const map = new Map<string, DailyLog[]>();
+  for (const log of logs) {
+    const bucket = map.get(log.log_date);
+    if (bucket) {
+      bucket.push(log);
+    } else {
+      map.set(log.log_date, [log]);
+    }
+  }
+  return map;
+}
+
+/**
+ * Suma las métricas de lectura de una semana a partir de resúmenes diarios ya calculados.
+ */
+export function computeWeeklyReadingStats(
+  weekDates: string[],
+  summariesByDate: Record<string, CalendarDaySummary>
+): { activeDays: number; totalChapters: number; planChapters: number; freeChapters: number } {
+  let activeDays = 0;
+  let totalChapters = 0;
+  let planChapters = 0;
+  let freeChapters = 0;
+  for (const date of weekDates) {
+    const s = summariesByDate[date];
+    if (!s) continue;
+    if (s.chaptersRead > 0) activeDays += 1;
+    totalChapters += s.chaptersRead;
+    planChapters += s.planChaptersRead;
+    freeChapters += s.freeChaptersRead;
+  }
+  return { activeDays, totalChapters, planChapters, freeChapters };
+}
+
+/**
+ * Resume la actividad por libro de un miembro diferenciando capítulos completados
+ * (consistente con `calculateCanonProgress`) de capítulos con solo versículos parciales.
+ */
+export function buildMemberBookBreakdowns(logs: DailyLog[]): MemberBookReadingBreakdown[] {
+  const byBook = new Map<
+    string,
+    {
+      logsByChapter: Map<number, DailyLog[]>;
+      planLogsCount: number;
+      freeLogsCount: number;
+    }
+  >();
+
+  for (const log of logs) {
+    let entry = byBook.get(log.book_code);
+    if (!entry) {
+      entry = { logsByChapter: new Map(), planLogsCount: 0, freeLogsCount: 0 };
+      byBook.set(log.book_code, entry);
+    }
+    const bucket = entry.logsByChapter.get(log.chapter);
+    if (bucket) {
+      bucket.push(log);
+    } else {
+      entry.logsByChapter.set(log.chapter, [log]);
+    }
+    if (log.is_free_reading) {
+      entry.freeLogsCount += 1;
+    } else {
+      entry.planLogsCount += 1;
+    }
+  }
+
+  const result: MemberBookReadingBreakdown[] = [];
+  for (const [bookCode, entry] of byBook.entries()) {
+    const completedChapters: number[] = [];
+    const partialChapters: number[] = [];
+
+    for (const [chapter, chapterLogs] of entry.logsByChapter.entries()) {
+      if (evaluateChapterCompletionFast(bookCode, chapter, chapterLogs).isComplete) {
+        completedChapters.push(chapter);
+      } else {
+        partialChapters.push(chapter);
+      }
+    }
+
+    const summaryParts: string[] = [];
+    if (completedChapters.length > 0) {
+      summaryParts.push(formatChapterNumbersSummary(completedChapters));
+    }
+    if (partialChapters.length > 0) {
+      summaryParts.push(`${formatChapterNumbersSummary(partialChapters)} (parcial)`);
+    }
+
+    result.push({
+      bookCode,
+      bookName: BIBLE_BOOK_MAP.get(bookCode)?.name ?? bookCode,
+      chaptersSummary: summaryParts.join(' · '),
+      uniqueChaptersCount: completedChapters.length,
+      partialChaptersCount: partialChapters.length,
+      planLogsCount: entry.planLogsCount,
+      freeLogsCount: entry.freeLogsCount,
+    });
+  }
+
+  return result.sort(
+    (a, b) =>
+      b.uniqueChaptersCount - a.uniqueChaptersCount ||
+      b.partialChaptersCount - a.partialChaptersCount
+  );
 }

@@ -11,7 +11,16 @@ export interface ParsedBiblePassage {
 }
 
 const PASSAGE_WITH_CHAPTER_REGEX =
-  /^((?:[1-3]\s*)?[a-zA-ZÀ-ÿ.\s]+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(\d+))?)?(?:\s*[-–]\s*\d+)?(?:\s+.*)?$/;
+  /^((?:[1-3]\s*)?[a-zA-ZÀ-ÿ.\s]+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(\d+))?)?(?:\s*[-–]\s*\d+)?(?:[\s,.;:—–-].*)?$/;
+
+function compareIsoTimestampsDesc(a: string, b: string): number {
+  const msA = Date.parse(a);
+  const msB = Date.parse(b);
+  if (Number.isFinite(msA) && Number.isFinite(msB) && msA !== msB) {
+    return msB - msA;
+  }
+  return b.localeCompare(a);
+}
 
 /**
  * Parsea una cadena de pasaje bíblico formateada (p. ej. "Filipenses 4:6–7", "Salmo 23",
@@ -56,8 +65,11 @@ export function parseBiblePassageString(raw?: string | null): ParsedBiblePassage
   }
   if (match[4] && startVerse !== null) {
     const parsedEnd = Number.parseInt(match[4], 10);
-    if (Number.isFinite(parsedEnd) && parsedEnd > startVerse) {
-      endVerse = Math.min(maxVerses, parsedEnd);
+    if (Number.isFinite(parsedEnd)) {
+      const clampedEnd = Math.min(maxVerses, parsedEnd);
+      if (clampedEnd > startVerse) {
+        endVerse = clampedEnd;
+      }
     }
   }
 
@@ -136,10 +148,11 @@ export function filterAndSortPrayers(
     if (a.is_answered && b.is_answered) {
       const aDate = a.answered_at ?? a.created_at;
       const bDate = b.answered_at ?? b.created_at;
-      if (aDate !== bDate) return bDate.localeCompare(aDate);
+      const cmp = compareIsoTimestampsDesc(aDate, bDate);
+      if (cmp !== 0) return cmp;
     }
 
-    return b.created_at.localeCompare(a.created_at);
+    return compareIsoTimestampsDesc(a.created_at, b.created_at);
   });
 }
 

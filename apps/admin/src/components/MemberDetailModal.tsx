@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import {
   addDaysToDateString,
-  BIBLE_BOOK_MAP,
   buildCalendarDaySummaries,
+  buildMemberBookBreakdowns,
   calculateActiveStreakStatus,
   calculateCanonProgress,
   calculateMonthlySummary,
-  formatChapterNumbersSummary,
+  computeWeeklyReadingStats,
   formatDailyLogLabel,
   formatLongDateLabel,
   formatMonthYearLabel,
@@ -17,11 +17,11 @@ import {
   getMonthGrid,
   getWeekDates,
   getWeekStartMonday,
+  groupLogsByDate,
   isGraceCatchUpLog,
   parseIsoDateParts,
   TOTAL_BIBLE_CHAPTERS,
   WEEKDAY_SHORT_MON_ES,
-  type DailyLog,
   type DayCompletionStatus,
   type MemberPastoralSummary,
 } from '@reading-devo/shared';
@@ -40,14 +40,11 @@ interface MemberDetailModalProps {
 
 type CalendarViewMode = 'weekly' | 'monthly';
 
-interface BookReadingBreakdown {
-  bookCode: string;
-  bookName: string;
-  chaptersSummary: string;
-  uniqueChaptersCount: number;
-  planLogsCount: number;
-  freeLogsCount: number;
-}
+const EMPTY_MEMBER_DETAIL: MemberReadingDetailData = {
+  logs: [],
+  enrollments: [],
+  planTitlesById: {},
+};
 
 export function MemberDetailModal({
   member,
@@ -62,11 +59,7 @@ export function MemberDetailModal({
     [todayIso]
   );
 
-  const [detail, setDetail] = useState<MemberReadingDetailData>({
-    logs: [],
-    enrollments: [],
-    planTitlesById: {},
-  });
+  const [detail, setDetail] = useState<MemberReadingDetailData>(EMPTY_MEMBER_DETAIL);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,6 +86,7 @@ export function MemberDetailModal({
     setCalendarMode('monthly');
 
     let cancelled = false;
+    setDetail(EMPTY_MEMBER_DETAIL);
     setLoading(true);
     setError(null);
 
@@ -106,6 +100,7 @@ export function MemberDetailModal({
       })
       .catch((err) => {
         if (cancelled) return;
+        setDetail(EMPTY_MEMBER_DETAIL);
         setError(
           err instanceof Error ? err.message : 'No se pudo cargar el detalle de lectura del miembro.'
         );
@@ -159,21 +154,10 @@ export function MemberDetailModal({
     [monthBounds.monthDates, monthCursor.monthIndex, monthCursor.year, summariesByDate, todayIso]
   );
 
-  const weeklyStats = useMemo(() => {
-    let activeDays = 0;
-    let totalChapters = 0;
-    let planChapters = 0;
-    let freeChapters = 0;
-    for (const date of weekDates) {
-      const s = summariesByDate[date];
-      if (!s) continue;
-      if (s.chaptersRead > 0) activeDays += 1;
-      totalChapters += s.chaptersRead;
-      planChapters += s.planChaptersRead;
-      freeChapters += s.freeChaptersRead;
-    }
-    return { activeDays, totalChapters, planChapters, freeChapters };
-  }, [summariesByDate, weekDates]);
+  const weeklyStats = useMemo(
+    () => computeWeeklyReadingStats(weekDates, summariesByDate),
+    [summariesByDate, weekDates]
+  );
 
   const streakStatus = useMemo(
     () =>
@@ -191,59 +175,14 @@ export function MemberDetailModal({
     [canonProgress.books]
   );
 
-  const logsByDate = useMemo(() => {
-    const map = new Map<string, DailyLog[]>();
-    for (const log of detail.logs) {
-      const bucket = map.get(log.log_date);
-      if (bucket) {
-        bucket.push(log);
-      } else {
-        map.set(log.log_date, [log]);
-      }
-    }
-    return map;
-  }, [detail.logs]);
+  const logsByDate = useMemo(() => groupLogsByDate(detail.logs), [detail.logs]);
 
   const selectedDayLogs = useMemo(
     () => logsByDate.get(selectedDate) ?? [],
     [logsByDate, selectedDate]
   );
 
-  const bookBreakdowns = useMemo<BookReadingBreakdown[]>(() => {
-    const byBook = new Map<
-      string,
-      { chapters: number[]; planLogsCount: number; freeLogsCount: number }
-    >();
-
-    for (const log of detail.logs) {
-      let entry = byBook.get(log.book_code);
-      if (!entry) {
-        entry = { chapters: [], planLogsCount: 0, freeLogsCount: 0 };
-        byBook.set(log.book_code, entry);
-      }
-      entry.chapters.push(log.chapter);
-      if (log.is_free_reading) {
-        entry.freeLogsCount += 1;
-      } else {
-        entry.planLogsCount += 1;
-      }
-    }
-
-    const result: BookReadingBreakdown[] = [];
-    for (const [bookCode, entry] of byBook.entries()) {
-      const uniqueCount = new Set(entry.chapters).size;
-      result.push({
-        bookCode,
-        bookName: BIBLE_BOOK_MAP.get(bookCode)?.name ?? bookCode,
-        chaptersSummary: formatChapterNumbersSummary(entry.chapters),
-        uniqueChaptersCount: uniqueCount,
-        planLogsCount: entry.planLogsCount,
-        freeLogsCount: entry.freeLogsCount,
-      });
-    }
-
-    return result.sort((a, b) => b.uniqueChaptersCount - a.uniqueChaptersCount);
-  }, [detail.logs]);
+  const bookBreakdowns = useMemo(() => buildMemberBookBreakdowns(detail.logs), [detail.logs]);
 
   const recentReadingDays = useMemo(() => {
     const dates = Array.from(logsByDate.keys()).sort().reverse().slice(0, 8);
@@ -698,7 +637,19 @@ export function MemberDetailModal({
                             <div className="book-breakdown-top">
                               <strong>{book.bookName}</strong>
                               <span className="badge badge-neutral">
-                                {book.uniqueChaptersCount} cap.
+                                {book.uniqueChaptersCount > 0
+                                  ? `${book.uniqueChaptersCount} cap.`
+                                  : book.partialChaptersCount === 0
+                                    ? '0 cap.'
+                                    : ''}
+                                {book.uniqueChaptersCount > 0 && book.partialChaptersCount > 0
+                                  ? ' · '
+                                  : ''}
+                                {book.partialChaptersCount > 0
+                                  ? `${book.partialChaptersCount} ${
+                                      book.partialChaptersCount === 1 ? 'parcial' : 'parciales'
+                                    }`
+                                  : ''}
                               </span>
                             </div>
                             <div className="table-sub">Capítulos: {book.chaptersSummary}</div>

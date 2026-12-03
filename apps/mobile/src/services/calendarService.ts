@@ -6,16 +6,21 @@ import {
   calculatePlanScheduleStatus,
   expandPlanPortionChapters,
   getLocalDateString,
+  sortPlanPortions,
   type DailyLog,
   type DevotionalNote,
   type GraceCatchUpPlanState,
   type GraceOverdueDay,
   type PlanDayRequirement,
   type PlanDayWithPortions,
-  type PlanPortion,
   type UserReadingPlanWithPlan,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
+import {
+  chunkUniqueIds,
+  fetchAllSupabasePages,
+  type SupabasePageError,
+} from '../lib/supabasePagination';
 import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
 import {
   mergeCachedCalendarMeta,
@@ -50,19 +55,34 @@ interface PlanDayWithRelations extends PlanDayWithPortions {
   reading_plans?: { id: string; title: string } | Array<{ id: string; title: string }> | null;
 }
 
-function sortPortions(portions: PlanPortion[] | null | undefined): PlanPortion[] {
-  return [...(portions ?? [])].sort((a, b) => {
-    if (a.book_code !== b.book_code) return a.book_code.localeCompare(b.book_code);
-    return a.start_chapter - b.start_chapter;
-  });
-}
-
 function extractPlanTitle(
   rel: { id: string; title: string } | Array<{ id: string; title: string }> | null | undefined
 ): string {
   if (!rel) return '';
   if (Array.isArray(rel)) return rel[0]?.title ?? '';
   return rel.title ?? '';
+}
+
+async function fetchInBatches<T>(
+  ids: readonly string[],
+  fetchChunk: (
+    chunk: string[]
+  ) => PromiseLike<{ data: T[] | null; error: SupabasePageError | null }>
+): Promise<{ data: T[]; error: SupabasePageError | null }> {
+  const chunks = chunkUniqueIds(ids, 100);
+  if (chunks.length === 0) return { data: [], error: null };
+
+  const results = await Promise.all(chunks.map((chunk) => fetchChunk(chunk)));
+  const rows: T[] = [];
+  for (const res of results) {
+    if (res.error) {
+      return { data: [], error: res.error };
+    }
+    if (res.data) {
+      rows.push(...res.data);
+    }
+  }
+  return { data: rows, error: null };
 }
 
 /**
@@ -74,17 +94,16 @@ export async function fetchCalendarRangeData(
   startDate: string,
   endDate: string
 ): Promise<CalendarRangeDataResult> {
-  const queue = await readOfflineQueue(userId);
-
   const readFromCache = async (): Promise<CalendarRangeDataResult> => {
-    const [cachedLogs, cachedNotes, meta] = await Promise.all([
+    const [cachedLogs, cachedNotes, meta, queue] = await Promise.all([
       readCachedDailyLogs(userId),
       readCachedDevotionalNotes(userId),
       readCachedCalendarMeta(userId),
+      readOfflineQueue(userId),
     ]);
 
-    const allLogs = applyPendingDailyLogMutations(cachedLogs, queue);
-    const allNotes = applyPendingSoapNoteMutations(cachedNotes, queue);
+    const allLogs = applyPendingDailyLogMutations(cachedLogs, queue, userId);
+    const allNotes = applyPendingSoapNoteMutations(cachedNotes, queue, userId);
 
     const logs = allLogs.filter(
       (log) => log.log_date >= startDate && log.log_date <= endDate
@@ -158,10 +177,11 @@ export async function fetchCalendarRangeData(
       mergeCachedDevotionalNotes(userId, remoteNotes, { startDate, endDate }),
     ]);
 
-    const logs = applyPendingDailyLogMutations(remoteLogs, queue).filter(
+    const latestQueue = await readOfflineQueue(userId);
+    const logs = applyPendingDailyLogMutations(remoteLogs, latestQueue, userId).filter(
       (log) => log.log_date >= startDate && log.log_date <= endDate
     );
-    const notes = applyPendingSoapNoteMutations(remoteNotes, queue).filter(
+    const notes = applyPendingSoapNoteMutations(remoteNotes, latestQueue, userId).filter(
       (note) => note.note_date >= startDate && note.note_date <= endDate
     );
 
@@ -187,44 +207,75 @@ export async function fetchCalendarRangeData(
     let priorPlanLogs: DailyLog[] = [];
 
     const [plansRes, portionsRes] = await Promise.all([
-      uniquePlanIds.length > 0
-        ? supabase
-            .from('reading_plans')
-            .select('id, title')
-            .in('id', uniquePlanIds)
-            .returns<Array<{ id: string; title: string }>>()
-        : Promise.resolve({ data: [] as Array<{ id: string; title: string }> }),
-      uniquePortionIds.length > 0
-        ? supabase
-            .from('plan_portions')
-            .select('id, plan_day_id')
-            .in('id', uniquePortionIds)
-            .returns<Array<{ id: string; plan_day_id: string }>>()
-        : Promise.resolve({ data: [] as Array<{ id: string; plan_day_id: string }> }),
+      fetchInBatches<{ id: string; title: string }>(uniquePlanIds, (chunk) =>
+        supabase
+          .from('reading_plans')
+          .select('id, title')
+          .in('id', chunk)
+          .returns<Array<{ id: string; title: string }>>()
+      ),
+      fetchInBatches<{ id: string; plan_day_id: string }>(uniquePortionIds, (chunk) =>
+        supabase
+          .from('plan_portions')
+          .select('id, plan_day_id')
+          .in('id', chunk)
+          .returns<Array<{ id: string; plan_day_id: string }>>()
+      ),
     ]);
 
-    for (const plan of plansRes.data ?? []) {
+    if (plansRes.error || portionsRes.error) {
+      const err = plansRes.error ?? portionsRes.error;
+      if (isLikelyNetworkError(err)) {
+        return readFromCache();
+      }
+      return {
+        logs: [],
+        priorPlanLogs: [],
+        notes: [],
+        portionToPlanDayId: {},
+        planDayRequirements: {},
+        planTitlesById: {},
+        error: err?.message ?? 'No se pudieron cargar los metadatos de planes del calendario.',
+      };
+    }
+
+    for (const plan of plansRes.data) {
       planTitlesById[plan.id] = plan.title;
     }
 
     if (uniquePortionIds.length > 0) {
-      const portionRows = portionsRes.data;
-
       const uniquePlanDayIds = Array.from(
-        new Set((portionRows ?? []).map((row) => row.plan_day_id))
+        new Set(portionsRes.data.map((row) => row.plan_day_id))
       );
 
       if (uniquePlanDayIds.length > 0) {
-        const { data: dayRows } = await supabase
-          .from('plan_days')
-          .select('*, plan_portions(*), reading_plans(id, title)')
-          .in('id', uniquePlanDayIds)
-          .returns<PlanDayWithRelations[]>();
+        const dayRowsRes = await fetchInBatches<PlanDayWithRelations>(uniquePlanDayIds, (chunk) =>
+          supabase
+            .from('plan_days')
+            .select('*, plan_portions(*), reading_plans(id, title)')
+            .in('id', chunk)
+            .returns<PlanDayWithRelations[]>()
+        );
+
+        if (dayRowsRes.error) {
+          if (isLikelyNetworkError(dayRowsRes.error)) {
+            return readFromCache();
+          }
+          return {
+            logs: [],
+            priorPlanLogs: [],
+            notes: [],
+            portionToPlanDayId: {},
+            planDayRequirements: {},
+            planTitlesById: {},
+            error: dayRowsRes.error.message,
+          };
+        }
 
         const allSiblingPortionIds: string[] = [];
 
-        for (const rawDay of dayRows ?? []) {
-          const sortedPortions = sortPortions(rawDay.plan_portions);
+        for (const rawDay of dayRowsRes.data) {
+          const sortedPortions = sortPlanPortions(rawDay.plan_portions ?? []);
           const chapterItems = expandPlanPortionChapters(sortedPortions);
           const planTitle =
             extractPlanTitle(rawDay.reading_plans) || planTitlesById[rawDay.plan_id] || '';
@@ -250,16 +301,33 @@ export async function fetchCalendarRangeData(
         }
 
         if (allSiblingPortionIds.length > 0) {
-          const { data: earlierLogs } = await supabase
-            .from('daily_logs')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('is_free_reading', false)
-            .in('plan_portion_id', allSiblingPortionIds)
-            .lt('log_date', startDate)
-            .returns<DailyLog[]>();
+          const earlierLogsRes = await fetchInBatches<DailyLog>(allSiblingPortionIds, (chunk) =>
+            supabase
+              .from('daily_logs')
+              .select('*')
+              .eq('user_id', userId)
+              .eq('is_free_reading', false)
+              .in('plan_portion_id', chunk)
+              .lt('log_date', startDate)
+              .returns<DailyLog[]>()
+          );
 
-          priorPlanLogs = earlierLogs ?? [];
+          if (earlierLogsRes.error) {
+            if (isLikelyNetworkError(earlierLogsRes.error)) {
+              return readFromCache();
+            }
+            return {
+              logs: [],
+              priorPlanLogs: [],
+              notes: [],
+              portionToPlanDayId: {},
+              planDayRequirements: {},
+              planTitlesById: {},
+              error: earlierLogsRes.error.message,
+            };
+          }
+
+          priorPlanLogs = earlierLogsRes.data;
         }
       }
     }
@@ -304,11 +372,12 @@ export async function fetchUserReadingDatesForStreak(userId: string): Promise<{
   dates: string[];
   error: string | null;
 }> {
-  const queue = await readOfflineQueue(userId);
-
   const readFromCache = async () => {
-    const cached = await readCachedDailyLogs(userId);
-    const overlaid = applyPendingDailyLogMutations(cached, queue);
+    const [cached, queue] = await Promise.all([
+      readCachedDailyLogs(userId),
+      readOfflineQueue(userId),
+    ]);
+    const overlaid = applyPendingDailyLogMutations(cached, queue, userId);
     return {
       dates: overlaid.map((row) => row.log_date),
       error: null,
@@ -320,39 +389,33 @@ export async function fetchUserReadingDatesForStreak(userId: string): Promise<{
   }
 
   try {
-    const PAGE_SIZE = 1000;
-    const MAX_PAGES = 25;
-    const remoteRows: Array<{ id: string; log_date: string }> = [];
-
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const from = page * PAGE_SIZE;
-      const to = from + PAGE_SIZE - 1;
-      const { data, error } = await supabase
+    const { data: remoteRows, error } = await fetchAllSupabasePages<{
+      id: string;
+      log_date: string;
+    }>((from, to) =>
+      supabase
         .from('daily_logs')
         .select('id, log_date')
         .eq('user_id', userId)
         .order('log_date', { ascending: false })
+        .order('id', { ascending: false })
         .range(from, to)
-        .returns<Array<{ id: string; log_date: string }>>();
+        .returns<Array<{ id: string; log_date: string }>>()
+    );
 
-      if (error) {
-        if (isLikelyNetworkError(error)) {
-          return readFromCache();
-        }
-        return { dates: [], error: error.message };
+    if (error) {
+      if (isLikelyNetworkError(error)) {
+        return readFromCache();
       }
-
-      const batch = data ?? [];
-      remoteRows.push(...batch);
-      if (batch.length < PAGE_SIZE) {
-        break;
-      }
+      return { dates: [], error: error.message };
     }
 
     // Descontar eliminaciones pendientes offline y sumar creaciones pendientes offline
+    const latestQueue = await readOfflineQueue(userId);
     const deletedIds = new Set<string>();
     const pendingDates: string[] = [];
-    for (const item of queue) {
+    for (const item of latestQueue) {
+      if (item.userId !== userId) continue;
       if (item.type === 'DAILY_LOG_DELETE') {
         deletedIds.add(item.payload.logId);
       } else if (item.type === 'DAILY_LOG_CREATE_FREE' || item.type === 'DAILY_LOG_CREATE_PLAN') {
@@ -442,37 +505,59 @@ export async function fetchGraceCatchUpPlans(
       };
     }
 
-    const behindPlansRaw = await Promise.all(
+    const behindPlanResults = await Promise.all(
       candidates.map(
-        async ({ enrollment, plan, schedule }): Promise<GraceCatchUpPlanState | null> => {
+        async ({
+          enrollment,
+          plan,
+          schedule,
+        }): Promise<{
+          state: GraceCatchUpPlanState | null;
+          error: SupabasePageError | null;
+        }> => {
           const maxOverdueDay = Math.max(enrollment.current_day, schedule.expectedDay - 1);
 
           const [overdueDaysRes, allPlanLogsRes] = await Promise.all([
-            supabase
-              .from('plan_days')
-              .select('*, plan_portions(*)')
-              .eq('plan_id', plan.id)
-              .gte('day_number', enrollment.current_day)
-              .lte('day_number', maxOverdueDay)
-              .order('day_number', { ascending: true })
-              .returns<PlanDayWithPortions[]>(),
-            supabase
-              .from('daily_logs')
-              .select('*')
-              .eq('user_id', userId)
-              .eq('plan_id', plan.id)
-              .eq('is_free_reading', false)
-              .gte('log_date', enrollment.started_at)
-              .order('created_at', { ascending: false })
-              .returns<DailyLog[]>(),
+            fetchAllSupabasePages<PlanDayWithPortions>((from, to) =>
+              supabase
+                .from('plan_days')
+                .select('*, plan_portions(*)')
+                .eq('plan_id', plan.id)
+                .gte('day_number', enrollment.current_day)
+                .lte('day_number', maxOverdueDay)
+                .order('day_number', { ascending: true })
+                .order('id', { ascending: true })
+                .range(from, to)
+                .returns<PlanDayWithPortions[]>()
+            ),
+            fetchAllSupabasePages<DailyLog>((from, to) =>
+              supabase
+                .from('daily_logs')
+                .select('*')
+                .eq('user_id', userId)
+                .eq('plan_id', plan.id)
+                .eq('is_free_reading', false)
+                .gte('log_date', enrollment.started_at)
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: false })
+                .range(from, to)
+                .returns<DailyLog[]>()
+            ),
           ]);
 
-          const sortedDays: PlanDayWithPortions[] = (overdueDaysRes.data ?? []).map((day) => ({
+          if (overdueDaysRes.error) {
+            return { state: null, error: overdueDaysRes.error };
+          }
+          if (allPlanLogsRes.error) {
+            return { state: null, error: allPlanLogsRes.error };
+          }
+
+          const sortedDays: PlanDayWithPortions[] = overdueDaysRes.data.map((day) => ({
             ...day,
-            plan_portions: sortPortions(day.plan_portions),
+            plan_portions: sortPlanPortions(day.plan_portions ?? []),
           }));
 
-          const allPlanLogs = allPlanLogsRes.data ?? [];
+          const allPlanLogs = allPlanLogsRes.data;
           const datesWithPlanLogs = new Set<string>(allPlanLogs.map((log) => log.log_date));
 
           const yesterdayIso = addDaysToDateString(todayIso, -1);
@@ -531,26 +616,37 @@ export async function fetchGraceCatchUpPlans(
           }
 
           if (overdueDays.length === 0) {
-            return null;
+            return { state: null, error: null };
           }
 
           return {
-            enrollment,
-            plan,
-            schedule: {
-              ...schedule,
-              behindDays: overdueDays.length,
-              isBehind: overdueDays.length > 0,
+            state: {
+              enrollment,
+              plan,
+              schedule: {
+                ...schedule,
+                behindDays: overdueDays.length,
+                isBehind: overdueDays.length > 0,
+              },
+              overdueDays,
             },
-            overdueDays,
+            error: null,
           };
         }
       )
     );
 
-    const behindPlans = behindPlansRaw.filter(
-      (entry): entry is GraceCatchUpPlanState => entry !== null
-    );
+    const firstError = behindPlanResults.find((item) => item.error)?.error ?? null;
+    if (firstError) {
+      if (isLikelyNetworkError(firstError)) {
+        return readOfflineFallback();
+      }
+      return { activePlansCount: validEnrollments.length, behindPlans: [], error: firstError.message };
+    }
+
+    const behindPlans = behindPlanResults
+      .map((entry) => entry.state)
+      .filter((entry): entry is GraceCatchUpPlanState => entry !== null);
 
     return {
       activePlansCount: validEnrollments.length,

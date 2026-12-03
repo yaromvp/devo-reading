@@ -121,30 +121,33 @@ export default function PlanDetailScreen() {
     setBusyAction(true);
     setFeedback(null);
 
-    const { data, error } = await enrollInPlan(userId, plan.id);
-    setBusyAction(false);
+    try {
+      const { data, error } = await enrollInPlan(userId, plan.id);
 
-    if (error || !data) {
+      if (error || !data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo completar la inscripción: ${error ?? 'Error desconocido'}`,
+        });
+        return;
+      }
+
+      const { reading_plans: _ignored, ...enrolledRow } = data;
+      setEnrollment(enrolledRow);
+
+      const completedRes = await fetchCompletedPlanDayNumbers(userId, plan, enrolledRow);
+      setCompletedDayNumbers(completedRes.error ? [] : completedRes.data);
+
       setFeedback({
-        type: 'error',
-        text: `No se pudo completar la inscripción: ${error ?? 'Error desconocido'}`,
+        type: 'success',
+        text:
+          enrolledRow.current_day > 1
+            ? `¡Listo! Ya estás inscrito en "${plan.title}". Retomando desde el Día ${enrolledRow.current_day} según tus capítulos ya leídos.`
+            : `¡Listo! Ya estás inscrito en "${plan.title}". Puedes empezar el Día 1 en Hoy.`,
       });
-      return;
+    } finally {
+      setBusyAction(false);
     }
-
-    const { reading_plans: _ignored, ...enrolledRow } = data;
-    setEnrollment(enrolledRow);
-
-    const completedRes = await fetchCompletedPlanDayNumbers(userId, plan, enrolledRow);
-    setCompletedDayNumbers(completedRes.error ? [] : completedRes.data);
-
-    setFeedback({
-      type: 'success',
-      text:
-        enrolledRow.current_day > 1
-          ? `¡Listo! Ya estás inscrito en "${plan.title}". Retomando desde el Día ${enrolledRow.current_day} según tus capítulos ya leídos.`
-          : `¡Listo! Ya estás inscrito en "${plan.title}". Puedes empezar el Día 1 en Hoy.`,
-    });
   }
 
   async function handleTogglePause() {
@@ -153,24 +156,27 @@ export default function PlanDetailScreen() {
     setBusyAction(true);
     setFeedback(null);
 
-    const { data, error } = await setPlanActiveState(userId, enrollment.id, nextActive);
-    setBusyAction(false);
+    try {
+      const { data, error } = await setPlanActiveState(userId, enrollment.id, nextActive);
 
-    if (error || !data) {
+      if (error || !data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo actualizar el estado del plan: ${error ?? 'Error desconocido'}`,
+        });
+        return;
+      }
+
+      setEnrollment(data);
       setFeedback({
-        type: 'error',
-        text: `No se pudo actualizar el estado del plan: ${error ?? 'Error desconocido'}`,
+        type: 'success',
+        text: nextActive
+          ? 'Plan reanudado. Ya aparece nuevamente en tu pestaña Hoy.'
+          : 'Plan pausado. Tu progreso se mantiene guardado para cuando quieras retomarlo.',
       });
-      return;
+    } finally {
+      setBusyAction(false);
     }
-
-    setEnrollment(data);
-    setFeedback({
-      type: 'success',
-      text: nextActive
-        ? 'Plan reanudado. Ya aparece nuevamente en tu pestaña Hoy.'
-        : 'Plan pausado. Tu progreso se mantiene guardado para cuando quieras retomarlo.',
-    });
   }
 
   async function handleRestart() {
@@ -178,23 +184,26 @@ export default function PlanDetailScreen() {
     setBusyAction(true);
     setFeedback(null);
 
-    const { data, error } = await restartUserPlan(userId, enrollment.id);
-    setBusyAction(false);
+    try {
+      const { data, error } = await restartUserPlan(userId, enrollment.id);
 
-    if (error || !data) {
+      if (error || !data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo reiniciar el plan: ${error ?? 'Error desconocido'}`,
+        });
+        return;
+      }
+
+      setEnrollment(data);
+      setCompletedDayNumbers([]);
       setFeedback({
-        type: 'error',
-        text: `No se pudo reiniciar el plan: ${error ?? 'Error desconocido'}`,
+        type: 'success',
+        text: 'Plan reiniciado desde el Día 1.',
       });
-      return;
+    } finally {
+      setBusyAction(false);
     }
-
-    setEnrollment(data);
-    setCompletedDayNumbers([]);
-    setFeedback({
-      type: 'success',
-      text: 'Plan reiniciado desde el Día 1.',
-    });
   }
 
   function handleConfirmLeave() {

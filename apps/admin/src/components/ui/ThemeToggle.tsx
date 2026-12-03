@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-
-export type ThemePreference = 'system' | 'light' | 'dark';
+import type { ThemePreference } from '@reading-devo/shared';
 
 const STORAGE_KEY = 'color-scheme';
 

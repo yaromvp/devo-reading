@@ -143,6 +143,3 @@ export function getCalendarStatusTheme(
 ): Record<DayCompletionStatus, CalendarStatusVisual> {
   return isDark ? DARK_CALENDAR_STATUS_THEME : LIGHT_CALENDAR_STATUS_THEME;
 }
-
-export const CALENDAR_STATUS_THEME: Record<DayCompletionStatus, CalendarStatusVisual> =
-  getCalendarStatusTheme(false);

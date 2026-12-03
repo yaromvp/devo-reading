@@ -133,32 +133,35 @@ export default function PlansScreen() {
     setBusyPlanId(plan.id);
     setFeedback(null);
 
-    const { data, error } = await enrollInPlan(userId, plan.id);
-    setBusyPlanId(null);
+    try {
+      const { data, error } = await enrollInPlan(userId, plan.id);
 
-    if (error || !data) {
-      setFeedback({
-        type: 'error',
-        text: `No se pudo completar la inscripción: ${error ?? 'Error desconocido'}`,
-      });
-      return;
-    }
-
-    setEnrollments((prev) => {
-      const exists = prev.some((item) => item.id === data.id);
-      if (exists) {
-        return prev.map((item) => (item.id === data.id ? data : item));
+      if (error || !data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo completar la inscripción: ${error ?? 'Error desconocido'}`,
+        });
+        return;
       }
-      return [data, ...prev];
-    });
 
-    setFeedback({
-      type: 'success',
-      text:
-        data.current_day > 1
-          ? `Te inscribiste en "${plan.title}". Retomando desde el Día ${data.current_day} según tus capítulos ya leídos.`
-          : `Te inscribiste en "${plan.title}". Ya está listo en tu pestaña Hoy.`,
-    });
+      setEnrollments((prev) => {
+        const exists = prev.some((item) => item.id === data.id);
+        if (exists) {
+          return prev.map((item) => (item.id === data.id ? data : item));
+        }
+        return [data, ...prev];
+      });
+
+      setFeedback({
+        type: 'success',
+        text:
+          data.current_day > 1
+            ? `Te inscribiste en "${plan.title}". Retomando desde el Día ${data.current_day} según tus capítulos ya leídos.`
+            : `Te inscribiste en "${plan.title}". Ya está listo en tu pestaña Hoy.`,
+      });
+    } finally {
+      setBusyPlanId(null);
+    }
   }
 
   async function handleTogglePause(enrollment: UserReadingPlanWithPlan) {
@@ -167,31 +170,34 @@ export default function PlansScreen() {
     setBusyPlanId(enrollment.plan_id);
     setFeedback(null);
 
-    const { data, error } = await setPlanActiveState(userId, enrollment.id, nextActive);
-    setBusyPlanId(null);
+    try {
+      const { data, error } = await setPlanActiveState(userId, enrollment.id, nextActive);
 
-    if (error || !data) {
+      if (error || !data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo actualizar el estado del plan: ${error ?? 'Error desconocido'}`,
+        });
+        return;
+      }
+
+      setEnrollments((prev) =>
+        prev.map((item) =>
+          item.id === enrollment.id
+            ? { ...item, is_active: data.is_active }
+            : item
+        )
+      );
+
       setFeedback({
-        type: 'error',
-        text: `No se pudo actualizar el estado del plan: ${error ?? 'Error desconocido'}`,
+        type: 'success',
+        text: nextActive
+          ? `"${enrollment.reading_plans.title}" está activo nuevamente.`
+          : `"${enrollment.reading_plans.title}" fue pausado. Tu progreso quedó guardado.`,
       });
-      return;
+    } finally {
+      setBusyPlanId(null);
     }
-
-    setEnrollments((prev) =>
-      prev.map((item) =>
-        item.id === enrollment.id
-          ? { ...item, is_active: data.is_active }
-          : item
-      )
-    );
-
-    setFeedback({
-      type: 'success',
-      text: nextActive
-        ? `"${enrollment.reading_plans.title}" está activo nuevamente.`
-        : `"${enrollment.reading_plans.title}" fue pausado. Tu progreso quedó guardado.`,
-    });
   }
 
   async function handleRestart(enrollment: UserReadingPlanWithPlan) {
@@ -199,35 +205,38 @@ export default function PlansScreen() {
     setBusyPlanId(enrollment.plan_id);
     setFeedback(null);
 
-    const { data, error } = await restartUserPlan(userId, enrollment.id);
-    setBusyPlanId(null);
+    try {
+      const { data, error } = await restartUserPlan(userId, enrollment.id);
 
-    if (error || !data) {
+      if (error || !data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo reiniciar el plan: ${error ?? 'Error desconocido'}`,
+        });
+        return;
+      }
+
+      setEnrollments((prev) =>
+        prev.map((item) =>
+          item.id === enrollment.id
+            ? {
+                ...item,
+                current_day: data.current_day,
+                is_active: data.is_active,
+                completed_at: data.completed_at,
+                started_at: data.started_at,
+              }
+            : item
+        )
+      );
+
       setFeedback({
-        type: 'error',
-        text: `No se pudo reiniciar el plan: ${error ?? 'Error desconocido'}`,
+        type: 'success',
+        text: `Reiniciaste "${enrollment.reading_plans.title}" desde el Día 1.`,
       });
-      return;
+    } finally {
+      setBusyPlanId(null);
     }
-
-    setEnrollments((prev) =>
-      prev.map((item) =>
-        item.id === enrollment.id
-          ? {
-              ...item,
-              current_day: data.current_day,
-              is_active: data.is_active,
-              completed_at: data.completed_at,
-              started_at: data.started_at,
-            }
-          : item
-      )
-    );
-
-    setFeedback({
-      type: 'success',
-      text: `Reiniciaste "${enrollment.reading_plans.title}" desde el Día 1.`,
-    });
   }
 
   return (

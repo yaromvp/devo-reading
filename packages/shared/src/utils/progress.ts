@@ -12,22 +12,21 @@ function diffDaysDesc(newerIso: string, olderIso: string): number {
 }
 
 /**
- * Calcula el progreso por cada uno de los 66 libros de la Biblia
- * combinando lecturas de planes y lecturas libres sin duplicar capítulos.
- * Un capítulo cuenta como completado si tiene al menos un registro de capítulo completo
- * o si la suma de sus lecturas parciales por versículos cubre el 100% del capítulo.
+ * Agrupa logs válidos por `(book_code, chapter)` omitiendo códigos o capítulos fuera del canon.
  */
-export function calculateCanonProgress(logs: DailyLog[]): {
-  books: BookProgress[];
-  totalChaptersCompleted: number;
-  overallPercentage: number;
-} {
+export function groupValidLogsByBookChapter(
+  logs: DailyLog[],
+  maxDateIso?: string
+): Map<string, Map<number, DailyLog[]>> {
   const logsByBookChapter = new Map<string, Map<number, DailyLog[]>>();
 
   for (const log of logs) {
     const book = BIBLE_BOOK_MAP.get(log.book_code);
     if (!book) continue;
     if (!Number.isInteger(log.chapter) || log.chapter < 1 || log.chapter > book.chapters) {
+      continue;
+    }
+    if (maxDateIso && (!parseIsoDateParts(log.log_date) || log.log_date > maxDateIso)) {
       continue;
     }
 
@@ -43,6 +42,22 @@ export function calculateCanonProgress(logs: DailyLog[]): {
     }
     chapterBucket.push(log);
   }
+
+  return logsByBookChapter;
+}
+
+/**
+ * Calcula el progreso por cada uno de los 66 libros de la Biblia
+ * combinando lecturas de planes y lecturas libres sin duplicar capítulos.
+ * Un capítulo cuenta como completado si tiene al menos un registro de capítulo completo
+ * o si la suma de sus lecturas parciales por versículos cubre el 100% del capítulo.
+ */
+export function calculateCanonProgress(logs: DailyLog[]): {
+  books: BookProgress[];
+  totalChaptersCompleted: number;
+  overallPercentage: number;
+} {
+  const logsByBookChapter = groupValidLogsByBookChapter(logs);
 
   let totalChaptersCompleted = 0;
 
@@ -81,49 +96,6 @@ export function calculateCanonProgress(logs: DailyLog[]): {
     totalChaptersCompleted,
     overallPercentage,
   };
-}
-
-/**
- * Calcula la racha actual de días con al menos una lectura registrada
- * (incluyendo tolerancia de `graceDays` si se desea).
- * Si se proporciona `referenceDate` (YYYY-MM-DD local de hoy), solo considera la racha
- * activa si la última lectura ocurrió hoy o dentro de `1 + graceDays` días.
- */
-export function calculateReadingStreak(
-  dates: string[],
-  graceDays = 0,
-  referenceDate?: string
-): number {
-  if (dates.length === 0) return 0;
-
-  const uniqueSorted = Array.from(new Set(dates))
-    .filter((dateIso) => parseIsoDateParts(dateIso) !== null)
-    .filter((dateIso) => (referenceDate ? dateIso <= referenceDate : true))
-    .sort()
-    .reverse();
-
-  if (uniqueSorted.length === 0) return 0;
-
-  if (referenceDate) {
-    const gapFromToday = diffDaysDesc(referenceDate, uniqueSorted[0]);
-    if (gapFromToday > 1 + graceDays) {
-      return 0;
-    }
-  }
-
-  let streak = 1;
-
-  for (let i = 1; i < uniqueSorted.length; i++) {
-    const diffDays = diffDaysDesc(uniqueSorted[i - 1], uniqueSorted[i]);
-
-    if (diffDays <= 1 + graceDays) {
-      streak++;
-    } else {
-      break;
-    }
-  }
-
-  return streak;
 }
 
 /**

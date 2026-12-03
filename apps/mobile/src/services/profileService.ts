@@ -1,13 +1,9 @@
 import {
-  ACTIVE_BIBLE_TRANSLATION_CODES,
-  type ActiveBibleTranslationCode,
+  formatReminderTime,
+  parseReminderTime,
   type UserProfile,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
-
-export const BIBLE_TRANSLATIONS = ACTIVE_BIBLE_TRANSLATION_CODES;
-
-export type BibleTranslation = ActiveBibleTranslationCode;
 
 export interface UpdateProfilePayload {
   full_name?: string;
@@ -20,8 +16,8 @@ export interface UpdateProfilePayload {
  */
 export function normalizeReminderTime(value?: string | null): string {
   if (!value) return '';
-  const match = value.trim().match(/^(\d{2}):(\d{2})/);
-  return match ? `${match[1]}:${match[2]}` : value.trim();
+  const parsed = parseReminderTime(value);
+  return parsed ? formatReminderTime(parsed.hour, parsed.minute) : value.trim();
 }
 
 /**
@@ -30,18 +26,12 @@ export function normalizeReminderTime(value?: string | null): string {
 export function isValidReminderTime(value: string): boolean {
   const trimmed = value.trim();
   if (trimmed === '') return true;
-  return /^([01]\d|2[0-3]):([0-5]\d)$/.test(trimmed);
+  return parseReminderTime(trimmed) !== null;
 }
 
-export async function fetchUserProfile(userId: string) {
-  return supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', userId)
-    .maybeSingle<UserProfile>();
-}
-
-export async function updateUserProfile(userId: string, updates: UpdateProfilePayload) {
+export function buildProfileUpdatePayload(
+  updates: UpdateProfilePayload
+): Record<string, string | null> {
   const payload: Record<string, string | null> = {
     updated_at: new Date().toISOString(),
   };
@@ -61,9 +51,21 @@ export async function updateUserProfile(userId: string, updates: UpdateProfilePa
         : null;
   }
 
+  return payload;
+}
+
+export async function fetchUserProfile(userId: string) {
   return supabase
     .from('profiles')
-    .update(payload)
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle<UserProfile>();
+}
+
+export async function updateUserProfile(userId: string, updates: UpdateProfilePayload) {
+  return supabase
+    .from('profiles')
+    .update(buildProfileUpdatePayload(updates))
     .eq('id', userId)
     .select('*')
     .single<UserProfile>();

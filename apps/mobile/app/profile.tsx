@@ -10,9 +10,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import {
   ACTIVE_BIBLE_TRANSLATIONS,
+  ACTIVE_BIBLE_TRANSLATION_CODES,
   getBibleTranslationOption,
+  type ThemePreference,
   type UserRole,
 } from '@reading-devo/shared';
 import { JournalExportModal } from '@/components/export/JournalExportModal';
@@ -23,8 +26,7 @@ import { DailyReminderCard } from '@/components/profile/DailyReminderCard';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
-import { BIBLE_TRANSLATIONS } from '@/services/profileService';
-import type { ThemeColors, ThemePreference } from '@/theme/colors';
+import type { ThemeColors } from '@/theme/colors';
 import { confirmAction, showAlertMessage } from '@/utils/confirmDialog';
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -75,6 +77,14 @@ export default function ProfileScreen() {
     await refreshProfile();
     setRefreshing(false);
   }, [refreshProfile]);
+
+  // Refrescar el perfil al enfocar la pantalla para reflejar de inmediato un cambio de rol (ej. Miembro → Líder)
+  useFocusEffect(
+    useCallback(() => {
+      void refreshProfile();
+      setGroupsRefreshSignal((prev) => prev + 1);
+    }, [refreshProfile])
+  );
 
   useEffect(() => {
     if (!profile) return;
@@ -244,7 +254,7 @@ export default function ProfileScreen() {
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Traducción bíblica preferida</Text>
               <View style={styles.chipsRow}>
-                {BIBLE_TRANSLATIONS.map((translation) => {
+                {ACTIVE_BIBLE_TRANSLATION_CODES.map((translation) => {
                   const selected = preferredTranslation === translation;
                   return (
                     <Pressable

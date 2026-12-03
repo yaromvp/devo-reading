@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useId, useMemo, useState, type ChangeEvent } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   SAMPLE_PLAN_CSV,
   SAMPLE_PLAN_JSON,
@@ -9,7 +9,10 @@ import {
   type PlanGeneratorApplyMode,
   type PlanImportMeta,
 } from '@reading-devo/shared';
+import { downloadTextFile } from '../../lib/files';
 import { ModalDialog } from '../ui/ModalDialog';
+
+const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
 
 interface PlanImportModalProps {
   open: boolean;
@@ -24,16 +27,6 @@ interface PlanImportModalProps {
 }
 
 type ImportFormat = 'csv' | 'json';
-
-function downloadTextFile(filename: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export function PlanImportModal({
   open,
@@ -52,6 +45,9 @@ export function PlanImportModal({
   const [fileReadError, setFileReadError] = useState<string | null>(null);
   const [applyMode, setApplyMode] = useState<PlanGeneratorApplyMode>('replace');
   const [applyMeta, setApplyMeta] = useState(true);
+
+  const isOpenRef = useRef(open);
+  isOpenRef.current = open;
 
   const deferredRawText = useDeferredValue(rawText);
 
@@ -75,6 +71,15 @@ export function PlanImportModal({
     const file = input.files?.[0];
     if (!file) return;
 
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      setFileName(null);
+      setFileReadError(
+        'El archivo supera el límite máximo permitido de 2 MB. Reduce su tamaño o divídelo en partes.'
+      );
+      input.value = '';
+      return;
+    }
+
     const lower = file.name.toLowerCase();
     if (lower.endsWith('.json')) {
       setFormat('json');
@@ -86,8 +91,10 @@ export function PlanImportModal({
     setFileReadError(null);
     try {
       const content = await file.text();
+      if (!isOpenRef.current) return;
       setRawText(content);
     } catch {
+      if (!isOpenRef.current) return;
       setFileReadError(
         'No se pudo leer el archivo seleccionado. Verifica los permisos o pega el contenido.'
       );

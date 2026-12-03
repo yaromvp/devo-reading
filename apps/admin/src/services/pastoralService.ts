@@ -1,6 +1,7 @@
 import {
   calculateGroupPastoralMetrics,
   calculatePastoralDashboardOverview,
+  cleanOptionalText,
   getLocalDateString,
   mapPastoralSummaryRow,
   type DailyLog,
@@ -14,7 +15,7 @@ import {
   type UserReadingPlanWithPlan,
   type UserRole,
 } from '@reading-devo/shared';
-import { supabase } from '../lib/supabase';
+import { supabase, unwrapSingle } from '../lib/supabase';
 
 export interface MemberReadingDetailData {
   logs: DailyLog[];
@@ -38,11 +39,9 @@ interface RawGroupRelationRow {
   group_members?: Array<{ count: number }> | null;
 }
 
-function unwrapSingle<T>(value: T | T[] | null | undefined): T | null {
-  if (!value) return null;
-  if (Array.isArray(value)) return value[0] ?? null;
-  return value;
-}
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 25;
+const LEGACY_OVERVIEW_CONCURRENCY = 5;
 
 function mapAdminError(rawMessage: string): string {
   const lower = rawMessage.toLowerCase();
@@ -68,14 +67,40 @@ function getUnknownErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-function isMissingRpcSignatureError(message: string): boolean {
-  const lower = message.toLowerCase();
+function isMissingRpcSignatureError(error: { code?: string; message: string }): boolean {
+  if (error.code === 'PGRST202') return true;
+  const lower = error.message.toLowerCase();
   return (
     lower.includes('could not find the function') ||
     lower.includes('function public.get_groups_pastoral_summary') ||
     lower.includes('function public.get_group_pastoral_summary') ||
     lower.includes('schema cache')
   );
+}
+
+async function fetchPaginatedRpc<TRow>(
+  fnName: string,
+  args: Record<string, unknown>
+): Promise<{ data: TRow[]; error: { code?: string; message: string } | null }> {
+  const allRows: TRow[] = [];
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const from = page * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
+    const res = await supabase.rpc(fnName, args).range(from, to);
+
+    if (res.error) {
+      return { data: allRows, error: res.error };
+    }
+
+    const batch = (res.data ?? []) as TRow[];
+    allRows.push(...batch);
+    if (batch.length < PAGE_SIZE) {
+      break;
+    }
+  }
+
+  return { data: allRows, error: null };
 }
 
 export async function fetchPastoralGroups(
@@ -128,6 +153,7 @@ export async function fetchPastoralGroups(
 
 /**
  * Consulta el resumen cuantitativo de un grupo mediante la RPC segura `get_group_pastoral_summary`.
+ * Pagina en bloques de 1,000 filas para no truncar grupos numerosos.
  * Garantía de privacidad: jamás consulta notas devocionales privadas ni peticiones de oración.
  */
 export async function fetchGroupPastoralSummary(groupId: string): Promise<{
@@ -136,14 +162,14 @@ export async function fetchGroupPastoralSummary(groupId: string): Promise<{
 }> {
   try {
     const todayIso = getLocalDateString();
-    let rpcRes = await supabase.rpc('get_group_pastoral_summary', {
+    let rpcRes = await fetchPaginatedRpc<RawPastoralSummaryRow>('get_group_pastoral_summary', {
       p_group_id: groupId,
       p_reference_date: todayIso,
     });
 
     // Compatibilidad si la migración 0006 aún no se ha aplicado en la instancia
-    if (rpcRes.error && isMissingRpcSignatureError(rpcRes.error.message)) {
-      rpcRes = await supabase.rpc('get_group_pastoral_summary', {
+    if (rpcRes.error && isMissingRpcSignatureError(rpcRes.error)) {
+      rpcRes = await fetchPaginatedRpc<RawPastoralSummaryRow>('get_group_pastoral_summary', {
         p_group_id: groupId,
       });
     }
@@ -152,9 +178,8 @@ export async function fetchGroupPastoralSummary(groupId: string): Promise<{
       return { data: [], error: mapAdminError(rpcRes.error.message) };
     }
 
-    const rows = (rpcRes.data ?? []) as RawPastoralSummaryRow[];
     return {
-      data: rows.map((row) => mapPastoralSummaryRow(row, todayIso)),
+      data: rpcRes.data.map((row) => mapPastoralSummaryRow(row, todayIso)),
       error: null,
     };
   } catch (err) {
@@ -174,7 +199,6 @@ export async function fetchPastoralOverview(
   role: UserRole,
   scope: AdminGroupScope = 'all'
 ): Promise<{
-  groups: GroupWithMeta[];
   groupMetrics: PastoralGroupMetrics[];
   overview: PastoralDashboardOverview;
   error: string | null;
@@ -183,7 +207,6 @@ export async function fetchPastoralOverview(
     const groupsResult = await fetchPastoralGroups(userId, role, scope);
     if (groupsResult.error) {
       return {
-        groups: [],
         groupMetrics: [],
         overview: calculatePastoralDashboardOverview([]),
         error: groupsResult.error,
@@ -193,7 +216,6 @@ export async function fetchPastoralOverview(
     const groups = groupsResult.data;
     if (groups.length === 0) {
       return {
-        groups: [],
         groupMetrics: [],
         overview: calculatePastoralDashboardOverview([]),
         error: null,
@@ -203,16 +225,18 @@ export async function fetchPastoralOverview(
     const todayIso = getLocalDateString();
     const groupIds = groups.map((g) => g.id);
 
-    // Intenta primero la RPC batch (1 sola llamada en vez de 1 + N)
-    const batchRes = await supabase.rpc('get_groups_pastoral_summary', {
-      p_group_ids: groupIds,
-      p_reference_date: todayIso,
-    });
+    // Intenta primero la RPC batch paginada en bloques de 1,000 filas
+    const batchRes = await fetchPaginatedRpc<RawBatchPastoralSummaryRow>(
+      'get_groups_pastoral_summary',
+      {
+        p_group_ids: groupIds,
+        p_reference_date: todayIso,
+      }
+    );
 
     if (!batchRes.error) {
-      const rows = (batchRes.data ?? []) as RawBatchPastoralSummaryRow[];
       const membersByGroupId = new Map<string, MemberPastoralSummary[]>();
-      for (const row of rows) {
+      for (const row of batchRes.data) {
         const list = membersByGroupId.get(row.group_id) ?? [];
         list.push(mapPastoralSummaryRow(row, todayIso));
         membersByGroupId.set(row.group_id, list);
@@ -224,7 +248,6 @@ export async function fetchPastoralOverview(
       const overview = calculatePastoralDashboardOverview(groupMetrics);
 
       return {
-        groups,
         groupMetrics,
         overview,
         error: null,
@@ -232,21 +255,29 @@ export async function fetchPastoralOverview(
     }
 
     // Fallback seguro si la migración 0006 aún no está aplicada
-    if (!isMissingRpcSignatureError(batchRes.error.message)) {
+    if (!isMissingRpcSignatureError(batchRes.error)) {
       return {
-        groups,
         groupMetrics: [],
         overview: calculatePastoralDashboardOverview([]),
         error: mapAdminError(batchRes.error.message),
       };
     }
 
-    const summaryResults = await Promise.all(
-      groups.map(async (group) => {
-        const summary = await fetchGroupPastoralSummary(group.id);
-        return { group, summary };
-      })
-    );
+    const summaryResults: Array<{
+      group: GroupWithMeta;
+      summary: { data: MemberPastoralSummary[]; error: string | null };
+    }> = [];
+
+    for (let i = 0; i < groups.length; i += LEGACY_OVERVIEW_CONCURRENCY) {
+      const chunk = groups.slice(i, i + LEGACY_OVERVIEW_CONCURRENCY);
+      const chunkResults = await Promise.all(
+        chunk.map(async (group) => ({
+          group,
+          summary: await fetchGroupPastoralSummary(group.id),
+        }))
+      );
+      summaryResults.push(...chunkResults);
+    }
 
     const firstError = summaryResults.find((item) => item.summary.error)?.summary.error ?? null;
 
@@ -257,14 +288,12 @@ export async function fetchPastoralOverview(
     const overview = calculatePastoralDashboardOverview(groupMetrics);
 
     return {
-      groups,
       groupMetrics,
       overview,
       error: firstError,
     };
   } catch (err) {
     return {
-      groups: [],
       groupMetrics: [],
       overview: calculatePastoralDashboardOverview([]),
       error: getUnknownErrorMessage(err, 'No se pudo cargar el resumen pastoral.'),
@@ -283,25 +312,32 @@ export async function createGroup(params: {
     return { data: null, error: 'El nombre del grupo debe tener al menos 3 caracteres.' };
   }
 
-  const { data, error } = await supabase
-    .from('groups')
-    .insert({
-      leader_id: params.leaderId,
-      name: trimmedName,
-      description: params.description?.trim() || null,
-      active_plan_id: params.activePlanId || null,
-    })
-    .select('*')
-    .single<Group>();
+  try {
+    const { data, error } = await supabase
+      .from('groups')
+      .insert({
+        leader_id: params.leaderId,
+        name: trimmedName,
+        description: cleanOptionalText(params.description),
+        active_plan_id: params.activePlanId || null,
+      })
+      .select('*')
+      .single<Group>();
 
-  if (error || !data) {
+    if (error || !data) {
+      return {
+        data: null,
+        error: mapAdminError(error?.message ?? 'No se pudo crear el grupo.'),
+      };
+    }
+
+    return { data, error: null };
+  } catch (err) {
     return {
       data: null,
-      error: mapAdminError(error?.message ?? 'No se pudo crear el grupo.'),
+      error: getUnknownErrorMessage(err, 'No se pudo crear el grupo.'),
     };
   }
-
-  return { data, error: null };
 }
 
 export async function updateGroup(
@@ -317,64 +353,90 @@ export async function updateGroup(
     return { data: null, error: 'El nombre del grupo debe tener al menos 3 caracteres.' };
   }
 
-  const { data, error } = await supabase
-    .from('groups')
-    .update({
-      name: trimmedName,
-      description: params.description?.trim() || null,
-      active_plan_id: params.activePlanId || null,
-    })
-    .eq('id', groupId)
-    .select('*')
-    .single<Group>();
+  try {
+    const { data, error } = await supabase
+      .from('groups')
+      .update({
+        name: trimmedName,
+        description: cleanOptionalText(params.description),
+        active_plan_id: params.activePlanId || null,
+      })
+      .eq('id', groupId)
+      .select('*')
+      .single<Group>();
 
-  if (error || !data) {
+    if (error || !data) {
+      return {
+        data: null,
+        error: mapAdminError(error?.message ?? 'No se pudo actualizar el grupo.'),
+      };
+    }
+
+    return { data, error: null };
+  } catch (err) {
     return {
       data: null,
-      error: mapAdminError(error?.message ?? 'No se pudo actualizar el grupo.'),
+      error: getUnknownErrorMessage(err, 'No se pudo actualizar el grupo.'),
     };
   }
-
-  return { data, error: null };
 }
 
 export async function deleteGroup(groupId: string): Promise<{ error: string | null }> {
-  const { error } = await supabase.from('groups').delete().eq('id', groupId);
-  if (error) {
-    return { error: mapAdminError(error.message) };
+  try {
+    const { error } = await supabase.from('groups').delete().eq('id', groupId);
+    if (error) {
+      return { error: mapAdminError(error.message) };
+    }
+    return { error: null };
+  } catch (err) {
+    return {
+      error: getUnknownErrorMessage(err, 'No se pudo eliminar el grupo.'),
+    };
   }
-  return { error: null };
 }
 
 export async function regenerateGroupInviteCode(groupId: string): Promise<{
   inviteCode: string | null;
   error: string | null;
 }> {
-  const { data, error } = await supabase.rpc('regenerate_group_invite_code', {
-    p_group_id: groupId,
-  });
+  try {
+    const { data, error } = await supabase.rpc('regenerate_group_invite_code', {
+      p_group_id: groupId,
+    });
 
-  if (error) {
-    return { inviteCode: null, error: mapAdminError(error.message) };
+    if (error) {
+      return { inviteCode: null, error: mapAdminError(error.message) };
+    }
+
+    return { inviteCode: (data as string | null) ?? null, error: null };
+  } catch (err) {
+    return {
+      inviteCode: null,
+      error: getUnknownErrorMessage(err, 'No se pudo regenerar el código de invitación.'),
+    };
   }
-
-  return { inviteCode: (data as string | null) ?? null, error: null };
 }
 
 export async function removeGroupMember(
   groupId: string,
   memberUserId: string
 ): Promise<{ error: string | null }> {
-  const { error } = await supabase
-    .from('group_members')
-    .delete()
-    .eq('group_id', groupId)
-    .eq('user_id', memberUserId);
+  try {
+    const { error } = await supabase
+      .from('group_members')
+      .delete()
+      .eq('group_id', groupId)
+      .eq('user_id', memberUserId);
 
-  if (error) {
-    return { error: mapAdminError(error.message) };
+    if (error) {
+      return { error: mapAdminError(error.message) };
+    }
+    return { error: null };
+  } catch (err) {
+    return {
+      error: getUnknownErrorMessage(err, 'No se pudo quitar al miembro del grupo.'),
+    };
   }
-  return { error: null };
 }
 
 export async function fetchPublishedPlans(): Promise<{
@@ -403,18 +465,15 @@ export async function fetchPublishedPlans(): Promise<{
   }
 }
 
-const LOGS_PAGE_SIZE = 1000;
-const MAX_LOGS_PAGES = 25;
-
 async function fetchAllMemberDailyLogs(memberUserId: string): Promise<{
   data: DailyLog[];
   error: string | null;
 }> {
   const allLogs: DailyLog[] = [];
 
-  for (let page = 0; page < MAX_LOGS_PAGES; page++) {
-    const from = page * LOGS_PAGE_SIZE;
-    const to = from + LOGS_PAGE_SIZE - 1;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const from = page * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
 
     const { data, error } = await supabase
       .from('daily_logs')
@@ -424,6 +483,7 @@ async function fetchAllMemberDailyLogs(memberUserId: string): Promise<{
       .eq('user_id', memberUserId)
       .order('log_date', { ascending: false })
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(from, to)
       .returns<DailyLog[]>();
 
@@ -433,7 +493,7 @@ async function fetchAllMemberDailyLogs(memberUserId: string): Promise<{
 
     const batch = data ?? [];
     allLogs.push(...batch);
-    if (batch.length < LOGS_PAGE_SIZE) {
+    if (batch.length < PAGE_SIZE) {
       break;
     }
   }

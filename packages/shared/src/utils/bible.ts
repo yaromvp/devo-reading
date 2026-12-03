@@ -252,6 +252,18 @@ export function buildDailyLogSignature(
  *
  * Ejemplo: Salmos 23 (6 versículos) con `23:1–3` y `23:4–6` -> `isComplete: true`, `completedViaParts: true`.
  */
+export function resolveLogVerseBounds(
+  log: Pick<DailyLog, 'start_verse' | 'end_verse'>,
+  totalVerses: number
+): [number, number] | null {
+  if (log.start_verse == null || !Number.isInteger(log.start_verse)) return null;
+  const rawEnd = log.end_verse ?? log.start_verse;
+  if (!Number.isInteger(rawEnd)) return null;
+  const from = Math.max(1, Math.min(log.start_verse, rawEnd));
+  const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
+  return from <= to ? [from, to] : null;
+}
+
 export function evaluateChapterVerseCoverage(
   bookCode: string,
   chapter: number,
@@ -282,13 +294,9 @@ export function evaluateChapterVerseCoverage(
 
   const covered = new Uint8Array(totalVerses + 1);
   for (const log of matchingLogs) {
-    if (log.start_verse == null || !Number.isInteger(log.start_verse)) continue;
-    const rawEnd = log.end_verse ?? log.start_verse;
-    if (!Number.isInteger(rawEnd)) continue;
-
-    const from = Math.max(1, Math.min(log.start_verse, rawEnd));
-    const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
-    for (let verse = from; verse <= to; verse++) {
+    const bounds = resolveLogVerseBounds(log, totalVerses);
+    if (!bounds) continue;
+    for (let verse = bounds[0]; verse <= bounds[1]; verse++) {
       covered[verse] = 1;
     }
   }
@@ -345,13 +353,9 @@ export function evaluateChapterCompletionFast(
 
   for (const log of chapterLogs) {
     if (log.book_code !== bookCode || log.chapter !== chapter) continue;
-    if (log.start_verse == null || !Number.isInteger(log.start_verse)) continue;
-    const rawEnd = log.end_verse ?? log.start_verse;
-    if (!Number.isInteger(rawEnd)) continue;
-
-    const from = Math.max(1, Math.min(log.start_verse, rawEnd));
-    const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
-    for (let verse = from; verse <= to; verse++) {
+    const bounds = resolveLogVerseBounds(log, totalVerses);
+    if (!bounds) continue;
+    for (let verse = bounds[0]; verse <= bounds[1]; verse++) {
       if (covered[verse] === 0) {
         covered[verse] = 1;
         coveredCount += 1;
@@ -363,18 +367,6 @@ export function evaluateChapterCompletionFast(
   }
 
   return { isComplete: false, completedViaFullLog: false };
-}
-
-/**
- * Atajo booleano: devuelve `true` si todos los versículos de `(bookCode, chapter)`
- * ya fueron cubiertos (ya sea por capítulo completo o sumando lecturas parciales).
- */
-export function isChapterCompletedByLogs(
-  bookCode: string,
-  chapter: number,
-  logs: Array<Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>>
-): boolean {
-  return evaluateChapterCompletionFast(bookCode, chapter, logs).isComplete;
 }
 
 export interface VerseRange {
@@ -476,13 +468,9 @@ export function collectChapterReadVerses(
 
   for (const log of logs) {
     if (log.book_code !== bookCode || log.chapter !== chapter) continue;
-    if (log.start_verse == null || !Number.isInteger(log.start_verse)) continue;
-    const rawEnd = log.end_verse ?? log.start_verse;
-    if (!Number.isInteger(rawEnd)) continue;
-
-    const from = Math.max(1, Math.min(log.start_verse, rawEnd));
-    const to = Math.min(totalVerses, Math.max(log.start_verse, rawEnd));
-    for (let v = from; v <= to; v++) {
+    const bounds = resolveLogVerseBounds(log, totalVerses);
+    if (!bounds) continue;
+    for (let v = bounds[0]; v <= bounds[1]; v++) {
       coveredVerses.add(v);
     }
   }

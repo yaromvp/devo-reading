@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import {
@@ -13,6 +13,7 @@ import {
   type PrayerRequest,
 } from '@reading-devo/shared';
 import { supabase } from '@/lib/supabase';
+import { fetchAllSupabasePages } from '@/lib/supabasePagination';
 import { getGlobalOnlineState, isLikelyNetworkError } from '@/offline/networkErrors';
 import {
   readCachedDevotionalNotes,
@@ -66,12 +67,13 @@ export async function fetchExportSourceData(
 async function fetchAllPrivateDevotionalNotes(
   userId: string
 ): Promise<{ data: DevotionalNote[]; fromCache: boolean; error: string | null }> {
-  const queue = await readOfflineQueue(userId);
-
   const readOffline = async () => {
-    const cached = await readCachedDevotionalNotes(userId);
+    const [cached, queue] = await Promise.all([
+      readCachedDevotionalNotes(userId),
+      readOfflineQueue(userId),
+    ]);
     return {
-      data: applyPendingSoapNoteMutations(cached, queue),
+      data: applyPendingSoapNoteMutations(cached, queue, userId),
       fromCache: true,
       error: null,
     };
@@ -82,39 +84,31 @@ async function fetchAllPrivateDevotionalNotes(
   }
 
   try {
-    const PAGE_SIZE = 1000;
-    const MAX_PAGES = 25;
-    const remoteNotes: DevotionalNote[] = [];
-
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const from = page * PAGE_SIZE;
-      const to = from + PAGE_SIZE - 1;
-      const { data, error } = await supabase
+    const { data: remoteNotes, error } = await fetchAllSupabasePages<DevotionalNote>((from, to) =>
+      supabase
         .from('devotional_notes')
         .select('*')
         .eq('user_id', userId)
         .order('note_date', { ascending: false })
         .order('updated_at', { ascending: false })
+        .order('id', { ascending: false })
         .range(from, to)
-        .returns<DevotionalNote[]>();
+        .returns<DevotionalNote[]>()
+    );
 
-      if (error) {
-        if (isLikelyNetworkError(error)) {
-          return readOffline();
-        }
-        return { data: [], fromCache: false, error: error.message };
+    if (error) {
+      if (isLikelyNetworkError(error)) {
+        return readOffline();
       }
-
-      const batch = data ?? [];
-      remoteNotes.push(...batch);
-      if (batch.length < PAGE_SIZE) {
-        break;
-      }
+      return { data: [], fromCache: false, error: error.message };
     }
 
-    await writeCachedDevotionalNotes(userId, remoteNotes);
+    // Releer la cola después del fetch remoto para no perder ediciones/borrados locales concurrentes
+    const latestQueue = await readOfflineQueue(userId);
+    const mergedNotes = applyPendingSoapNoteMutations(remoteNotes, latestQueue, userId);
+    await writeCachedDevotionalNotes(userId, mergedNotes);
     return {
-      data: applyPendingSoapNoteMutations(remoteNotes, queue),
+      data: mergedNotes,
       fromCache: false,
       error: null,
     };
@@ -128,6 +122,44 @@ async function fetchAllPrivateDevotionalNotes(
       error:
         err instanceof Error ? err.message : 'No se pudieron cargar las notas devocionales.',
     };
+  }
+}
+
+function safeDeleteTempFile(target: File | string): void {
+  try {
+    const file = typeof target === 'string' ? new File(target) : target;
+    if (file.exists) {
+      file.delete();
+    }
+  } catch {
+    // Ignorar fallos de borrado en caché temporal
+  }
+}
+
+/**
+ * Elimina archivos temporales de exportación (.md / .pdf) en `Paths.cache` (p. ej. al cerrar sesión).
+ */
+export function cleanupExportedTempFiles(): void {
+  if (Platform.OS === 'web') return;
+
+  const cleanDir = (dir: Directory) => {
+    try {
+      if (!dir.exists) return;
+      for (const entry of dir.list()) {
+        if (entry instanceof File && (entry.uri.endsWith('.md') || entry.uri.endsWith('.pdf'))) {
+          safeDeleteTempFile(entry);
+        }
+      }
+    } catch {
+      // Ignorar errores de acceso al directorio de caché
+    }
+  };
+
+  cleanDir(Paths.cache);
+  try {
+    cleanDir(new Directory(Paths.cache, 'Print'));
+  } catch {
+    // Ignorar si no existe subdirectorio Print
   }
 }
 
@@ -175,29 +207,33 @@ export async function exportJournalAsMarkdown(
     }
 
     const targetFile = new File(Paths.cache, filename);
-    targetFile.create({ overwrite: true });
-    await targetFile.write(markdown);
+    try {
+      targetFile.create({ overwrite: true });
+      await targetFile.write(markdown);
 
-    const canShare = await Sharing.isAvailableAsync();
-    if (!canShare) {
-      await Clipboard.setStringAsync(markdown);
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        await Clipboard.setStringAsync(markdown);
+        return {
+          success: true,
+          message:
+            'Este dispositivo no admite compartir archivos; copiamos el Markdown al portapapeles.',
+        };
+      }
+
+      await Sharing.shareAsync(targetFile.uri, {
+        mimeType: 'text/markdown',
+        dialogTitle: `Exportar diario (${dataset.periodLabel})`,
+        UTI: 'net.daringfireball.markdown',
+      });
+
       return {
         success: true,
-        message:
-          'Este dispositivo no admite compartir archivos; copiamos el Markdown al portapapeles.',
+        message: `Archivo ${filename} listo para guardar o compartir.`,
       };
+    } finally {
+      safeDeleteTempFile(targetFile);
     }
-
-    await Sharing.shareAsync(targetFile.uri, {
-      mimeType: 'text/markdown',
-      dialogTitle: `Exportar diario (${dataset.periodLabel})`,
-      UTI: 'net.daringfireball.markdown',
-    });
-
-    return {
-      success: true,
-      message: `Archivo ${filename} listo para guardar o compartir.`,
-    };
   } catch (err) {
     return {
       success: false,
@@ -305,25 +341,29 @@ export async function exportJournalAsPdf(
       base64: false,
     });
 
-    const canShare = await Sharing.isAvailableAsync();
-    if (!canShare) {
-      await Print.printAsync({ uri });
+    try {
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        await Print.printAsync({ uri });
+        return {
+          success: true,
+          message: 'PDF generado y enviado a la vista de impresión.',
+        };
+      }
+
+      await Sharing.shareAsync(uri, {
+        mimeType: 'application/pdf',
+        dialogTitle: `Diario Espiritual (${dataset.periodLabel})`,
+        UTI: 'com.adobe.pdf',
+      });
+
       return {
         success: true,
-        message: 'PDF generado y enviado a la vista de impresión.',
+        message: `PDF de ${dataset.periodLabel} generado correctamente.`,
       };
+    } finally {
+      safeDeleteTempFile(uri);
     }
-
-    await Sharing.shareAsync(uri, {
-      mimeType: 'application/pdf',
-      dialogTitle: `Diario Espiritual (${dataset.periodLabel})`,
-      UTI: 'com.adobe.pdf',
-    });
-
-    return {
-      success: true,
-      message: `PDF de ${dataset.periodLabel} generado correctamente.`,
-    };
   } catch (err) {
     return {
       success: false,

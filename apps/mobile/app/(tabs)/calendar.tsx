@@ -29,6 +29,10 @@ import {
   type PlanPortionChapterItem,
 } from '@reading-devo/shared';
 import { DayDetailCard } from '@/components/calendar/DayDetailCard';
+import {
+  FreeGraceCatchUpModal,
+  type FreeGraceSubmitPayload,
+} from '@/components/calendar/FreeGraceCatchUpModal';
 import { GraceCatchUpBanner } from '@/components/calendar/GraceCatchUpBanner';
 import {
   GraceCatchUpModal,
@@ -37,6 +41,7 @@ import {
 import { MonthlyHeatmapCard } from '@/components/calendar/MonthlyHeatmapCard';
 import { MonthlyStatsCard } from '@/components/calendar/MonthlyStatsCard';
 import { WeeklyStripCard } from '@/components/calendar/WeeklyStripCard';
+import type { ReadingFeedback } from '@/components/daily/ChapterSelector';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
@@ -52,6 +57,7 @@ import {
   reschedulePlanWithGrace,
   uncompletePlanChapter,
 } from '@/services/planService';
+import { logFreeReadingRange } from '@/services/readingService';
 import type { ThemeColors } from '@/theme/colors';
 
 /**
@@ -99,15 +105,21 @@ export default function CalendarScreen() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Estado del modal Grace Catch-up
+  // Estado del modal Grace Catch-up (Planes)
   const [catchUpVisible, setCatchUpVisible] = useState<boolean>(false);
   const [catchUpPlanId, setCatchUpPlanId] = useState<string | null>(null);
   const [graceBusyKey, setGraceBusyKey] = useState<string | null>(null);
   const [reschedulingGrace, setReschedulingGrace] = useState<boolean>(false);
   const [graceFeedback, setGraceFeedback] = useState<GraceFeedback | null>(null);
 
+  // Estado del modal Modo Gracia (Lectura Libre retroactiva)
+  const [freeGraceDate, setFreeGraceDate] = useState<string | null>(null);
+  const [savingFreeGrace, setSavingFreeGrace] = useState<boolean>(false);
+  const [freeGraceFeedback, setFreeGraceFeedback] = useState<ReadingFeedback | null>(null);
+
   const hasLoadedOnceRef = useRef<boolean>(false);
-  const requestSeqRef = useRef<number>(0);
+  const rangeRequestSeqRef = useRef<number>(0);
+  const metaRequestSeqRef = useRef<number>(0);
 
   const weekDates = useMemo(() => getWeekDates(weekStartMonday), [weekStartMonday]);
   const monthBounds = useMemo(
@@ -128,7 +140,7 @@ export default function CalendarScreen() {
   const isCurrentMonth =
     visibleYear === todayParts.year && visibleMonth === todayParts.month - 1;
 
-  const loadCalendarData = useCallback(
+  const loadRangeData = useCallback(
     async (isRefresh = false, silent = false) => {
       const currentToday = getLocalDateString();
       setTodayIso(currentToday);
@@ -140,15 +152,12 @@ export default function CalendarScreen() {
         setPortionToPlanDayId({});
         setPlanDayRequirements({});
         setPlanTitlesById({});
-        setAllReadingDates([]);
-        setActivePlansCount(0);
-        setBehindPlans([]);
         setLoading(false);
         setRefreshing(false);
         return;
       }
 
-      const seq = ++requestSeqRef.current;
+      const seq = ++rangeRequestSeqRef.current;
 
       if (isRefresh) {
         setRefreshing(true);
@@ -157,13 +166,9 @@ export default function CalendarScreen() {
       }
 
       try {
-        const [rangeRes, streakRes, graceRes] = await Promise.all([
-          fetchCalendarRangeData(userId, rangeStart, rangeEnd),
-          fetchUserReadingDatesForStreak(userId),
-          fetchGraceCatchUpPlans(userId, currentToday),
-        ]);
+        const rangeRes = await fetchCalendarRangeData(userId, rangeStart, rangeEnd);
 
-        if (seq !== requestSeqRef.current) return;
+        if (seq !== rangeRequestSeqRef.current) return;
 
         if (rangeRes.error) {
           setErrorMessage(`No se pudo cargar tu calendario: ${rangeRes.error}`);
@@ -176,17 +181,8 @@ export default function CalendarScreen() {
           setPlanDayRequirements(rangeRes.planDayRequirements);
           setPlanTitlesById(rangeRes.planTitlesById);
         }
-
-        if (!streakRes.error) {
-          setAllReadingDates(streakRes.dates);
-        }
-
-        if (!graceRes.error) {
-          setActivePlansCount(graceRes.activePlansCount);
-          setBehindPlans(graceRes.behindPlans);
-        }
       } finally {
-        if (seq === requestSeqRef.current) {
+        if (seq === rangeRequestSeqRef.current) {
           hasLoadedOnceRef.current = true;
           setLoading(false);
           setRefreshing(false);
@@ -196,26 +192,67 @@ export default function CalendarScreen() {
     [userId, rangeStart, rangeEnd]
   );
 
-  // Recarga cuando cambia el rango navegado (semana o mes)
+  const loadStreakAndGrace = useCallback(async () => {
+    const currentToday = getLocalDateString();
+    setTodayIso(currentToday);
+
+    if (!userId) {
+      setAllReadingDates([]);
+      setActivePlansCount(0);
+      setBehindPlans([]);
+      return;
+    }
+
+    const seq = ++metaRequestSeqRef.current;
+    const [streakRes, graceRes] = await Promise.all([
+      fetchUserReadingDatesForStreak(userId),
+      fetchGraceCatchUpPlans(userId, currentToday),
+    ]);
+
+    if (seq !== metaRequestSeqRef.current) return;
+
+    if (!streakRes.error) {
+      setAllReadingDates(streakRes.dates);
+    }
+
+    if (!graceRes.error) {
+      setActivePlansCount(graceRes.activePlansCount);
+      setBehindPlans(graceRes.behindPlans);
+    }
+  }, [userId]);
+
+  const reloadAllCalendarData = useCallback(
+    async (isRefresh = false, silent = false) => {
+      await Promise.all([loadRangeData(isRefresh, silent), loadStreakAndGrace()]);
+    },
+    [loadRangeData, loadStreakAndGrace]
+  );
+
+  // Recarga ligera solo del rango visible cuando cambia semana o mes (sin redescargar racha histórica)
   useEffect(() => {
-    void loadCalendarData(false, false);
-  }, [loadCalendarData]);
+    void loadRangeData(false, false);
+  }, [loadRangeData]);
+
+  // Carga inicial de racha y Modo Gracia al montar / cambiar usuario
+  useEffect(() => {
+    void loadStreakAndGrace();
+  }, [loadStreakAndGrace]);
 
   // Recarga en vivo al regresar desde Hoy o Planes
   useFocusEffect(
     useCallback(() => {
       if (hasLoadedOnceRef.current) {
-        void loadCalendarData(false, true);
+        void reloadAllCalendarData(false, true);
       }
-    }, [loadCalendarData])
+    }, [reloadAllCalendarData])
   );
 
   // Recarga silenciosa tras sincronizar cola offline
   useEffect(() => {
     if (syncVersion > 0 && hasLoadedOnceRef.current) {
-      void loadCalendarData(false, true);
+      void reloadAllCalendarData(false, true);
     }
-  }, [loadCalendarData, syncVersion]);
+  }, [reloadAllCalendarData, syncVersion]);
 
   const summariesByDate = useMemo(
     () =>
@@ -334,66 +371,67 @@ export default function CalendarScreen() {
     setGraceBusyKey(busyId);
     setGraceFeedback(null);
 
-    if (existingLog) {
-      const { error } = await uncompletePlanChapter(userId, existingLog.id, existingLog);
-      setGraceBusyKey(null);
+    try {
+      if (existingLog) {
+        const { error } = await uncompletePlanChapter(userId, existingLog.id, existingLog);
 
-      if (error) {
+        if (error) {
+          setGraceFeedback({
+            type: 'error',
+            text: `No se pudo desmarcar ${item.label}: ${error}`,
+          });
+          return;
+        }
+
+        setGraceFeedback({
+          type: 'info',
+          text: `${item.label} se desmarcó.`,
+        });
+        await reloadAllCalendarData(false, true);
+        return;
+      }
+
+      const result = await completeGraceCatchUpChapter({
+        userId,
+        enrollment: planState.enrollment,
+        plan: planState.plan,
+        dayData: overdueDay.dayData,
+        scheduledDate: overdueDay.scheduledDate,
+        portionId: item.portionId,
+        bookCode: item.bookCode,
+        chapter: item.chapter,
+        completedKeysBefore: Object.keys(overdueDay.completedLogsByKey),
+      });
+
+      if (result.error) {
         setGraceFeedback({
           type: 'error',
-          text: `No se pudo desmarcar ${item.label}: ${error}`,
+          text: `No se pudo registrar ${item.label}: ${result.error}`,
         });
         return;
       }
 
-      setGraceFeedback({
-        type: 'info',
-        text: `${item.label} se desmarcó.`,
-      });
-      await loadCalendarData(false, true);
-      return;
+      if (result.completedPlan) {
+        setGraceFeedback({
+          type: 'success',
+          text: `¡Felicidades! Completaste "${planState.plan.title}" con Modo Gracia.`,
+        });
+      } else if (result.advancedToDay !== null) {
+        setGraceFeedback({
+          type: 'success',
+          text: `¡Día ${overdueDay.dayData.day_number} completado con Gracia! Avanzaste al Día ${result.advancedToDay}.`,
+        });
+      } else {
+        setGraceFeedback({
+          type: 'success',
+          text: `${item.label} registrado con Modo Gracia.`,
+        });
+      }
+
+      await reloadAllCalendarData(false, true);
+    } finally {
+      setGraceBusyKey(null);
     }
-
-    const result = await completeGraceCatchUpChapter({
-      userId,
-      enrollment: planState.enrollment,
-      plan: planState.plan,
-      dayData: overdueDay.dayData,
-      scheduledDate: overdueDay.scheduledDate,
-      portionId: item.portionId,
-      bookCode: item.bookCode,
-      chapter: item.chapter,
-      completedKeysBefore: Object.keys(overdueDay.completedLogsByKey),
-    });
-
-    setGraceBusyKey(null);
-
-    if (result.error) {
-      setGraceFeedback({
-        type: 'error',
-        text: `No se pudo registrar ${item.label}: ${result.error}`,
-      });
-      return;
-    }
-
-    if (result.completedPlan) {
-      setGraceFeedback({
-        type: 'success',
-        text: `¡Felicidades! Completaste "${planState.plan.title}" con Modo Gracia.`,
-      });
-    } else if (result.advancedToDay !== null) {
-      setGraceFeedback({
-        type: 'success',
-        text: `¡Día ${overdueDay.dayData.day_number} completado con Gracia! Avanzaste al Día ${result.advancedToDay}.`,
-      });
-    } else {
-      setGraceFeedback({
-        type: 'success',
-        text: `${item.label} registrado con Modo Gracia.`,
-      });
-    }
-
-    await loadCalendarData(false, true);
   }
 
   async function handleCompleteOverdueDay(
@@ -405,43 +443,45 @@ export default function CalendarScreen() {
     setGraceBusyKey(dayBusyKey);
     setGraceFeedback(null);
 
-    const { error, lastResult } = await completeGraceCatchUpDay({
-      userId,
-      enrollment: planState.enrollment,
-      plan: planState.plan,
-      dayData: overdueDay.dayData,
-      scheduledDate: overdueDay.scheduledDate,
-      completedKeysBefore: Object.keys(overdueDay.completedLogsByKey),
-    });
-
-    setGraceBusyKey(null);
-
-    if (error) {
-      setGraceFeedback({
-        type: 'error',
-        text: `No se pudo completar el Día ${overdueDay.dayData.day_number}: ${error}`,
+    try {
+      const { error, lastResult } = await completeGraceCatchUpDay({
+        userId,
+        enrollment: planState.enrollment,
+        plan: planState.plan,
+        dayData: overdueDay.dayData,
+        scheduledDate: overdueDay.scheduledDate,
+        completedKeysBefore: Object.keys(overdueDay.completedLogsByKey),
       });
-      return;
+
+      if (error) {
+        setGraceFeedback({
+          type: 'error',
+          text: `No se pudo completar el Día ${overdueDay.dayData.day_number}: ${error}`,
+        });
+        return;
+      }
+
+      if (lastResult?.completedPlan) {
+        setGraceFeedback({
+          type: 'success',
+          text: `¡Felicidades! Terminaste "${planState.plan.title}".`,
+        });
+      } else if (lastResult?.advancedToDay !== null && lastResult?.advancedToDay !== undefined) {
+        setGraceFeedback({
+          type: 'success',
+          text: `¡Día ${overdueDay.dayData.day_number} al día con Gracia! Ahora vas en el Día ${lastResult.advancedToDay}.`,
+        });
+      } else {
+        setGraceFeedback({
+          type: 'success',
+          text: `¡Día ${overdueDay.dayData.day_number} marcado con Modo Gracia!`,
+        });
+      }
+
+      await reloadAllCalendarData(false, true);
+    } finally {
+      setGraceBusyKey(null);
     }
-
-    if (lastResult?.completedPlan) {
-      setGraceFeedback({
-        type: 'success',
-        text: `¡Felicidades! Terminaste "${planState.plan.title}".`,
-      });
-    } else if (lastResult?.advancedToDay !== null && lastResult?.advancedToDay !== undefined) {
-      setGraceFeedback({
-        type: 'success',
-        text: `¡Día ${overdueDay.dayData.day_number} al día con Gracia! Ahora vas en el Día ${lastResult.advancedToDay}.`,
-      });
-    } else {
-      setGraceFeedback({
-        type: 'success',
-        text: `¡Día ${overdueDay.dayData.day_number} marcado con Modo Gracia!`,
-      });
-    }
-
-    await loadCalendarData(false, true);
   }
 
   async function handleRescheduleWithGrace(planState: GraceCatchUpPlanState) {
@@ -449,29 +489,100 @@ export default function CalendarScreen() {
     setReschedulingGrace(true);
     setGraceFeedback(null);
 
-    const { error } = await reschedulePlanWithGrace({
-      userId,
-      enrollmentId: planState.enrollment.id,
-      currentDay: planState.enrollment.current_day,
-      todayIso,
-    });
-
-    setReschedulingGrace(false);
-
-    if (error) {
-      setGraceFeedback({
-        type: 'error',
-        text: `No se pudo reajustar el calendario: ${error}`,
+    try {
+      const { error } = await reschedulePlanWithGrace({
+        userId,
+        enrollmentId: planState.enrollment.id,
+        currentDay: planState.enrollment.current_day,
+        todayIso,
       });
-      return;
+
+      if (error) {
+        setGraceFeedback({
+          type: 'error',
+          text: `No se pudo reajustar el calendario: ${error}`,
+        });
+        return;
+      }
+
+      setGraceFeedback({
+        type: 'success',
+        text: `¡Listo! "${planState.plan.title}" ahora está alineado con hoy en el Día ${planState.enrollment.current_day}.`,
+      });
+
+      await reloadAllCalendarData(false, true);
+    } finally {
+      setReschedulingGrace(false);
     }
+  }
 
-    setGraceFeedback({
-      type: 'success',
-      text: `¡Listo! "${planState.plan.title}" ahora está alineado con hoy en el Día ${planState.enrollment.current_day}.`,
-    });
+  const recentMissedDates = useMemo(() => {
+    const readSet = new Set<string>(allReadingDates);
+    for (const log of rangeLogs) {
+      readSet.add(log.log_date);
+    }
+    const missed: string[] = [];
+    for (let offset = 1; offset <= 7; offset++) {
+      const candidate = addDaysToDateString(todayIso, -offset);
+      if (!readSet.has(candidate)) {
+        missed.push(candidate);
+      }
+    }
+    return missed;
+  }, [allReadingDates, rangeLogs, todayIso]);
 
-    await loadCalendarData(false, true);
+  const freeGraceDateLogs = useMemo(
+    () => (freeGraceDate ? rangeLogs.filter((log) => log.log_date === freeGraceDate) : []),
+    [freeGraceDate, rangeLogs]
+  );
+
+  function handleOpenFreeGraceCatchUp(dateIso: string) {
+    if (dateIso >= todayIso) return;
+    setSelectedDate(dateIso);
+    setFreeGraceFeedback(null);
+    setFreeGraceDate(dateIso);
+  }
+
+  async function handleSubmitFreeGrace(payload: FreeGraceSubmitPayload) {
+    if (!userId || !freeGraceDate || freeGraceDate >= todayIso) return;
+    setSavingFreeGrace(true);
+    setFreeGraceFeedback(null);
+
+    try {
+      const res = await logFreeReadingRange({
+        userId,
+        bookCode: payload.bookCode,
+        startChapter: payload.startChapter,
+        endChapter: payload.endChapter ?? payload.startChapter,
+        startVerse: payload.startVerse,
+        endVerse: payload.endVerse,
+        logDate: freeGraceDate,
+      });
+
+      if (res.error) {
+        setFreeGraceFeedback({ type: 'error', text: res.error });
+        return;
+      }
+
+      if (res.data.length === 0) {
+        setFreeGraceFeedback({
+          type: 'info',
+          text: 'Esos capítulos ya estaban registrados en esta fecha.',
+        });
+        return;
+      }
+
+      setFreeGraceFeedback({
+        type: 'success',
+        text: res.queuedOffline
+          ? `Lectura guardada sin conexión para esta fecha (${res.data.length} ${res.data.length === 1 ? 'registro' : 'registros'}).`
+          : `¡Lectura registrada en Modo Gracia! (${res.data.length} ${res.data.length === 1 ? 'registro' : 'registros'}).`,
+      });
+
+      await reloadAllCalendarData(false, true);
+    } finally {
+      setSavingFreeGrace(false);
+    }
   }
 
   function handleGoToToday() {
@@ -498,7 +609,7 @@ export default function CalendarScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => void loadCalendarData(true, false)}
+            onRefresh={() => void reloadAllCalendarData(true, false)}
             tintColor={colors.primaryText}
             colors={[colors.primaryText]}
           />
@@ -552,7 +663,9 @@ export default function CalendarScreen() {
             <GraceCatchUpBanner
               activePlansCount={activePlansCount}
               behindPlans={behindPlans}
+              recentMissedDates={recentMissedDates}
               onOpenCatchUp={handleOpenCatchUp}
+              onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
               onExplorePlans={handleExplorePlans}
             />
 
@@ -566,6 +679,7 @@ export default function CalendarScreen() {
               behindPlans={behindPlans}
               onGoToToday={handleGoToToday}
               onOpenCatchUp={handleOpenCatchUp}
+              onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
             />
           </>
         ) : (
@@ -585,11 +699,13 @@ export default function CalendarScreen() {
               onJumpToToday={handleJumpToToday}
             />
 
-            {behindPlans.length > 0 ? (
+            {behindPlans.length > 0 || recentMissedDates.length > 0 ? (
               <GraceCatchUpBanner
                 activePlansCount={activePlansCount}
                 behindPlans={behindPlans}
+                recentMissedDates={recentMissedDates}
                 onOpenCatchUp={handleOpenCatchUp}
+                onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
                 onExplorePlans={handleExplorePlans}
               />
             ) : null}
@@ -606,6 +722,7 @@ export default function CalendarScreen() {
               behindPlans={behindPlans}
               onGoToToday={handleGoToToday}
               onOpenCatchUp={handleOpenCatchUp}
+              onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
             />
           </>
         )}
@@ -623,6 +740,20 @@ export default function CalendarScreen() {
         onCompleteOverdueDay={handleCompleteOverdueDay}
         onRescheduleWithGrace={handleRescheduleWithGrace}
         onGoToPlanInToday={handleGoToPlanInToday}
+      />
+
+      <FreeGraceCatchUpModal
+        visible={Boolean(freeGraceDate)}
+        targetDate={freeGraceDate}
+        todayIso={todayIso}
+        existingLogsForDate={freeGraceDateLogs}
+        saving={savingFreeGrace}
+        feedback={freeGraceFeedback}
+        onClose={() => {
+          setFreeGraceDate(null);
+          setFreeGraceFeedback(null);
+        }}
+        onSubmit={handleSubmitFreeGrace}
       />
     </>
   );

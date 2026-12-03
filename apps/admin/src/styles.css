@@ -1026,22 +1026,6 @@
     color: var(--danger);
   }
 
-  .copy-tip {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--success);
-    opacity: 0;
-    transition: opacity 0.15s ease;
-  }
-
-  .copy-tip.is-visible {
-    opacity: 1;
-  }
-
-  .copy-tip.is-failed {
-    color: var(--danger);
-  }
-
   .password-toggle-btn {
     background: transparent;
     border: 1px solid transparent;
@@ -1065,6 +1049,15 @@
     background: var(--danger-bg);
     border: 1px solid var(--danger-border);
     color: var(--danger);
+    font-size: 0.875rem;
+  }
+
+  .alert-success {
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: var(--success-bg);
+    border: 1px solid var(--success-border);
+    color: var(--success);
     font-size: 0.875rem;
   }
 
@@ -2930,5 +2923,69 @@
 
   .field-w-200 {
     inline-size: min(12.5rem, 100%);
+  }
+
+  /* Tarjetas de solicitudes de líder */
+  .leader-requests-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    margin-block-start: 1rem;
+  }
+
+  .leader-request-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 1.125rem;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+
+  .leader-request-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .leader-request-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .leader-request-reason {
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 0.9rem;
+    line-height: 1.55;
+    max-inline-size: 75ch;
+  }
+
+  .leader-request-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .leader-reject-box {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    inline-size: 100%;
+  }
+
+  .leader-reject-box .search-input {
+    flex: 1;
+    min-inline-size: 14rem;
   }
 }

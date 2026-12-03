@@ -11,8 +11,6 @@ interface CopyButtonProps {
   children?: ReactNode;
   copiedChildren?: ReactNode;
   failedChildren?: ReactNode;
-  /** Si es `true`, muestra también el mensaje corto junto al botón (además de la región `role="status"`). */
-  showVisibleTip?: boolean;
 }
 
 /**
@@ -30,7 +28,6 @@ export function CopyButton({
   children = 'Copiar',
   copiedChildren = '✓ Copiado',
   failedChildren = 'Error al copiar',
-  showVisibleTip = false,
 }: CopyButtonProps) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [announcement, setAnnouncement] = useState('');
@@ -99,14 +96,7 @@ export function CopyButton({
             ? failedChildren
             : children}
       </button>
-      <span
-        role="status"
-        className={
-          showVisibleTip
-            ? `copy-tip ${status !== 'idle' ? 'is-visible' : ''} ${status === 'failed' ? 'is-failed' : ''}`
-            : 'visually-hidden'
-        }
-      >
+      <span role="status" className="visually-hidden">
         {announcement}
       </span>
     </span>

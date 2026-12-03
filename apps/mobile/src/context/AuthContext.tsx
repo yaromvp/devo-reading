@@ -4,12 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import type { Session, User } from '@supabase/supabase-js';
-import type { UserProfile } from '@reading-devo/shared';
+import { mapAuthErrorMessage, type UserProfile } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
 import {
   fetchUserProfile,
@@ -17,6 +19,7 @@ import {
   type UpdateProfilePayload,
 } from '../services/profileService';
 import { cancelDailyReadingReminders } from '../services/notificationService';
+import { cleanupExportedTempFiles } from '../services/exportService';
 import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
 import {
   clearUserOfflineData,
@@ -54,7 +57,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function extractAuthParamsFromUrl(url: string): {
+function safeDecodeUriComponent(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+export function extractAuthParamsFromUrl(url: string): {
   accessToken: string | null;
   refreshToken: string | null;
   code: string | null;
@@ -65,8 +76,8 @@ function extractAuthParamsFromUrl(url: string): {
       if (!pair) continue;
       const eqIdx = pair.indexOf('=');
       if (eqIdx === -1) continue;
-      const key = decodeURIComponent(pair.slice(0, eqIdx));
-      const value = decodeURIComponent(pair.slice(eqIdx + 1));
+      const key = safeDecodeUriComponent(pair.slice(0, eqIdx));
+      const value = safeDecodeUriComponent(pair.slice(eqIdx + 1));
       map.set(key, value);
     }
     return map;
@@ -90,51 +101,57 @@ function extractAuthParamsFromUrl(url: string): {
   };
 }
 
-async function consumeAuthCallbackUrl(url: string): Promise<void> {
-  const { accessToken, refreshToken, code } = extractAuthParamsFromUrl(url);
-
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-      console.warn('[AuthContext] Error al procesar código de confirmación:', error.message);
-    }
-    return;
-  }
-
-  if (accessToken && refreshToken) {
-    const { error } = await supabase.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    });
-    if (error) {
-      console.warn('[AuthContext] Error al establecer sesión desde enlace:', error.message);
+function stripWebAuthParamsFromUrl(): void {
+  if (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    typeof window.history?.replaceState === 'function'
+  ) {
+    try {
+      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+      window.history.replaceState({}, typeof document !== 'undefined' ? document.title : '', cleanUrl);
+    } catch {
+      // Ignorar si el navegador restringe history.replaceState
     }
   }
 }
 
-function mapAuthErrorMessage(rawMessage: string): string {
-  const lower = rawMessage.toLowerCase();
-
-  if (lower.includes('invalid login credentials')) {
-    return 'Correo electrónico o contraseña incorrectos.';
-  }
-  if (lower.includes('email not confirmed')) {
-    return 'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada.';
-  }
-  if (lower.includes('user already registered')) {
-    return 'Ya existe una cuenta registrada con este correo electrónico.';
-  }
-  if (lower.includes('password should be at least')) {
-    return 'La contraseña debe tener al menos 6 caracteres.';
-  }
-  if (lower.includes('unable to validate email address') || lower.includes('invalid email')) {
-    return 'Ingresa un correo electrónico válido.';
-  }
-  if (lower.includes('rate limit')) {
-    return 'Demasiados intentos recientes. Espera un momento e inténtalo de nuevo.';
+async function consumeAuthCallbackUrl(url: string): Promise<void> {
+  const { accessToken, refreshToken, code } = extractAuthParamsFromUrl(url);
+  if (!code && !(accessToken && refreshToken)) {
+    return;
   }
 
-  return rawMessage;
+  try {
+    if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error) {
+        console.warn('[AuthContext] Error al procesar código de confirmación:', error.message);
+      }
+      return;
+    }
+
+    if (accessToken && refreshToken) {
+      // Rechazar tokens implícitos no solicitados si ya existe una sesión activa (evita fijación de sesión)
+      const { data: currentSession } = await supabase.auth.getSession();
+      if (currentSession.session) {
+        console.warn('[AuthContext] Enlace con tokens ignorado porque ya existe una sesión activa.');
+        return;
+      }
+
+      const { error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (error) {
+        console.warn('[AuthContext] Error al establecer sesión desde enlace:', error.message);
+      }
+    }
+  } catch (err) {
+    console.warn('[AuthContext] Excepción procesando enlace de autenticación:', err);
+  } finally {
+    stripWebAuthParamsFromUrl();
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -143,30 +160,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
 
-  const loadProfile = useCallback(async (targetUserId: string) => {
+  const userId = session?.user?.id ?? null;
+  const activeUserIdRef = useRef<string | null>(userId);
+  const profileLoadGenRef = useRef(0);
+  activeUserIdRef.current = userId;
+
+  const loadProfileForUser = useCallback(async (targetUserId: string) => {
+    const generation = ++profileLoadGenRef.current;
+    const isStillCurrent = () =>
+      activeUserIdRef.current === targetUserId && profileLoadGenRef.current === generation;
+
     setProfileLoading(true);
     try {
       const cached = await readCachedProfile(targetUserId);
+      if (!isStillCurrent()) return;
       if (cached) {
         setProfile((prev) => prev ?? cached);
       }
 
       if (!getGlobalOnlineState()) {
-        if (cached) {
+        if (cached && isStillCurrent()) {
           setProfile(cached);
         }
         return;
       }
 
       let { data, error } = await fetchUserProfile(targetUserId);
+      if (!isStillCurrent()) return;
 
       // Reintento breve por si el trigger handle_new_user acaba de crear el perfil
       if (!data && !error) {
         await new Promise((resolve) => setTimeout(resolve, 400));
+        if (!isStillCurrent()) return;
         const retry = await fetchUserProfile(targetUserId);
         data = retry.data;
         error = retry.error;
       }
+
+      if (!isStillCurrent()) return;
 
       if (error) {
         console.warn('[AuthContext] Error al cargar perfil:', error.message);
@@ -181,13 +212,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (data) {
+        if (!isStillCurrent()) return;
         await writeCachedProfile(targetUserId, data);
+        if (!isStillCurrent()) return;
         setProfile(data);
       } else if (!cached) {
         setProfile(null);
       }
+    } catch (err) {
+      if (!isStillCurrent()) return;
+      console.warn('[AuthContext] Excepción al cargar perfil:', err);
     } finally {
-      setProfileLoading(false);
+      if (isStillCurrent()) {
+        setProfileLoading(false);
+      }
     }
   }, []);
 
@@ -198,11 +236,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data }) => {
         if (!mounted) return;
+        activeUserIdRef.current = data.session?.user?.id ?? null;
         setSession(data.session ?? null);
         setLoading(false);
       })
       .catch(() => {
         if (!mounted) return;
+        activeUserIdRef.current = null;
         setSession(null);
         setLoading(false);
       });
@@ -211,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!mounted) return;
+      activeUserIdRef.current = nextSession?.user?.id ?? null;
       setSession(nextSession ?? null);
       setLoading(false);
     });
@@ -238,80 +279,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const userId = session?.user?.id ?? null;
-
   useEffect(() => {
     if (!userId) {
+      profileLoadGenRef.current += 1;
       setProfile(null);
       setProfileLoading(false);
       return;
     }
 
-    let cancelled = false;
-
-    const run = async () => {
-      setProfileLoading(true);
-      try {
-        const cached = await readCachedProfile(userId);
-        if (!cancelled && cached) {
-          setProfile(cached);
-        }
-
-        if (!getGlobalOnlineState()) {
-          return;
-        }
-
-        let { data, error } = await fetchUserProfile(userId);
-        if (!data && !error && !cancelled) {
-          await new Promise((resolve) => setTimeout(resolve, 400));
-          const retry = await fetchUserProfile(userId);
-          data = retry.data;
-          error = retry.error;
-        }
-        if (cancelled) return;
-        if (error) {
-          console.warn('[AuthContext] Error al cargar perfil:', error.message);
-          if (isLikelyNetworkError(error) && cached) {
-            setProfile(cached);
-            return;
-          }
-          if (!cached) {
-            setProfile(null);
-          }
-          return;
-        }
-        if (data) {
-          await writeCachedProfile(userId, data);
-          setProfile(data);
-        } else if (!cached) {
-          setProfile(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setProfileLoading(false);
-        }
-      }
-    };
-
-    void run();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+    void loadProfileForUser(userId);
+  }, [loadProfileForUser, userId]);
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<AuthActionResult> => {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
+      try {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
 
-      if (error) {
-        return { error: mapAuthErrorMessage(error.message) };
+        if (error) {
+          return { error: mapAuthErrorMessage(error.message) };
+        }
+
+        return { error: null };
+      } catch (err) {
+        return {
+          error: mapAuthErrorMessage(
+            err instanceof Error ? err.message : 'No se pudo iniciar sesión.'
+          ),
+        };
       }
-
-      return { error: null };
     },
     []
   );
@@ -326,37 +324,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string;
       fullName: string;
     }): Promise<SignUpResult> => {
-      const emailRedirectTo = Linking.createURL('/');
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim().toLowerCase(),
-        password,
-        options: {
-          emailRedirectTo,
-          data: {
-            full_name: fullName.trim(),
+      try {
+        const emailRedirectTo = Linking.createURL('/');
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim().toLowerCase(),
+          password,
+          options: {
+            emailRedirectTo,
+            data: {
+              full_name: fullName.trim(),
+            },
           },
-        },
-      });
+        });
 
-      if (error) {
+        if (error) {
+          return {
+            error: mapAuthErrorMessage(error.message),
+            needsEmailConfirmation: false,
+          };
+        }
+
         return {
-          error: mapAuthErrorMessage(error.message),
+          error: null,
+          needsEmailConfirmation: !data.session,
+        };
+      } catch (err) {
+        return {
+          error: mapAuthErrorMessage(
+            err instanceof Error ? err.message : 'No se pudo completar el registro.'
+          ),
           needsEmailConfirmation: false,
         };
       }
-
-      return {
-        error: null,
-        needsEmailConfirmation: !data.session,
-      };
     },
     []
   );
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
     const signingOutUserId = session?.user?.id ?? null;
+    activeUserIdRef.current = null;
+    profileLoadGenRef.current += 1;
     try {
       await cancelDailyReadingReminders();
+      cleanupExportedTempFiles();
       if (signingOutUserId) {
         // Cancelar cualquier sincronización en vuelo ANTES de limpiar AsyncStorage
         cancelUserSync(signingOutUserId);
@@ -378,8 +388,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     if (!userId) return;
-    await loadProfile(userId);
-  }, [loadProfile, userId]);
+    await loadProfileForUser(userId);
+  }, [loadProfileForUser, userId]);
 
   const updateProfile = useCallback(
     async (updates: UpdateProfilePayload): Promise<AuthActionResult> => {
@@ -388,8 +398,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const applyOfflineUpdate = async (): Promise<AuthActionResult> => {
+        try {
+          await enqueueOfflineMutation(userId, userId, {
+            type: 'PROFILE_UPDATE',
+            payload: updates,
+          });
+        } catch (err) {
+          return {
+            error:
+              err instanceof Error
+                ? `No se pudo guardar localmente tu perfil: ${err.message}`
+                : 'No se pudo guardar localmente tu perfil (almacenamiento lleno).',
+          };
+        }
+
         const baseProfile = profile ?? (await readCachedProfile(userId));
-        if (baseProfile) {
+        if (baseProfile && activeUserIdRef.current === userId) {
           const optimistic: UserProfile = {
             ...baseProfile,
             ...(updates.full_name !== undefined ? { full_name: updates.full_name.trim() } : {}),
@@ -409,10 +433,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await writeCachedProfile(userId, optimistic);
         }
 
-        await enqueueOfflineMutation(userId, userId, {
-          type: 'PROFILE_UPDATE',
-          payload: updates,
-        });
         return { error: null, queuedOffline: true };
       };
 
@@ -429,9 +449,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { error: error.message };
         }
 
-        if (data) {
+        if (data && activeUserIdRef.current === userId) {
           await writeCachedProfile(userId, data);
-          setProfile(data);
+          if (activeUserIdRef.current === userId) {
+            setProfile(data);
+          }
         }
         return { error: null, queuedOffline: false };
       } catch (err) {

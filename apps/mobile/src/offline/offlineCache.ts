@@ -3,12 +3,21 @@ import type {
   ActivePlanDailyState,
   DailyLog,
   DevotionalNote,
+  OfflineQueueItem,
   PlanDayRequirement,
   PrayerRequest,
   UserProfile,
 } from '@reading-devo/shared';
+import { withUserQueueLock } from './offlineQueue';
 
 const CACHE_PREFIX = 'rd:v1';
+
+// Límites por clave para evitar superar CursorWindow (2 MB Android) o cuota localStorage Web (5 MB)
+const MAX_CACHED_DAILY_LOGS = 600;
+const MAX_CACHED_DEVOTIONAL_NOTES = 250;
+const MAX_CACHED_PRAYER_REQUESTS = 300;
+const MAX_CACHED_PLAN_DAY_REQUIREMENTS = 400;
+const MAX_CACHED_PLAN_TITLES = 100;
 
 export interface CachedCalendarMeta {
   portionToPlanDayId: Record<string, string>;
@@ -16,7 +25,7 @@ export interface CachedCalendarMeta {
   planTitlesById: Record<string, string>;
 }
 
-const RESOURCE_KEYS = [
+const CACHE_ONLY_RESOURCES = [
   'profile',
   'daily_logs',
   'devotional_notes',
@@ -24,8 +33,9 @@ const RESOURCE_KEYS = [
   'active_plans',
   'calendar_meta',
   'last_synced_at',
-  'mutation_queue',
 ] as const;
+
+const RESOURCE_KEYS = [...CACHE_ONLY_RESOURCES, 'mutation_queue'] as const;
 
 type CacheResource = (typeof RESOURCE_KEYS)[number];
 
@@ -44,12 +54,23 @@ function withCacheLock<T>(
   const previous = cacheLocks.get(lockKey) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(task);
   cacheLocks.set(lockKey, next);
-  next.finally(() => {
+  const cleanup = () => {
     if (cacheLocks.get(lockKey) === next) {
       cacheLocks.delete(lockKey);
     }
-  });
+  };
+  void next.then(cleanup, cleanup);
   return next;
+}
+
+function withAllCacheLocks<T>(userId: string, task: () => Promise<T>): Promise<T> {
+  const acquireAt = (index: number): Promise<T> => {
+    if (index >= CACHE_ONLY_RESOURCES.length) {
+      return task();
+    }
+    return withCacheLock(userId, CACHE_ONLY_RESOURCES[index], () => acquireAt(index + 1));
+  };
+  return acquireAt(0);
 }
 
 async function readJson<T>(userId: string, resource: CacheResource): Promise<T | null> {
@@ -71,14 +92,70 @@ async function writeJson(userId: string, resource: CacheResource, value: unknown
   }
 }
 
+function sortAndBoundDailyLogs(logs: DailyLog[]): DailyLog[] {
+  return [...logs]
+    .sort((a, b) => {
+      if (a.log_date !== b.log_date) return b.log_date.localeCompare(a.log_date);
+      return b.created_at.localeCompare(a.created_at);
+    })
+    .slice(0, MAX_CACHED_DAILY_LOGS);
+}
+
+function sortAndBoundDevotionalNotes(notes: DevotionalNote[]): DevotionalNote[] {
+  return [...notes]
+    .sort((a, b) => {
+      if (a.note_date !== b.note_date) return b.note_date.localeCompare(a.note_date);
+      return b.updated_at.localeCompare(a.updated_at);
+    })
+    .slice(0, MAX_CACHED_DEVOTIONAL_NOTES);
+}
+
+function sortAndBoundPrayerRequests(prayers: PrayerRequest[]): PrayerRequest[] {
+  return [...prayers]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, MAX_CACHED_PRAYER_REQUESTS);
+}
+
+function pruneCalendarMeta(meta: CachedCalendarMeta): CachedCalendarMeta {
+  const reqEntries = Object.entries(meta.planDayRequirements);
+  const keptReqEntries =
+    reqEntries.length > MAX_CACHED_PLAN_DAY_REQUIREMENTS
+      ? reqEntries.slice(reqEntries.length - MAX_CACHED_PLAN_DAY_REQUIREMENTS)
+      : reqEntries;
+
+  const keptDayIds = new Set(keptReqEntries.map(([dayId]) => dayId));
+  const planDayRequirements = Object.fromEntries(keptReqEntries);
+
+  const portionToPlanDayId: Record<string, string> = {};
+  for (const [portionId, dayId] of Object.entries(meta.portionToPlanDayId)) {
+    if (keptDayIds.has(dayId)) {
+      portionToPlanDayId[portionId] = dayId;
+    }
+  }
+
+  const titleEntries = Object.entries(meta.planTitlesById);
+  const keptTitleEntries =
+    titleEntries.length > MAX_CACHED_PLAN_TITLES
+      ? titleEntries.slice(titleEntries.length - MAX_CACHED_PLAN_TITLES)
+      : titleEntries;
+
+  return {
+    portionToPlanDayId,
+    planDayRequirements,
+    planTitlesById: Object.fromEntries(keptTitleEntries),
+  };
+}
+
 // --- Perfil ---
 
 export async function readCachedProfile(userId: string): Promise<UserProfile | null> {
   return readJson<UserProfile>(userId, 'profile');
 }
 
-export async function writeCachedProfile(userId: string, profile: UserProfile): Promise<void> {
-  await writeJson(userId, 'profile', profile);
+export function writeCachedProfile(userId: string, profile: UserProfile): Promise<void> {
+  return withCacheLock(userId, 'profile', async () => {
+    await writeJson(userId, 'profile', profile);
+  });
 }
 
 // --- Lecturas Diarias (daily_logs) ---
@@ -87,12 +164,10 @@ export async function readCachedDailyLogs(userId: string): Promise<DailyLog[]> {
   return (await readJson<DailyLog[]>(userId, 'daily_logs')) ?? [];
 }
 
-export async function writeCachedDailyLogs(userId: string, logs: DailyLog[]): Promise<void> {
-  const sorted = [...logs].sort((a, b) => {
-    if (a.log_date !== b.log_date) return b.log_date.localeCompare(a.log_date);
-    return b.created_at.localeCompare(a.created_at);
+export function writeCachedDailyLogs(userId: string, logs: DailyLog[]): Promise<void> {
+  return withCacheLock(userId, 'daily_logs', async () => {
+    await writeJson(userId, 'daily_logs', sortAndBoundDailyLogs(logs));
   });
-  await writeJson(userId, 'daily_logs', sorted);
 }
 
 /**
@@ -124,11 +199,7 @@ export function mergeCachedDailyLogs(
       byId.set(log.id, log);
     }
 
-    const merged = Array.from(byId.values()).sort((a, b) => {
-      if (a.log_date !== b.log_date) return b.log_date.localeCompare(a.log_date);
-      return b.created_at.localeCompare(a.created_at);
-    });
-
+    const merged = sortAndBoundDailyLogs(Array.from(byId.values()));
     await writeJson(userId, 'daily_logs', merged);
     return merged;
   });
@@ -150,15 +221,13 @@ export async function readCachedDevotionalNotes(userId: string): Promise<Devotio
   return (await readJson<DevotionalNote[]>(userId, 'devotional_notes')) ?? [];
 }
 
-export async function writeCachedDevotionalNotes(
+export function writeCachedDevotionalNotes(
   userId: string,
   notes: DevotionalNote[]
 ): Promise<void> {
-  const sorted = [...notes].sort((a, b) => {
-    if (a.note_date !== b.note_date) return b.note_date.localeCompare(a.note_date);
-    return b.updated_at.localeCompare(a.updated_at);
+  return withCacheLock(userId, 'devotional_notes', async () => {
+    await writeJson(userId, 'devotional_notes', sortAndBoundDevotionalNotes(notes));
   });
-  await writeJson(userId, 'devotional_notes', sorted);
 }
 
 export function mergeCachedDevotionalNotes(
@@ -185,11 +254,7 @@ export function mergeCachedDevotionalNotes(
       byId.set(note.id, note);
     }
 
-    const merged = Array.from(byId.values()).sort((a, b) => {
-      if (a.note_date !== b.note_date) return b.note_date.localeCompare(a.note_date);
-      return b.updated_at.localeCompare(a.updated_at);
-    });
-
+    const merged = sortAndBoundDevotionalNotes(Array.from(byId.values()));
     await writeJson(userId, 'devotional_notes', merged);
     return merged;
   });
@@ -212,12 +277,13 @@ export async function readCachedPrayerRequests(userId: string): Promise<PrayerRe
   return (await readJson<PrayerRequest[]>(userId, 'prayer_requests')) ?? [];
 }
 
-export async function writeCachedPrayerRequests(
+export function writeCachedPrayerRequests(
   userId: string,
   prayers: PrayerRequest[]
 ): Promise<void> {
-  const sorted = [...prayers].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  await writeJson(userId, 'prayer_requests', sorted);
+  return withCacheLock(userId, 'prayer_requests', async () => {
+    await writeJson(userId, 'prayer_requests', sortAndBoundPrayerRequests(prayers));
+  });
 }
 
 export function upsertCachedPrayerRequest(
@@ -227,18 +293,79 @@ export function upsertCachedPrayerRequest(
   return withCacheLock(userId, 'prayer_requests', async () => {
     const existing = await readCachedPrayerRequests(userId);
     const next = [prayer, ...existing.filter((item) => item.id !== prayer.id)];
-    await writeCachedPrayerRequests(userId, next);
+    await writeJson(userId, 'prayer_requests', sortAndBoundPrayerRequests(next));
   });
 }
 
 export function removeCachedPrayerRequest(userId: string, prayerId: string): Promise<void> {
   return withCacheLock(userId, 'prayer_requests', async () => {
     const existing = await readCachedPrayerRequests(userId);
-    await writeCachedPrayerRequests(
+    await writeJson(
       userId,
-      existing.filter((item) => item.id !== prayerId)
+      'prayer_requests',
+      sortAndBoundPrayerRequests(existing.filter((item) => item.id !== prayerId))
     );
   });
+}
+
+/**
+ * Elimina de la caché local los registros optimistas (`*_CREATE`) asociados a mutaciones
+ * fallidas que el usuario decidió descartar.
+ */
+export async function removeCachedOptimisticItems(
+  userId: string,
+  discardedItems: OfflineQueueItem[]
+): Promise<void> {
+  if (discardedItems.length === 0) return;
+
+  const logIds: string[] = [];
+  const noteIds = new Set<string>();
+  const prayerIds = new Set<string>();
+
+  for (const item of discardedItems) {
+    if (item.userId !== userId) continue;
+    if (item.type === 'DAILY_LOG_CREATE_FREE' || item.type === 'DAILY_LOG_CREATE_PLAN') {
+      logIds.push(item.payload.log.id);
+    } else if (item.type === 'SOAP_NOTE_CREATE') {
+      noteIds.add(item.payload.note.id);
+    } else if (item.type === 'PRAYER_CREATE') {
+      prayerIds.add(item.payload.prayer.id);
+    }
+  }
+
+  const tasks: Array<Promise<void>> = [];
+
+  if (logIds.length > 0) {
+    tasks.push(removeCachedDailyLogsByIds(userId, logIds));
+  }
+
+  if (noteIds.size > 0) {
+    tasks.push(
+      withCacheLock(userId, 'devotional_notes', async () => {
+        const existing = await readCachedDevotionalNotes(userId);
+        await writeJson(
+          userId,
+          'devotional_notes',
+          existing.filter((item) => !noteIds.has(item.id))
+        );
+      })
+    );
+  }
+
+  if (prayerIds.size > 0) {
+    tasks.push(
+      withCacheLock(userId, 'prayer_requests', async () => {
+        const existing = await readCachedPrayerRequests(userId);
+        await writeJson(
+          userId,
+          'prayer_requests',
+          existing.filter((item) => !prayerIds.has(item.id))
+        );
+      })
+    );
+  }
+
+  await Promise.all(tasks);
 }
 
 // --- Planes activos (para lectura de porciones del día en modo offline) ---
@@ -247,11 +374,13 @@ export async function readCachedActivePlans(userId: string): Promise<ActivePlanD
   return (await readJson<ActivePlanDailyState[]>(userId, 'active_plans')) ?? [];
 }
 
-export async function writeCachedActivePlans(
+export function writeCachedActivePlans(
   userId: string,
   plans: ActivePlanDailyState[]
 ): Promise<void> {
-  await writeJson(userId, 'active_plans', plans);
+  return withCacheLock(userId, 'active_plans', async () => {
+    await writeJson(userId, 'active_plans', plans);
+  });
 }
 
 // --- Metadatos de Calendario ---
@@ -272,11 +401,12 @@ export function mergeCachedCalendarMeta(
 ): Promise<void> {
   return withCacheLock(userId, 'calendar_meta', async () => {
     const existing = await readCachedCalendarMeta(userId);
-    await writeJson(userId, 'calendar_meta', {
+    const merged = pruneCalendarMeta({
       portionToPlanDayId: { ...existing.portionToPlanDayId, ...incoming.portionToPlanDayId },
       planDayRequirements: { ...existing.planDayRequirements, ...incoming.planDayRequirements },
       planTitlesById: { ...existing.planTitlesById, ...incoming.planTitlesById },
     });
+    await writeJson(userId, 'calendar_meta', merged);
   });
 }
 
@@ -286,16 +416,22 @@ export async function readLastSyncedAt(userId: string): Promise<string | null> {
   return readJson<string>(userId, 'last_synced_at');
 }
 
-export async function writeLastSyncedAt(userId: string, iso: string): Promise<void> {
-  await writeJson(userId, 'last_synced_at', iso);
+export function writeLastSyncedAt(userId: string, iso: string): Promise<void> {
+  return withCacheLock(userId, 'last_synced_at', async () => {
+    await writeJson(userId, 'last_synced_at', iso);
+  });
 }
 
 // --- Limpieza al cerrar sesión (privacidad en dispositivos compartidos) ---
 
 export async function clearUserOfflineData(userId: string): Promise<void> {
-  try {
-    await AsyncStorage.multiRemove(RESOURCE_KEYS.map((res) => buildKey(userId, res)));
-  } catch (err) {
-    console.warn('[offlineCache] Error limpiando caché del usuario:', err);
-  }
+  await withUserQueueLock(userId, () =>
+    withAllCacheLocks(userId, async () => {
+      try {
+        await AsyncStorage.multiRemove(RESOURCE_KEYS.map((res) => buildKey(userId, res)));
+      } catch (err) {
+        console.warn('[offlineCache] Error limpiando caché del usuario:', err);
+      }
+    })
+  );
 }

@@ -75,6 +75,7 @@ export function resolveExportDateRange(
     day: new Date().getDate(),
   };
 
+  const safeTodayIso = formatIsoDateParts(parsed.year, parsed.month, parsed.day);
   const currentYear = parsed.year;
   const currentMonthIndex = parsed.month - 1;
 
@@ -95,12 +96,12 @@ export function resolveExportDateRange(
   }
 
   if (options.periodPreset === 'last_30_days') {
-    const startDate = addDaysToDateString(todayIso, -29);
+    const startDate = addDaysToDateString(safeTodayIso, -29);
     return {
       startDate,
-      endDate: todayIso,
-      label: `Últimos 30 días (${formatShortDateLabel(startDate)} – ${formatShortDateLabel(todayIso)})`,
-      fileSlug: `ultimos-30-dias-${todayIso}`,
+      endDate: safeTodayIso,
+      label: `Últimos 30 días (${formatShortDateLabel(startDate)} – ${formatShortDateLabel(safeTodayIso)})`,
+      fileSlug: `ultimos-30-dias-${safeTodayIso}`,
     };
   }
 
@@ -137,6 +138,15 @@ function isDateWithinRange(
   return true;
 }
 
+function compareIsoTimestampsDesc(a: string, b: string): number {
+  const msA = Date.parse(a);
+  const msB = Date.parse(b);
+  if (Number.isFinite(msA) && Number.isFinite(msB) && msA !== msB) {
+    return msB - msA;
+  }
+  return b.localeCompare(a);
+}
+
 /**
  * Filtra y ordena notas SOAP y peticiones de oración privadas para la exportación.
  */
@@ -159,7 +169,7 @@ export function filterExportDataset(params: {
         })
         .sort((a, b) => {
           if (a.note_date !== b.note_date) return b.note_date.localeCompare(a.note_date);
-          return b.updated_at.localeCompare(a.updated_at);
+          return compareIsoTimestampsDesc(a.updated_at, b.updated_at);
         })
     : [];
 
@@ -181,9 +191,10 @@ export function filterExportDataset(params: {
           if (a.is_answered && b.is_answered) {
             const aDate = a.answered_at ?? a.created_at;
             const bDate = b.answered_at ?? b.created_at;
-            if (aDate !== bDate) return bDate.localeCompare(aDate);
+            const cmp = compareIsoTimestampsDesc(aDate, bDate);
+            if (cmp !== 0) return cmp;
           }
-          return b.created_at.localeCompare(a.created_at);
+          return compareIsoTimestampsDesc(a.created_at, b.created_at);
         })
     : [];
 
@@ -358,7 +369,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
   }
 
   lines.push('_Documento privado generado desde Reading Devo._');
-  return lines.join('\n');
+  return lines.join('\n').replace(/\r\n?/g, '\n');
 }
 
 export function escapeHtml(raw: string): string {

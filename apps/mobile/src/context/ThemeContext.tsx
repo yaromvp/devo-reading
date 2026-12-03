@@ -9,12 +9,12 @@ import {
 } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { ThemePreference } from '@reading-devo/shared';
 import {
   DarkColors,
   LightColors,
   type ResolvedTheme,
   type ThemeColors,
-  type ThemePreference,
 } from '@/theme/colors';
 
 const THEME_PREFERENCE_STORAGE_KEY = '@reading-devo/theme-preference';

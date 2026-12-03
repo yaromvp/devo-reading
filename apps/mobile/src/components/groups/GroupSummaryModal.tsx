@@ -59,16 +59,19 @@ export function GroupSummaryModal({
   const loadSummary = useCallback(async (groupId: string) => {
     setLoading(true);
     setError(null);
-    const result = await fetchGroupPastoralSummary(groupId);
-    setLoading(false);
+    try {
+      const result = await fetchGroupPastoralSummary(groupId);
 
-    if (result.error) {
-      setError(result.error);
-      setMembers([]);
-      return;
+      if (result.error) {
+        setError(result.error);
+        setMembers([]);
+        return;
+      }
+
+      setMembers(result.data);
+    } finally {
+      setLoading(false);
     }
-
-    setMembers(result.data);
   }, []);
 
   useEffect(() => {
@@ -136,14 +139,17 @@ export function GroupSummaryModal({
       confirmLabel: 'Regenerar',
       onConfirm: async () => {
         setRegenerating(true);
-        const result = await regenerateGroupInviteCode(group.id);
-        setRegenerating(false);
-        if (result.error || !result.inviteCode) {
-          showAlertMessage('Error', result.error ?? 'No se pudo regenerar el código.');
-          return;
+        try {
+          const result = await regenerateGroupInviteCode(group.id);
+          if (result.error || !result.inviteCode) {
+            showAlertMessage('Error', result.error ?? 'No se pudo regenerar el código.');
+            return;
+          }
+          setActiveInviteCode(result.inviteCode);
+          onGroupUpdated();
+        } finally {
+          setRegenerating(false);
         }
-        setActiveInviteCode(result.inviteCode);
-        onGroupUpdated();
       },
     });
   }
@@ -176,17 +182,20 @@ export function GroupSummaryModal({
       destructive: true,
       onConfirm: async () => {
         setRemovingUserId(member.userId);
-        const { error: removeError } = await removeMemberFromGroup(group.id, member.userId);
-        setRemovingUserId(null);
-        if (removeError) {
-          showAlertMessage('Error', removeError);
-          return;
+        try {
+          const { error: removeError } = await removeMemberFromGroup(group.id, member.userId);
+          if (removeError) {
+            showAlertMessage('Error', removeError);
+            return;
+          }
+          setMembers((prev) => prev.filter((item) => item.userId !== member.userId));
+          if (selectedMember?.userId === member.userId) {
+            setSelectedMember(null);
+          }
+          onGroupUpdated();
+        } finally {
+          setRemovingUserId(null);
         }
-        setMembers((prev) => prev.filter((item) => item.userId !== member.userId));
-        if (selectedMember?.userId === member.userId) {
-          setSelectedMember(null);
-        }
-        onGroupUpdated();
       },
     });
   }
