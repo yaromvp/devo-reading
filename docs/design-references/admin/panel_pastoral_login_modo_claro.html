@@ -1,0 +1,333 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reading Devo · Panel Pastoral — Iniciar sesión</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <div class="min-h-[1024px] w-full grid grid-cols-1 lg:grid-cols-2" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- LEFT SIDE: Warm Emerald-to-Forest Gradient Panel -->
+    <aside class="bg-gradient-to-br from-vibrant-emerald-olive-hover to-light-on-primary-container text-light-surface-card p-section lg:p-12 flex flex-col justify-between gap-gutter-xl">
+      <!-- Brand Logo -->
+      <header class="flex items-center gap-gutter-md">
+        <div class="w-11 h-11 rounded-DEFAULT bg-light-surface-card/15 border border-light-surface-card/20 flex items-center justify-center relative shrink-0">
+          <span class="material-symbols-outlined text-headline-md text-warm-sun-gold" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">menu_book</span>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="font-headline text-title-lg text-light-surface-card" data-design-text-token="title-lg">
+            Reading Devo
+          </span>
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-card/15 border border-light-surface-card/20 font-label text-label-sm text-light-surface-card inline-flex items-center gap-gutter-xs" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-body-sm text-warm-sun-gold" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">wb_sunny</span>
+            Panel Pastoral
+          </span>
+        </div>
+      </header>
+
+      <!-- Expressive Illustration + Headline -->
+      <div class="flex flex-col items-start gap-gutter-xl my-auto max-w-xl">
+        <div class="w-full max-w-md rounded-xl bg-light-surface-card/10 border border-light-surface-card/20 p-gutter-xl flex items-center justify-center">
+          <svg class="w-full max-w-sm h-52" viewBox="0 0 360 200" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustración minimalista de comunidad leyendo la Biblia con anillos de progreso">
+            <!-- Outer glowing progress ring -->
+            <circle cx="180" cy="100" r="82" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="6 6"></circle>
+            <path d="M 180 18 A 82 82 0 1 1 108 140" stroke="#F7C45F" stroke-width="3.5" stroke-linecap="round"></path>
+            <!-- Inner soft halo -->
+            <circle cx="180" cy="100" r="56" fill="#FFFFFF" fill-opacity="0.08"></circle>
+            <!-- Minimalist open Bible at center -->
+            <path d="M180 86C166 78 148 78 134 84V128C148 122 166 122 180 130C194 122 212 122 226 128V84C212 78 194 78 180 86Z" fill="#FBF9F4" stroke="#F7C45F" stroke-width="2" stroke-linejoin="round"></path>
+            <line x1="180" y1="86" x2="180" y2="130" stroke="#176E48" stroke-width="1.8" stroke-linecap="round"></line>
+            <!-- Warm sunrise arc above book -->
+            <path d="M156 70A24 24 0 0 1 204 70" stroke="#F7C45F" stroke-width="2.5" stroke-linecap="round"></path>
+            <circle cx="180" cy="54" r="5" fill="#F7C45F"></circle>
+            <!-- Minimalist community nodes around the ring -->
+            <circle cx="180" cy="18" r="8" fill="#F7C45F" stroke="#176E48" stroke-width="2.5"></circle>
+            <circle cx="251" cy="60" r="7" fill="#E4F5EC" stroke="#176E48" stroke-width="2"></circle>
+            <circle cx="251" cy="140" r="7" fill="#E4F5EC" stroke="#176E48" stroke-width="2"></circle>
+            <circle cx="109" cy="60" r="7" fill="#E4F5EC" stroke="#176E48" stroke-width="2"></circle>
+            <circle cx="109" cy="140" r="7" fill="#F7C45F" stroke="#176E48" stroke-width="2"></circle>
+            <!-- Subtle botanical leaf accents -->
+            <path d="M74 108C66 102 64 92 70 86C78 88 80 98 74 108Z" fill="#47C98A" fill-opacity="0.75"></path>
+            <path d="M286 108C294 102 296 92 290 86C282 88 280 98 286 108Z" fill="#47C98A" fill-opacity="0.75"></path>
+          </svg>
+        </div>
+
+        <h1 class="font-headline text-display-lg text-light-surface-card text-balance" data-design-text-token="display-lg">
+          Acompaña el hábito bíblico de tu comunidad con cercanía y respeto.
+        </h1>
+
+        <!-- 3 Clean Feature Pills -->
+        <ul class="flex flex-wrap items-center gap-gutter-sm" aria-label="Beneficios del Panel Pastoral">
+          <li class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-card/15 border border-light-surface-card/20 font-label text-label-md text-light-surface-card" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-title-md text-warm-sun-gold" aria-hidden="true">bar_chart</span>
+            Métricas en vivo por grupo
+          </li>
+          <li class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-card/15 border border-light-surface-card/20 font-label text-label-md text-light-surface-card" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-title-md text-warm-sun-gold" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">diversity_3</span>
+            Seguimiento pastoral oportuno
+          </li>
+          <li class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-card/15 border border-light-surface-card/20 font-label text-label-md text-light-surface-card" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-title-md text-warm-sun-gold" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">lock</span>
+            Privacidad total de notas íntimas
+          </li>
+        </ul>
+      </div>
+
+      <!-- Subtle Footer -->
+      <footer class="font-body text-body-sm text-light-primary-container" data-design-text-token="body-sm">
+        Reading Devo · Acompañamiento espiritual devocional
+      </footer>
+    </aside>
+
+    <!-- RIGHT SIDE: Warm Cream Background with Centered Login Card -->
+    <main class="bg-light-surface p-section lg:p-12 flex flex-col justify-between">
+      <!-- Top-Right Theme Toggle -->
+      <div class="flex justify-end">
+        <div role="tablist" aria-label="Cambiar tema" class="inline-grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-muted border border-light-outline">
+          <button role="tab" aria-selected="true" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-card text-light-on-surface shadow-sm font-label text-label-sm">
+            <span class="material-symbols-outlined text-body-md text-warm-amber-gold-deep" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">light_mode</span>
+            <span data-design-text-token="label-sm">Claro</span>
+          </button>
+          <button role="tab" aria-selected="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-text-secondary hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">dark_mode</span>
+            <span data-design-text-token="label-sm">Oscuro</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Centered Crisp White Login Card -->
+      <div class="w-full max-w-md mx-auto my-auto py-section">
+        <section aria-label="Formulario de inicio de sesión" class="rounded-xl bg-light-surface-card border border-light-outline shadow-sm p-gutter-xl lg:p-8 flex flex-col gap-gutter-xl">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-headline text-headline-lg text-light-on-surface-card" data-design-text-token="headline-lg">
+              Iniciar sesión
+            </h2>
+            <p class="font-body text-body-md text-light-text-secondary text-pretty" data-design-text-token="body-md">
+              Acceso exclusivo para líderes y administradores.
+            </p>
+          </div>
+
+          <form onsubmit="event.preventDefault();" class="flex flex-col gap-gutter-lg">
+            <!-- Email Input -->
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="pastor-email" class="font-label text-label-md text-light-on-surface-card" data-design-text-token="label-md">
+                Correo electrónico
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-title-lg text-light-text-secondary absolute left-3.5 pointer-events-none" aria-hidden="true">mail</span>
+                <input id="pastor-email" type="email" placeholder="pastor@iglesia.org" autocomplete="email" class="w-full pl-11 pr-gutter-lg py-gutter-md rounded-DEFAULT bg-light-surface border border-light-outline text-light-on-surface placeholder:text-light-text-muted font-body text-body-md focus:outline-none focus:ring-2 focus:ring-vibrant-emerald-olive-hover focus:border-vibrant-emerald-olive-hover">
+              </div>
+            </div>
+
+            <!-- Password Input -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <label for="pastor-password" class="font-label text-label-md text-light-on-surface-card" data-design-text-token="label-md">
+                  Contraseña
+                </label>
+                <a href="#recuperar" class="font-label text-label-sm text-vibrant-emerald-olive-hover hover:underline" data-design-text-token="label-sm">
+                  ¿Olvidaste tu contraseña?
+                </a>
+              </div>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-title-lg text-light-text-secondary absolute left-3.5 pointer-events-none" aria-hidden="true">lock</span>
+                <input id="pastor-password" type="password" placeholder="••••••••••••" autocomplete="current-password" class="w-full pl-11 pr-11 py-gutter-md rounded-DEFAULT bg-light-surface border border-light-outline text-light-on-surface placeholder:text-light-text-muted font-body text-body-md focus:outline-none focus:ring-2 focus:ring-vibrant-emerald-olive-hover focus:border-vibrant-emerald-olive-hover">
+                <button type="button" onclick="togglePassword()" aria-label="Mostrar u ocultar contraseña" class="w-9 h-9 rounded-full flex items-center justify-center text-light-text-secondary hover:text-light-on-surface absolute right-1.5 transition-colors duration-state-change">
+                  <span id="eye-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Primary Tactile Emerald Button -->
+            <button type="submit" class="w-full py-gutter-md px-gutter-lg rounded-DEFAULT bg-vibrant-emerald-olive-hover text-light-surface-card border-b-2 border-light-on-primary-container font-label text-label-lg flex items-center justify-center gap-gutter-sm hover:opacity-95 transition-transform duration-state-change active:translate-y-0.5">
+              <span data-design-text-token="label-lg">Entrar al Panel Pastoral</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            </button>
+          </form>
+
+          <div class="pt-gutter-md border-t border-light-outline-variant flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-vibrant-emerald-olive-hover shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+            <p class="font-body text-body-sm text-light-text-secondary text-pretty" data-design-text-token="body-sm">
+              Los diarios SOAP y oraciones privadas de los miembros nunca son visibles en este panel.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <div class="text-center">
+        <p class="font-body text-body-sm text-light-text-secondary" data-design-text-token="body-sm">
+          ¿Necesitas activar una nueva iglesia? Solicítalo desde tu perfil en Reading Devo.
+        </p>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    function togglePassword() {
+      const input = document.getElementById('pastor-password');
+      const icon = document.getElementById('eye-icon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        input.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+  </script>
+
+
+</body></html>

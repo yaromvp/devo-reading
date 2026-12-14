@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ThemeToggle } from './components/ui/ThemeToggle';
+import { getInitials } from './components/ui/PastoralCharts';
 import { useAdminAuth } from './context/AuthContext';
 import { LoginPage, UnauthorizedAccessView } from './pages/LoginPage';
 import { fetchPendingLeaderRequestsCount } from './services/leaderRequestsService';
@@ -178,10 +179,21 @@ export function App() {
 
       <aside className="sidebar" aria-label="Panel lateral">
         <div className="sidebar-top">
-          <div className="brand">
-            <span aria-hidden="true">📖</span> Reading Devo
+          <div className="brand-row">
+            <div className="brand-left">
+              <div className="brand-icon-box" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
+                </svg>
+              </div>
+              <div>
+                <div className="brand">Reading Devo</div>
+                <div className="brand-sub">Panel Pastoral</div>
+              </div>
+            </div>
+            <ThemeToggle />
           </div>
-          <div className="brand-sub">Panel Pastoral</div>
 
           <nav className="nav-list" aria-label="Secciones principales">
             <button
@@ -190,15 +202,15 @@ export function App() {
               aria-current={effectiveTab === 'dashboard' ? 'page' : undefined}
               onClick={() => setActiveTab('dashboard')}
             >
-              <span>Resumen Pastoral</span>
-              {followUpCount > 0 ? (
-                <span
-                  className="nav-alert-pill tabular-nums"
-                  aria-label={`${followUpCount} alertas de seguimiento`}
-                >
-                  {followUpCount}
-                </span>
-              ) : null}
+              <span className="nav-btn-left">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+                <span>Resumen Pastoral</span>
+              </span>
             </button>
 
             <button
@@ -207,7 +219,23 @@ export function App() {
               aria-current={effectiveTab === 'groups' ? 'page' : undefined}
               onClick={() => setActiveTab('groups')}
             >
-              <span>Grupos y Miembros</span>
+              <span className="nav-btn-left">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span>Grupos y Discipulado</span>
+              </span>
+              {followUpCount > 0 ? (
+                <span
+                  className="nav-badge-amber tabular-nums"
+                  aria-label={`${followUpCount} alertas de seguimiento`}
+                >
+                  {followUpCount}
+                </span>
+              ) : null}
             </button>
 
             {isAdmin ? (
@@ -218,7 +246,13 @@ export function App() {
                   aria-current={effectiveTab === 'plans' ? 'page' : undefined}
                   onClick={() => setActiveTab('plans')}
                 >
-                  <span>Catálogo de Planes</span>
+                  <span className="nav-btn-left">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                    </svg>
+                    <span>Catálogo de Planes (CMS)</span>
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -226,10 +260,16 @@ export function App() {
                   aria-current={effectiveTab === 'leaders' ? 'page' : undefined}
                   onClick={() => setActiveTab('leaders')}
                 >
-                  <span>Líderes y Solicitudes</span>
+                  <span className="nav-btn-left">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      <path d="m9 12 2 2 4-4" />
+                    </svg>
+                    <span>Líderes y Solicitudes</span>
+                  </span>
                   {pendingLeaderRequestsCount > 0 ? (
                     <span
-                      className="nav-alert-pill tabular-nums"
+                      className="nav-badge-coral tabular-nums"
                       aria-label={`${pendingLeaderRequestsCount} solicitudes de líder pendientes`}
                     >
                       {pendingLeaderRequestsCount}
@@ -242,24 +282,28 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          <ThemeToggle />
-
           <div className="user-box">
-            <div className="user-box-name">{profile?.full_name || 'Líder Pastoral'}</div>
-            <div className="user-box-email">{profile?.email}</div>
-            <span className="role-pill">
-              {profile ? ROLE_LABELS[profile.role] : 'Líder'}
-            </span>
+            <div className="user-avatar-circle" aria-hidden="true">
+              {getInitials(profile?.full_name, profile?.email)}
+            </div>
+            <div className="user-box-meta">
+              <div className="user-box-name">{profile?.full_name || 'Líder Pastoral'}</div>
+              <div className="user-box-role">
+                {profile ? ROLE_LABELS[profile.role] : 'Líder'}
+              </div>
+            </div>
           </div>
 
-          <button
-            type="button"
-            className="logout-btn"
-            onClick={() => void handleSignOut()}
-            disabled={signingOut}
-          >
-            {signingOut ? 'Cerrando sesión...' : 'Cerrar sesión'}
-          </button>
+          <div className="sidebar-footer-actions">
+            <button
+              type="button"
+              className="logout-btn"
+              onClick={() => void handleSignOut()}
+              disabled={signingOut}
+            >
+              {signingOut ? 'Saliendo...' : 'Salir'}
+            </button>
+          </div>
         </div>
       </aside>
 

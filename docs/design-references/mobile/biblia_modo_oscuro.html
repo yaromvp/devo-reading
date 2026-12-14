@@ -1,0 +1,496 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Biblia — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-dark-surface relative pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Header -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-md flex items-center justify-between gap-gutter-md">
+      <h1 class="font-headline text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">
+        Mi Biblia
+      </h1>
+
+      <!-- Scope Toggle Pill -->
+      <div role="tablist" aria-label="Periodo de lectura" class="inline-grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-full bg-dark-surface-card border border-dark-outline shrink-0">
+        <button role="tab" id="scope-year" aria-selected="true" onclick="setScope(&#39;year&#39;)" class="px-gutter-md py-gutter-xs rounded-full bg-dark-primary text-dark-on-primary font-label text-label-sm transition-colors duration-state-change">
+          <span data-design-text-token="label-sm">Este año</span>
+        </button>
+        <button role="tab" id="scope-all" aria-selected="false" onclick="setScope(&#39;all&#39;)" class="px-gutter-md py-gutter-xs rounded-full text-dark-text-secondary font-label text-label-sm transition-colors duration-state-change">
+          <span data-design-text-token="label-sm">Histórico</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="px-page-margin flex flex-col gap-gutter-lg">
+
+      <!-- 2. Hero Annual Progress Gauge Card -->
+      <section aria-label="Progreso bíblico anual">
+        <article class="rounded-lg bg-dark-surface-card border border-dark-outline p-gutter-xl flex flex-col items-center gap-gutter-md">
+          <!-- Semi-circular SVG Gauge -->
+          <div class="relative w-48 h-28 flex items-end justify-center">
+            <svg class="w-48 h-28" viewBox="0 0 200 110" aria-hidden="true">
+              <path d="M 20 98 A 80 80 0 0 1 180 98" fill="none" stroke="#212F2A" stroke-width="14" stroke-linecap="round"></path>
+              <path d="M 20 98 A 80 80 0 0 1 180 98" fill="none" stroke="#47C98A" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.33" stroke-dashoffset="180.96"></path>
+            </svg>
+            <div class="absolute bottom-1 flex flex-col items-center text-center">
+              <span class="font-display text-display-lg-mobile text-dark-on-surface tabular-nums leading-none" data-design-text-token="display-lg-mobile">
+                28%
+              </span>
+              <span class="font-label text-label-sm text-dark-text-secondary tabular-nums mt-gutter-xs" data-design-text-token="label-sm">
+                332 / 1,189 capítulos
+              </span>
+            </div>
+          </div>
+
+          <!-- 3 Compact Visual Stat Pills -->
+          <div class="flex flex-wrap items-center justify-center gap-gutter-xs w-full">
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+              <span class="material-symbols-outlined text-label-md" aria-hidden="true">auto_stories</span>
+              14 / 66 libros
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-secondary font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+              <span class="material-symbols-outlined text-label-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bolt</span>
+              Ritmo: 3.1 caps/día
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface-muted text-dark-on-surface-muted font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+              <span class="material-symbols-outlined text-label-md" aria-hidden="true">flag</span>
+              Meta: Oct 2027
+            </span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. Search & Filter Bar -->
+      <section aria-label="Buscar y filtrar libros" class="flex flex-col gap-gutter-sm">
+        <!-- Search Input -->
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined text-title-lg text-dark-text-secondary absolute left-gutter-md pointer-events-none" aria-hidden="true">search</span>
+          <input type="search" aria-label="Buscar libro" placeholder="Buscar libro (ej. Salmos, Juan...)" class="w-full pl-11 pr-gutter-md py-gutter-md rounded-DEFAULT bg-dark-surface-card border border-dark-outline text-dark-on-surface placeholder:text-dark-text-secondary font-body text-body-sm focus:border-dark-primary focus:ring-2 focus:ring-dark-primary/20 focus:outline-none">
+        </div>
+
+        <!-- Testament Segmented Pills -->
+        <div class="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-full bg-dark-surface-card border border-dark-outline" role="tablist" aria-label="Testamento">
+          <button type="button" role="tab" aria-selected="true" class="py-gutter-xs px-gutter-sm rounded-full bg-dark-primary text-dark-on-primary font-label text-label-sm tabular-nums">
+            <span data-design-text-token="label-sm">Todos</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="py-gutter-xs px-gutter-sm rounded-full text-dark-text-secondary font-label text-label-sm tabular-nums">
+            <span data-design-text-token="label-sm">Antiguo (39)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="py-gutter-xs px-gutter-sm rounded-full text-dark-text-secondary font-label text-label-sm tabular-nums">
+            <span data-design-text-token="label-sm">Nuevo (27)</span>
+          </button>
+        </div>
+
+        <!-- Compact Status Filter Chips -->
+        <div class="flex items-center gap-gutter-xs overflow-x-auto no-scrollbar">
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm whitespace-nowrap shrink-0">
+            <span data-design-text-token="label-sm">Todos</span>
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-dark-surface-card border border-dark-outline text-dark-text-secondary font-label text-label-sm whitespace-nowrap shrink-0">
+            <span data-design-text-token="label-sm">Completados</span>
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-dark-surface-card border border-dark-outline text-dark-text-secondary font-label text-label-sm whitespace-nowrap shrink-0">
+            <span data-design-text-token="label-sm">En progreso</span>
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-dark-surface-card border border-dark-outline text-dark-text-secondary font-label text-label-sm whitespace-nowrap shrink-0">
+            <span data-design-text-token="label-sm">Pendientes</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. Visual Bible Section Cards -->
+      <section aria-label="Secciones de la Biblia" class="flex flex-col gap-gutter-lg">
+
+        <!-- Section 1: Pentateuco -->
+        <article class="rounded-lg bg-dark-surface-card border border-dark-outline p-gutter-xl flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-primary shrink-0" aria-hidden="true">history_edu</span>
+              <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">
+                Pentateuco
+              </h2>
+            </div>
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">
+              5 / 5 libros · 100%
+            </span>
+          </header>
+
+          <!-- 3-column grid of Book Tiles -->
+          <div class="grid grid-cols-3 gap-gutter-sm">
+            <!-- Completed: Génesis -->
+            <button type="button" class="rounded-DEFAULT bg-dark-primary-container border border-dark-primary/35 p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-on-primary-container tabular-nums" data-design-text-token="label-sm">50/50</span>
+                <span class="material-symbols-outlined text-label-lg text-dark-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              </div>
+              <span class="font-label text-label-md text-dark-on-primary-container truncate w-full" data-design-text-token="label-md">Génesis</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-primary"></div>
+            </button>
+
+            <!-- Completed: Éxodo -->
+            <button type="button" class="rounded-DEFAULT bg-dark-primary-container border border-dark-primary/35 p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-on-primary-container tabular-nums" data-design-text-token="label-sm">40/40</span>
+                <span class="material-symbols-outlined text-label-lg text-dark-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              </div>
+              <span class="font-label text-label-md text-dark-on-primary-container truncate w-full" data-design-text-token="label-md">Éxodo</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-primary"></div>
+            </button>
+
+            <!-- Completed: Levítico -->
+            <button type="button" class="rounded-DEFAULT bg-dark-primary-container border border-dark-primary/35 p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-on-primary-container tabular-nums" data-design-text-token="label-sm">27/27</span>
+                <span class="material-symbols-outlined text-label-lg text-dark-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              </div>
+              <span class="font-label text-label-md text-dark-on-primary-container truncate w-full" data-design-text-token="label-md">Levítico</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-primary"></div>
+            </button>
+
+            <!-- Completed: Números -->
+            <button type="button" class="rounded-DEFAULT bg-dark-primary-container border border-dark-primary/35 p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-on-primary-container tabular-nums" data-design-text-token="label-sm">36/36</span>
+                <span class="material-symbols-outlined text-label-lg text-dark-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              </div>
+              <span class="font-label text-label-md text-dark-on-primary-container truncate w-full" data-design-text-token="label-md">Números</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-primary"></div>
+            </button>
+
+            <!-- Completed: Deuteronomio -->
+            <button type="button" class="rounded-DEFAULT bg-dark-primary-container border border-dark-primary/35 p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-on-primary-container tabular-nums" data-design-text-token="label-sm">34/34</span>
+                <span class="material-symbols-outlined text-label-lg text-dark-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              </div>
+              <span class="font-label text-label-md text-dark-on-primary-container truncate w-full" data-design-text-token="label-md">Deuteron.</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-primary"></div>
+            </button>
+          </div>
+        </article>
+
+        <!-- Section 2: Libros Poéticos -->
+        <article class="rounded-lg bg-dark-surface-card border border-dark-outline p-gutter-xl flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-title-lg text-dark-secondary shrink-0" aria-hidden="true">music_note</span>
+              <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">
+                Libros Poéticos
+              </h2>
+            </div>
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-secondary font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">
+              2 / 5 libros
+            </span>
+          </header>
+
+          <!-- 3-column grid showing Completed, In-progress, Unread -->
+          <div class="grid grid-cols-3 gap-gutter-sm">
+            <!-- Completed: Job -->
+            <button type="button" class="rounded-DEFAULT bg-dark-primary-container border border-dark-primary/35 p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-on-primary-container tabular-nums" data-design-text-token="label-sm">42/42</span>
+                <span class="material-symbols-outlined text-label-lg text-dark-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              </div>
+              <span class="font-label text-label-md text-dark-on-primary-container truncate w-full" data-design-text-token="label-md">Job</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-primary"></div>
+            </button>
+
+            <!-- In-progress: Salmos -->
+            <button type="button" class="rounded-DEFAULT bg-dark-surface-card border-2 border-dark-secondary p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-secondary tabular-nums" data-design-text-token="label-sm">42/150</span>
+                <svg class="w-4 h-4 -rotate-90 shrink-0" viewBox="0 0 20 20" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7" fill="none" stroke="#2C2314" stroke-width="3"></circle>
+                  <circle cx="10" cy="10" r="7" fill="none" stroke="#F7C45F" stroke-width="3" stroke-linecap="round" stroke-dasharray="43.98" stroke-dashoffset="31.66"></circle>
+                </svg>
+              </div>
+              <span class="font-label text-label-md text-dark-on-surface truncate w-full" data-design-text-token="label-md">Salmos</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-secondary-container overflow-hidden">
+                <div class="h-full rounded-full bg-dark-secondary w-[28%]"></div>
+              </div>
+            </button>
+
+            <!-- In-progress: Proverbios -->
+            <button type="button" class="rounded-DEFAULT bg-dark-surface-card border-2 border-dark-secondary p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-secondary tabular-nums" data-design-text-token="label-sm">12/31</span>
+                <svg class="w-4 h-4 -rotate-90 shrink-0" viewBox="0 0 20 20" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7" fill="none" stroke="#2C2314" stroke-width="3"></circle>
+                  <circle cx="10" cy="10" r="7" fill="none" stroke="#F7C45F" stroke-width="3" stroke-linecap="round" stroke-dasharray="43.98" stroke-dashoffset="26.83"></circle>
+                </svg>
+              </div>
+              <span class="font-label text-label-md text-dark-on-surface truncate w-full" data-design-text-token="label-md">Proverbios</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-secondary-container overflow-hidden">
+                <div class="h-full rounded-full bg-dark-secondary w-[39%]"></div>
+              </div>
+            </button>
+
+            <!-- Unread: Eclesiastés -->
+            <button type="button" class="rounded-DEFAULT bg-dark-surface-muted border border-dark-outline p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-text-secondary tabular-nums" data-design-text-token="label-sm">0/12</span>
+              </div>
+              <span class="font-label text-label-md text-dark-on-surface truncate w-full" data-design-text-token="label-md">Eclesiastés</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-outline"></div>
+            </button>
+
+            <!-- Unread: Cantares -->
+            <button type="button" class="rounded-DEFAULT bg-dark-surface-muted border border-dark-outline p-gutter-sm flex flex-col gap-gutter-xs text-left">
+              <div class="flex items-center justify-between w-full">
+                <span class="font-label text-label-sm text-dark-text-secondary tabular-nums" data-design-text-token="label-sm">0/8</span>
+              </div>
+              <span class="font-label text-label-md text-dark-on-surface truncate w-full" data-design-text-token="label-md">Cantares</span>
+              <div class="w-full h-1.5 rounded-full bg-dark-outline"></div>
+            </button>
+          </div>
+        </article>
+
+        <!-- Section 3: Evangelios -->
+        <article class="rounded-lg bg-dark-surface-card border border-dark-outline p-gutter-xl flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <span class="material-symbols-outlined text-title-lg text-dark-primary shrink-0" aria-hidden="true">auto_stories</span>
+            <h2 class="font-headline text-title-md text-dark-on-surface" data-design-text-token="title-md">
+              Evangelios
+            </h2>
+          </div>
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">
+            3 / 4 libros
+          </span>
+        </article>
+
+      </section>
+
+    </main>
+
+    <!-- 5. Bottom Navigation Bar (5 tabs, Biblia active) -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto bg-dark-surface-card border-t border-dark-outline px-gutter-sm py-gutter-sm">
+      <ul class="grid grid-cols-5 items-center gap-gutter-xs">
+        <li>
+          <a href="#hoy" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-dark-text-secondary hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">wb_sunny</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Hoy</span>
+          </a>
+        </li>
+        <li>
+          <a href="#calendario" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-dark-text-secondary hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">calendar_month</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Calendario</span>
+          </a>
+        </li>
+        <li>
+          <a href="#planes" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-dark-text-secondary hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">auto_stories</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Planes</span>
+          </a>
+        </li>
+        <li>
+          <a href="#biblia" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-dark-primary">
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">menu_book</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Biblia</span>
+          </a>
+        </li>
+        <li>
+          <a href="#oracion" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-dark-text-secondary hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">favorite</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Oración</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    function setScope(scope) {
+      const year = document.getElementById('scope-year');
+      const all = document.getElementById('scope-all');
+      const active = ['bg-dark-primary', 'text-dark-on-primary'];
+      const inactive = ['text-dark-text-secondary'];
+      if (scope === 'year') {
+        year.setAttribute('aria-selected', 'true');
+        all.setAttribute('aria-selected', 'false');
+        year.classList.add(...active);
+        year.classList.remove(...inactive);
+        all.classList.remove(...active);
+        all.classList.add(...inactive);
+      } else {
+        all.setAttribute('aria-selected', 'true');
+        year.setAttribute('aria-selected', 'false');
+        all.classList.add(...active);
+        all.classList.remove(...inactive);
+        year.classList.remove(...active);
+        year.classList.add(...inactive);
+      }
+    }
+  </script>
+
+
+</body></html>

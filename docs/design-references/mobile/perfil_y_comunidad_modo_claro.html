@@ -1,0 +1,410 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perfil y Comunidad — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface pb-section" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Back Bar -->
+    <header class="px-gutter-md pt-gutter-lg pb-gutter-sm flex items-center gap-gutter-sm">
+      <button type="button" aria-label="Volver a Hoy" class="w-11 h-11 rounded-full flex items-center justify-center text-light-on-surface hover:bg-light-surface-muted transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+      </button>
+      <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+        Perfil y Comunidad
+      </h1>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-gutter-lg">
+
+      <!-- 1. Top Profile Header Card -->
+      <section aria-label="Perfil de usuario">
+        <article class="rounded-lg bg-light-surface-card border border-light-outline shadow-sm overflow-hidden">
+          <!-- Warm Illustrated Banner Accent -->
+          <div class="h-20 bg-light-primary-container relative overflow-hidden">
+            <svg class="w-full h-full" viewBox="0 0 360 80" preserveAspectRatio="none" aria-hidden="true">
+              <circle cx="310" cy="18" r="46" fill="#FEF3C7" opacity="0.85"></circle>
+              <path d="M0 68 Q 95 42 190 62 T 360 54 L 360 80 L 0 80 Z" fill="#E4F5EC"></path>
+              <path d="M0 74 Q 130 56 240 70 T 360 66 L 360 80 L 0 80 Z" fill="#FFFFFF" opacity="0.45"></path>
+            </svg>
+          </div>
+
+          <div class="px-gutter-xl pb-gutter-xl -mt-10 flex flex-col items-center text-center gap-gutter-sm relative z-10">
+            <!-- Avatar + Edit Badge -->
+            <div class="relative">
+              <div class="w-20 h-20 rounded-full bg-vibrant-emerald-olive-hover text-light-surface-card border-4 border-light-surface-card shadow-sm flex items-center justify-center">
+                <span class="font-headline text-headline-lg" data-design-text-token="headline-lg">CM</span>
+              </div>
+              <button type="button" aria-label="Editar perfil" class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-light-surface-card border border-light-outline text-light-on-surface flex items-center justify-center shadow-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">edit</span>
+              </button>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-headline text-headline-md text-light-on-surface-card" data-design-text-token="headline-md">
+                Carlos Mendoza
+              </h2>
+              <p class="font-body text-body-sm text-light-text-secondary" data-design-text-token="body-sm">
+                carlos@ejemplo.com
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-gutter-sm pt-gutter-xs">
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+                Miembro
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-muted text-light-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">menu_book</span>
+                Traducción: RVR1960
+              </span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2. Mis Grupos de Discipulado Section Card -->
+      <section aria-label="Mis grupos de discipulado">
+        <article class="rounded-lg bg-light-surface-card border border-light-outline shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-10 h-10 rounded-DEFAULT bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">groups</span>
+            </span>
+            <h2 class="font-headline text-title-lg text-light-on-surface-card" data-design-text-token="title-lg">
+              Mis Grupos de Discipulado
+            </h2>
+          </div>
+
+          <!-- Group Mini-Card -->
+          <button type="button" class="w-full text-left rounded bg-light-surface border border-light-outline p-gutter-md flex items-center justify-between gap-gutter-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">
+                Célula Jóvenes Norte
+              </p>
+              <p class="font-body text-body-sm text-light-text-secondary tabular-nums" data-design-text-token="body-sm">
+                Líder: Pastor David · 12 miembros
+              </p>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-vibrant-emerald-olive-hover shrink-0" data-design-text-token="label-sm">
+              Ver resumen
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
+            </span>
+          </button>
+
+          <!-- Action Row -->
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-DEFAULT border border-light-outline bg-light-surface-card text-light-on-surface font-label text-label-md hover:bg-light-surface-muted transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md text-vibrant-emerald-olive-hover" aria-hidden="true">qr_code_2</span>
+              <span data-design-text-token="label-md">Unirme con código</span>
+            </button>
+
+            <button type="button" class="px-gutter-sm py-gutter-sm font-label text-label-md text-vibrant-emerald-olive-hover hover:underline">
+              <span data-design-text-token="label-md">Solicitar ser líder</span>
+            </button>
+          </div>
+
+          <!-- Reassuring Privacy Note -->
+          <div class="rounded bg-light-tertiary-container px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-on-tertiary-container shrink-0 mt-0.5" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">lock</span>
+            <p class="font-body text-body-sm text-light-on-tertiary-container text-pretty" data-design-text-token="body-sm">
+              Tus líderes solo ven tu avance de lectura, nunca tus notas ni oraciones.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. Hábito y Preferencias Grouped Modular Cards -->
+      <section aria-label="Hábito y preferencias" class="flex flex-col gap-gutter-sm">
+        <h2 class="font-headline text-title-lg text-light-on-surface px-gutter-xs" data-design-text-token="title-lg">
+          Hábito y Preferencias
+        </h2>
+
+        <div class="flex flex-col gap-gutter-sm">
+
+          <!-- Row 1: Recordatorio diario -->
+          <article class="rounded-lg bg-light-surface-card border border-light-outline p-gutter-lg flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="w-10 h-10 rounded-DEFAULT bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">notifications_active</span>
+              </span>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <p class="font-title text-title-md text-light-on-surface-card" data-design-text-token="title-md">
+                  Recordatorio diario
+                </p>
+                <p class="font-body text-body-sm text-light-text-secondary tabular-nums" data-design-text-token="body-sm">
+                  Todos los días a las 07:00
+                </p>
+              </div>
+            </div>
+
+            <button type="button" id="reminder-toggle" role="switch" aria-checked="true" aria-label="Activar recordatorio diario" onclick="toggleReminder()" class="w-12 h-7 rounded-full bg-vibrant-emerald-olive-hover p-1 flex items-center justify-end transition-colors duration-state-change shrink-0">
+              <span class="w-5 h-5 rounded-full bg-light-surface-card shadow-sm"></span>
+            </button>
+          </article>
+
+          <!-- Row 2: Tema de la app -->
+          <article class="rounded-lg bg-light-surface-card border border-light-outline p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <span class="w-10 h-10 rounded-DEFAULT bg-light-surface-muted text-light-on-surface flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">light_mode</span>
+              </span>
+              <p class="font-title text-title-md text-light-on-surface-card" data-design-text-token="title-md">
+                Tema de la app
+              </p>
+            </div>
+
+            <div role="tablist" aria-label="Seleccionar tema" class="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-muted border border-light-outline">
+              <button role="tab" aria-selected="false" data-theme="system" onclick="setTheme(&#39;system&#39;)" class="theme-pill py-gutter-xs rounded-full text-light-text-secondary font-label text-label-sm transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Sistema</span>
+              </button>
+              <button role="tab" aria-selected="true" data-theme="light" onclick="setTheme(&#39;light&#39;)" class="theme-pill py-gutter-xs rounded-full bg-vibrant-emerald-olive-hover text-light-surface-card font-label text-label-sm transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Claro</span>
+              </button>
+              <button role="tab" aria-selected="false" data-theme="dark" onclick="setTheme(&#39;dark&#39;)" class="theme-pill py-gutter-xs rounded-full text-light-text-secondary font-label text-label-sm transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Oscuro</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Row 3: Sincronización offline -->
+          <article class="rounded-lg bg-light-surface-card border border-light-outline p-gutter-lg flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="w-10 h-10 rounded-DEFAULT bg-light-tertiary-container text-light-on-tertiary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">cloud_done</span>
+              </span>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <p class="font-title text-title-md text-light-on-surface-card" data-design-text-token="title-md">
+                  Sincronización offline
+                </p>
+                <p class="font-body text-body-sm text-light-text-secondary tabular-nums" data-design-text-token="body-sm">
+                  0 pendientes
+                </p>
+              </div>
+            </div>
+
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">
+              Todo al día
+            </span>
+          </article>
+
+          <!-- Row 4: Exportar mi diario -->
+          <button type="button" class="w-full text-left rounded-lg bg-light-surface-card border border-light-outline p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-muted transition-colors duration-state-change">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="w-10 h-10 rounded-DEFAULT bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">auto_stories</span>
+              </span>
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <p class="font-title text-title-md text-light-on-surface-card" data-design-text-token="title-md">
+                  Exportar mi diario
+                </p>
+                <p class="font-body text-body-sm text-light-text-secondary text-pretty" data-design-text-token="body-sm">
+                  Descarga tus notas SOAP y oraciones (PDF / Markdown)
+                </p>
+              </div>
+            </div>
+
+            <span class="material-symbols-outlined text-title-lg text-light-text-secondary shrink-0" aria-hidden="true">chevron_right</span>
+          </button>
+
+        </div>
+      </section>
+
+      <!-- 4. Bottom Subtle Danger-Outlined Button -->
+      <section aria-label="Sesión" class="pt-gutter-sm">
+        <button type="button" class="w-full py-gutter-md px-gutter-lg rounded-DEFAULT border border-light-coral bg-light-surface-card text-light-on-coral-container font-label text-label-lg flex items-center justify-center gap-gutter-sm hover:bg-light-coral-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-lg">Cerrar sesión</span>
+        </button>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    let reminderOn = true;
+
+    function toggleReminder() {
+      reminderOn = !reminderOn;
+      const btn = document.getElementById('reminder-toggle');
+      btn.setAttribute('aria-checked', reminderOn ? 'true' : 'false');
+      if (reminderOn) {
+        btn.classList.add('bg-vibrant-emerald-olive-hover', 'justify-end');
+        btn.classList.remove('bg-light-outline', 'justify-start');
+      } else {
+        btn.classList.remove('bg-vibrant-emerald-olive-hover', 'justify-end');
+        btn.classList.add('bg-light-outline', 'justify-start');
+      }
+    }
+
+    function setTheme(theme) {
+      document.querySelectorAll('.theme-pill').forEach((btn) => {
+        const active = btn.dataset.theme === theme;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active) {
+          btn.classList.add('bg-vibrant-emerald-olive-hover', 'text-light-surface-card');
+          btn.classList.remove('text-light-text-secondary');
+        } else {
+          btn.classList.remove('bg-vibrant-emerald-olive-hover', 'text-light-surface-card');
+          btn.classList.add('text-light-text-secondary');
+        }
+      });
+    }
+  </script>
+
+
+</body></html>

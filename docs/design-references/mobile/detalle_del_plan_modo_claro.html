@@ -1,0 +1,328 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sabiduría en Proverbios — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface pb-10" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Illustrated Hero Header (top ~28%) -->
+    <header class="relative w-full h-72 overflow-hidden bg-dark-surface">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrC6CF9_LCdTHrgMP5F5QgQTUu9ckp6fF84SdCjoLjKU4GPwESq3K6uuJ2g9IBaRhTNOKGbn-luhIN3BG74U-y5RQgzMzXsLcU-hJxyCFITduZNAY3xTW_LvjD-m1jAsXBw97FrjbmtcUe6iMA3AbnDXzIYL7tsIlMaOgR1BbVtps3h1OIvSn6rBCRbjG7nJNzVeCn3dTsULit3tiDAmY4i19pTqc79yF30H4vZBlOp4Vf5xeixBZqgd5Cc" alt="Colinas doradas al amanecer con un libro abierto y un sendero hacia el horizonte" class="w-full h-full object-cover">
+      <!-- Scrim for guaranteed text contrast -->
+      <div class="absolute inset-0 bg-gradient-to-t from-dark-surface via-dark-surface/65 to-dark-surface/25" aria-hidden="true"></div>
+
+      <!-- Top Action Bar Overlay -->
+      <div class="absolute top-0 inset-x-0 px-page-margin pt-gutter-lg flex items-center justify-between">
+        <button type="button" aria-label="Volver a Planes" class="w-10 h-10 rounded-full bg-dark-surface/70 text-dark-on-surface border border-dark-outline flex items-center justify-center hover:bg-dark-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </button>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" aria-label="Compartir plan" class="w-10 h-10 rounded-full bg-dark-surface/70 text-dark-on-surface border border-dark-outline flex items-center justify-center hover:bg-dark-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">share</span>
+          </button>
+          <button type="button" aria-label="Más opciones del plan" class="w-10 h-10 rounded-full bg-dark-surface/70 text-dark-on-surface border border-dark-outline flex items-center justify-center hover:bg-dark-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">more_horiz</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hero Copy Overlay -->
+      <div class="absolute bottom-8 inset-x-0 px-page-margin flex flex-col items-start gap-gutter-xs">
+        <span class="px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+          Estudio de Libro · 31 días
+        </span>
+        <h1 class="font-headline text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">
+          Sabiduría en Proverbios
+        </h1>
+        <p class="font-body text-body-sm text-dark-on-surface/90 text-pretty" data-design-text-token="body-sm">
+          Un capítulo diario de Proverbios para tomar decisiones con sabiduría práctica.
+        </p>
+      </div>
+    </header>
+
+    <!-- 2. Progress Summary Card overlapping hero bottom edge -->
+    <section aria-label="Progreso del plan" class="px-page-margin -mt-5 relative z-10">
+      <article class="rounded-lg bg-light-surface-card border border-light-outline shadow-sm p-gutter-xl flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-label text-label-md text-light-on-surface tabular-nums" data-design-text-token="label-md">
+            12 de 31 días completados (39%)
+          </span>
+        </div>
+
+        <div class="w-full h-2.5 rounded-full bg-light-surface-muted overflow-hidden" role="progressbar" aria-valuenow="39" aria-valuemin="0" aria-valuemax="100" aria-label="12 de 31 días completados">
+          <div class="h-full rounded-full bg-vibrant-emerald-olive-hover w-[39%]"></div>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm pt-gutter-xs">
+          <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-DEFAULT bg-vibrant-emerald-olive-hover text-light-surface-card font-label text-label-lg border-b-2 border-light-on-primary-container active:translate-y-px transition-transform duration-state-change">
+            <span data-design-text-token="label-lg">Continuar Día 13</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+          </button>
+
+          <div class="flex items-center justify-center gap-gutter-lg">
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs font-label text-label-md text-light-text-secondary hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">pause_circle</span>
+              <span data-design-text-token="label-md">Pausar</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs font-label text-label-md text-light-text-secondary hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+              <span data-design-text-token="label-md">Reiniciar</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 3. Visual Journey Timeline ("Recorrido del plan") -->
+    <main class="px-page-margin pt-section flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">
+        Recorrido del plan
+      </h2>
+
+      <div class="relative flex flex-col gap-gutter-md">
+        <!-- Vertical connector track -->
+        <div class="absolute left-5 top-5 bottom-5 w-0.5 bg-light-outline" aria-hidden="true"></div>
+
+        <!-- Node 11: Completed -->
+        <div class="relative flex items-center gap-gutter-md">
+          <div class="relative z-10 w-10 h-10 rounded-full bg-vibrant-emerald-olive-hover text-light-surface-card flex items-center justify-center shrink-0 ring-4 ring-light-surface">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check</span>
+          </div>
+          <article class="flex-1 rounded-lg bg-light-surface-card border border-light-outline px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">
+              Día 11 · Proverbios 11
+            </span>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">
+              Completado
+            </span>
+          </article>
+        </div>
+
+        <!-- Node 12: Completed -->
+        <div class="relative flex items-center gap-gutter-md">
+          <div class="relative z-10 w-10 h-10 rounded-full bg-vibrant-emerald-olive-hover text-light-surface-card flex items-center justify-center shrink-0 ring-4 ring-light-surface">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check</span>
+          </div>
+          <article class="flex-1 rounded-lg bg-light-surface-card border border-light-outline px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">
+              Día 12 · Proverbios 12
+            </span>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">
+              Completado
+            </span>
+          </article>
+        </div>
+
+        <!-- Node 13: Current Day (Highlighted) -->
+        <div class="relative flex items-start gap-gutter-md">
+          <div class="relative z-10 w-10 h-10 rounded-full bg-light-secondary text-light-on-secondary font-label text-label-lg tabular-nums flex items-center justify-center shrink-0 ring-4 ring-light-secondary-container mt-gutter-md">
+            13
+          </div>
+          <article class="flex-1 rounded-lg bg-light-surface-card border-2 border-vibrant-emerald-olive-hover shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-xs flex-wrap">
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+                Día 13 · Hoy
+              </span>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+                Proverbios 13
+              </span>
+            </div>
+            <h3 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">
+              Palabras que edifican
+            </h3>
+            <p class="font-body text-body-sm text-light-text-secondary italic text-pretty" data-design-text-token="body-sm">
+              “El que guarda su boca guarda su alma; mas el que mucho abre sus labios tendrá calamidad.”
+            </p>
+            <button type="button" class="w-full mt-gutter-xs inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-DEFAULT bg-vibrant-emerald-olive-hover text-light-surface-card font-label text-label-md border-b-2 border-light-on-primary-container active:translate-y-px transition-transform duration-state-change">
+              <span data-design-text-token="label-md">Leer ahora</span>
+            </button>
+          </article>
+        </div>
+
+        <!-- Node 14: Upcoming -->
+        <div class="relative flex items-center gap-gutter-md">
+          <div class="relative z-10 w-10 h-10 rounded-full bg-light-surface-muted text-light-text-secondary border border-light-outline font-label text-label-md tabular-nums flex items-center justify-center shrink-0 ring-4 ring-light-surface">
+            14
+          </div>
+          <article class="flex-1 rounded-lg bg-light-surface-muted/70 border border-light-outline px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-lg text-light-text-secondary tabular-nums" data-design-text-token="label-lg">
+              Día 14 · Proverbios 14
+            </span>
+          </article>
+        </div>
+
+        <!-- Node 15: Milestone -->
+        <div class="relative flex items-center gap-gutter-md">
+          <div class="relative z-10 w-10 h-10 rounded-full bg-light-secondary-container text-light-on-secondary-container border border-light-secondary/40 flex items-center justify-center shrink-0 ring-4 ring-light-surface">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+          </div>
+          <article class="flex-1 rounded-lg bg-light-secondary-container/45 border border-light-secondary/35 px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-lg text-light-on-secondary-container tabular-nums" data-design-text-token="label-lg">
+              15 · Mitad del plan
+            </span>
+          </article>
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+
+
+</body></html>

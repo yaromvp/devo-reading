@@ -1,0 +1,375 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lector Bíblico — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&amp;family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-secondary-container selection:text-dark-on-surface">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-dark-surface relative pb-44" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Minimal Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-dark-surface border-b border-dark-outline px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-xs">
+      <!-- Left: Back arrow -->
+      <button type="button" aria-label="Volver a Mi Biblia" class="w-11 h-11 rounded-full flex items-center justify-center text-dark-on-surface hover:bg-dark-surface-muted transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <!-- Center: Book/Chapter Pill Selector + Translation Pill -->
+      <div class="flex items-center gap-gutter-xs min-w-0">
+        <button type="button" aria-label="Cambiar libro o capítulo" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-dark-surface-card border border-dark-outline text-dark-on-surface font-label text-label-lg hover:bg-dark-surface-muted transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Salmos 23</span>
+          <span class="material-symbols-outlined text-title-md text-dark-text-secondary" aria-hidden="true">expand_more</span>
+        </button>
+
+        <button type="button" aria-label="Cambiar traducción bíblica" class="inline-flex items-center px-gutter-sm py-gutter-sm rounded-full bg-dark-surface-muted text-dark-on-surface-muted font-label text-label-sm hover:text-dark-on-surface transition-colors duration-state-change shrink-0">
+          <span data-design-text-token="label-sm">RVR1960</span>
+        </button>
+      </div>
+
+      <!-- Right: Typography Settings + Offline Cached Badge -->
+      <div class="flex items-center gap-gutter-xs shrink-0">
+        <button type="button" aria-label="Ajustes de tipografía" class="w-10 h-10 rounded-full flex items-center justify-center text-dark-on-surface hover:bg-dark-surface-muted font-serif text-title-md transition-colors duration-state-change">
+          <span data-design-text-token="title-md">Aa</span>
+        </button>
+
+        <span title="Capítulo disponible sin conexión" aria-label="Disponible sin conexión" class="w-8 h-8 rounded-full bg-dark-primary-container text-dark-on-primary-container flex items-center justify-center">
+          <span class="material-symbols-outlined text-body-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">cloud_done</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- 2. Clean Reading Canvas -->
+    <main class="px-gutter-xl pt-section pb-gutter-xl flex flex-col gap-gutter-lg">
+      <!-- Chapter Heading -->
+      <header class="flex flex-col gap-gutter-xs pb-gutter-sm border-b border-dark-outline-variant">
+        <h1 class="font-headline text-display-lg-mobile text-dark-on-surface text-balance" data-design-text-token="display-lg-mobile">
+          Salmos 23
+        </h1>
+        <p class="font-serif italic text-title-lg text-dark-text-secondary text-pretty" data-design-text-token="title-lg">
+          Jehová es mi pastor
+        </p>
+      </header>
+
+      <!-- Numbered Verses -->
+      <article aria-label="Texto del capítulo Salmos 23" class="flex flex-col gap-gutter-md">
+        <p role="button" tabindex="0" data-verse="1" aria-pressed="true" onclick="toggleVerse(1)" onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();toggleVerse(1);}" class="verse-item cursor-pointer rounded-sm px-gutter-sm py-gutter-xs bg-dark-secondary-container text-dark-on-surface font-serif text-reading-verse text-pretty transition-colors duration-state-change">
+          <sup class="font-label text-label-sm text-dark-secondary mr-gutter-xs tabular-nums" data-design-text-token="label-sm">1</sup><span data-design-text-token="reading-verse">Jehová es mi pastor; nada me faltará.</span>
+        </p>
+
+        <p role="button" tabindex="0" data-verse="2" aria-pressed="true" onclick="toggleVerse(2)" onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();toggleVerse(2);}" class="verse-item cursor-pointer rounded-sm px-gutter-sm py-gutter-xs bg-dark-secondary-container text-dark-on-surface font-serif text-reading-verse text-pretty transition-colors duration-state-change">
+          <sup class="font-label text-label-sm text-dark-secondary mr-gutter-xs tabular-nums" data-design-text-token="label-sm">2</sup><span data-design-text-token="reading-verse">En lugares de delicados pastos me hará descansar; junto a aguas de reposo me pastoreará.</span>
+        </p>
+
+        <p role="button" tabindex="0" data-verse="3" aria-pressed="false" onclick="toggleVerse(3)" onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();toggleVerse(3);}" class="verse-item cursor-pointer rounded-sm px-gutter-sm py-gutter-xs text-dark-on-surface font-serif text-reading-verse text-pretty transition-colors duration-state-change">
+          <sup class="font-label text-label-sm text-dark-text-secondary mr-gutter-xs tabular-nums" data-design-text-token="label-sm">3</sup><span data-design-text-token="reading-verse">Confortará mi alma; me guiará por sendas de justicia por amor de su nombre.</span>
+        </p>
+
+        <p role="button" tabindex="0" data-verse="4" aria-pressed="false" onclick="toggleVerse(4)" onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();toggleVerse(4);}" class="verse-item cursor-pointer rounded-sm px-gutter-sm py-gutter-xs text-dark-on-surface font-serif text-reading-verse text-pretty transition-colors duration-state-change">
+          <sup class="font-label text-label-sm text-dark-text-secondary mr-gutter-xs tabular-nums" data-design-text-token="label-sm">4</sup><span data-design-text-token="reading-verse">Aunque ande en valle de sombra de muerte, no temeré mal alguno, porque tú estarás conmigo; tu vara y tu cayado me infundirán aliento.</span>
+        </p>
+
+        <p role="button" tabindex="0" data-verse="5" aria-pressed="false" onclick="toggleVerse(5)" onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();toggleVerse(5);}" class="verse-item cursor-pointer rounded-sm px-gutter-sm py-gutter-xs text-dark-on-surface font-serif text-reading-verse text-pretty transition-colors duration-state-change">
+          <sup class="font-label text-label-sm text-dark-text-secondary mr-gutter-xs tabular-nums" data-design-text-token="label-sm">5</sup><span data-design-text-token="reading-verse">Aderezas mesa delante de mí en presencia de mis angustiadores; unges mi cabeza con aceite; mi copa está rebosando.</span>
+        </p>
+
+        <p role="button" tabindex="0" data-verse="6" aria-pressed="false" onclick="toggleVerse(6)" onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();toggleVerse(6);}" class="verse-item cursor-pointer rounded-sm px-gutter-sm py-gutter-xs text-dark-on-surface font-serif text-reading-verse text-pretty transition-colors duration-state-change">
+          <sup class="font-label text-label-sm text-dark-text-secondary mr-gutter-xs tabular-nums" data-design-text-token="label-sm">6</sup><span data-design-text-token="reading-verse">Ciertamente el bien y la misericordia me seguirán todos los días de mi vida, y en la casa de Jehová moraré por largos días.</span>
+        </p>
+      </article>
+    </main>
+
+    <!-- 3. Floating Contextual Verse Action Bar -->
+    <aside id="verse-action-bar" aria-label="Acciones para versículos seleccionados" class="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[358px] z-30 rounded-lg bg-dark-surface-card border border-dark-outline shadow-lg px-gutter-md py-gutter-sm flex flex-col gap-gutter-sm transition-opacity duration-surface-enter">
+      <div class="flex items-center justify-between px-gutter-xs">
+        <span id="selected-label" class="font-label text-label-md text-dark-on-surface tabular-nums" data-design-text-token="label-md">
+          Salmos 23:1–2
+        </span>
+        <button type="button" onclick="clearSelection()" aria-label="Quitar selección" class="w-7 h-7 rounded-full flex items-center justify-center text-dark-text-secondary hover:bg-dark-surface-muted transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-gutter-sm">
+        <button type="button" onclick="triggerFeedback(&#39;Versículos copiados&#39;)" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-xs rounded bg-dark-surface-muted text-dark-on-surface hover:bg-dark-outline transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg text-dark-text-secondary" aria-hidden="true">content_copy</span>
+          <span class="font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">Copiar</span>
+        </button>
+
+        <button type="button" onclick="triggerFeedback(&#39;Cita lista para tu SOAP&#39;)" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-xs rounded bg-dark-secondary-container text-dark-secondary hover:opacity-90 transition-opacity duration-state-change">
+          <span class="material-symbols-outlined text-title-lg text-dark-secondary" aria-hidden="true">edit_note</span>
+          <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">Citar en SOAP</span>
+        </button>
+
+        <button type="button" onclick="triggerFeedback(&#39;Añadido a tu oración&#39;)" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-sm px-gutter-xs rounded bg-dark-coral-container text-dark-coral hover:opacity-90 transition-opacity duration-state-change">
+          <span class="material-symbols-outlined text-title-lg text-dark-coral" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+          <span class="font-label text-label-sm text-dark-coral" data-design-text-token="label-sm">Orar esto</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 4. Bottom Chapter Navigation & Completion Footer -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-dark-surface border-t border-dark-outline px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded text-dark-text-secondary hover:bg-dark-surface-muted font-label text-label-md transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_left</span>
+        <span data-design-text-token="label-md">Cap. 22</span>
+      </button>
+
+      <button type="button" id="mark-read-btn" onclick="toggleRead()" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-dark-primary text-dark-on-primary border-b-2 border-vibrant-emerald-olive-hover font-label text-label-lg transition-transform duration-state-change active:translate-y-0.5">
+        <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span id="mark-read-text" data-design-text-token="label-lg">Marcar leído</span>
+      </button>
+
+      <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded text-dark-text-secondary hover:bg-dark-surface-muted font-label text-label-md transition-colors duration-state-change shrink-0">
+        <span data-design-text-token="label-md">Cap. 24</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    const selectedVerses = new Set([1, 2]);
+    let isRead = false;
+
+    function formatRange(nums) {
+      if (nums.length === 0) return '';
+      const sorted = [...nums].sort((a, b) => a - b);
+      const parts = [];
+      let start = sorted[0];
+      let end = sorted[0];
+      for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i] === end + 1) {
+          end = sorted[i];
+        } else {
+          parts.push(start === end ? `${start}` : `${start}–${end}`);
+          start = end = sorted[i];
+        }
+      }
+      parts.push(start === end ? `${start}` : `${start}–${end}`);
+      return `Salmos 23:${parts.join(', ')}`;
+    }
+
+    function updateSelectionUI() {
+      document.querySelectorAll('.verse-item').forEach((el) => {
+        const v = Number(el.dataset.verse);
+        const sup = el.querySelector('sup');
+        if (selectedVerses.has(v)) {
+          el.classList.add('bg-dark-secondary-container');
+          el.setAttribute('aria-pressed', 'true');
+          sup.classList.remove('text-dark-text-secondary');
+          sup.classList.add('text-dark-secondary');
+        } else {
+          el.classList.remove('bg-dark-secondary-container');
+          el.setAttribute('aria-pressed', 'false');
+          sup.classList.remove('text-dark-secondary');
+          sup.classList.add('text-dark-text-secondary');
+        }
+      });
+
+      const bar = document.getElementById('verse-action-bar');
+      const label = document.getElementById('selected-label');
+      if (selectedVerses.size === 0) {
+        bar.classList.add('hidden');
+      } else {
+        bar.classList.remove('hidden');
+        label.textContent = formatRange([...selectedVerses]);
+      }
+    }
+
+    function toggleVerse(num) {
+      if (selectedVerses.has(num)) {
+        selectedVerses.delete(num);
+      } else {
+        selectedVerses.add(num);
+      }
+      updateSelectionUI();
+    }
+
+    function clearSelection() {
+      selectedVerses.clear();
+      updateSelectionUI();
+    }
+
+    function triggerFeedback(msg) {
+      const label = document.getElementById('selected-label');
+      const original = label.textContent;
+      label.textContent = msg;
+      setTimeout(() => {
+        if (selectedVerses.size > 0) {
+          label.textContent = formatRange([...selectedVerses]);
+        } else {
+          label.textContent = original;
+        }
+      }, 1400);
+    }
+
+    function toggleRead() {
+      isRead = !isRead;
+      const text = document.getElementById('mark-read-text');
+      const btn = document.getElementById('mark-read-btn');
+      if (isRead) {
+        text.textContent = 'Capítulo leído';
+        btn.classList.remove('bg-dark-primary', 'text-dark-on-primary');
+        btn.classList.add('bg-dark-primary-container', 'text-dark-on-primary-container');
+      } else {
+        text.textContent = 'Marcar leído';
+        btn.classList.add('bg-dark-primary', 'text-dark-on-primary');
+        btn.classList.remove('bg-dark-primary-container', 'text-dark-on-primary-container');
+      }
+    }
+  </script>
+
+
+</body></html>

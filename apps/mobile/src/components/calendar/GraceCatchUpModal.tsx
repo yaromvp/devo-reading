@@ -19,6 +19,7 @@ import {
 } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 import { confirmAction } from '@/utils/confirmDialog';
 
 const PAGE_SIZE = 7;
@@ -116,25 +117,28 @@ export function GraceCatchUpModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
-          {/* Cabecera */}
-          <View style={styles.header}>
-            <View style={styles.headerTitleRow}>
-              <View style={styles.headerIcon}>
-                <Ionicons name="heart" size={18} color={colors.graceText} />
+          {/* Cabecera serena estilo Stitch (Modo Gracia) */}
+          <View style={styles.graceHeaderBanner}>
+            <View style={styles.handleBar} />
+            <View style={styles.header}>
+              <View style={styles.headerTitleRow}>
+                <View style={styles.headerIcon}>
+                  <Ionicons name="leaf-outline" size={20} color={colors.graceText} />
+                </View>
+                <View style={styles.headerTextBlock}>
+                  <Text style={styles.title}>Ponte al día sin culpa</Text>
+                  <Text style={styles.subtitle}>Modo Gracia · Cero penalización</Text>
+                </View>
               </View>
-              <View style={styles.headerTextBlock}>
-                <Text style={styles.title}>Modo Gracia</Text>
-                <Text style={styles.subtitle}>Retoma tu plan con paz y sin frustración</Text>
-              </View>
+              <Pressable
+                style={styles.closeBtn}
+                onPress={onClose}
+                hitSlop={8}
+                accessibilityLabel="Cerrar"
+              >
+                <Ionicons name="close" size={20} color={colors.graceText} />
+              </Pressable>
             </View>
-            <Pressable
-              style={styles.closeBtn}
-              onPress={onClose}
-              hitSlop={8}
-              accessibilityLabel="Cerrar"
-            >
-              <Ionicons name="close" size={20} color={colors.textPrimary} />
-            </Pressable>
           </View>
 
           {feedback ? (
@@ -243,16 +247,17 @@ export function GraceCatchUpModal({
                 </Text>
               </View>
 
-              {/* Opción B: Reajustar calendario sin culpa */}
+              {/* Opción recomendada: Reprogramar calendario sin culpa */}
               <View style={styles.rescheduleCard}>
                 <View style={styles.rescheduleTextBlock}>
-                  <Text style={styles.rescheduleTitle}>
-                    Opción rápida: Reajustar calendario con Gracia
-                  </Text>
+                  <View style={styles.rescheduleTitleRow}>
+                    <Text style={styles.rescheduleTitle}>Reprogramar mi plan desde hoy</Text>
+                    <View style={styles.recommendedPill}>
+                      <Text style={styles.recommendedPillText}>Recomendado</Text>
+                    </View>
+                  </View>
                   <Text style={styles.rescheduleDesc}>
-                    ¿Prefieres seguir desde el Día {currentPlanState.enrollment.current_day} hoy sin
-                    acumular atrasos? Ajustamos la fecha de inicio manteniendo intacto todo lo que ya
-                    leíste.
+                    Ajusta tu calendario suavemente desde hoy (Día {currentPlanState.enrollment.current_day}), sin perder tu racha ni lo que ya leíste.
                   </Text>
                 </View>
 
@@ -427,10 +432,25 @@ function createStyles(colors: ThemeColors) {
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       maxHeight: '88%',
-      paddingTop: 16,
-      paddingHorizontal: 16,
+      overflow: 'hidden',
       paddingBottom: 20,
       gap: 12,
+    },
+    graceHeaderBanner: {
+      backgroundColor: colors.graceLight,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.graceBorder,
+      paddingTop: 10,
+      paddingHorizontal: 16,
+      paddingBottom: 14,
+      gap: 10,
+    },
+    handleBar: {
+      alignSelf: 'center',
+      width: 40,
+      height: 4,
+      borderRadius: 999,
+      backgroundColor: colors.graceBorder,
     },
     header: {
       flexDirection: 'row',
@@ -441,28 +461,50 @@ function createStyles(colors: ThemeColors) {
     headerTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
+      gap: 12,
       flex: 1,
     },
     headerIcon: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      backgroundColor: colors.graceLight,
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
     headerTextBlock: {
       flex: 1,
+      gap: 2,
     },
     title: {
-      fontSize: 18,
-      fontWeight: '800',
-      color: colors.textPrimary,
+      fontFamily: Fonts.headingBold,
+      fontSize: 19,
+      fontWeight: '700',
+      color: colors.graceText,
     },
     subtitle: {
-      fontSize: 12,
-      color: colors.textSecondary,
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 12.5,
+      color: colors.graceText,
+    },
+    rescheduleTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    recommendedPill: {
+      backgroundColor: colors.graceLight,
+      borderRadius: 999,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+    },
+    recommendedPillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.graceText,
     },
     closeBtn: {
       width: 34,
@@ -476,6 +518,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
+      marginHorizontal: 16,
       padding: 10,
       borderRadius: 10,
       borderWidth: 1,
@@ -534,6 +577,7 @@ function createStyles(colors: ThemeColors) {
       flexGrow: 0,
     },
     scrollContent: {
+      paddingHorizontal: 16,
       gap: 14,
       paddingBottom: 16,
     },

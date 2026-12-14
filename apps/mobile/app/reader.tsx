@@ -61,6 +61,7 @@ import {
   logFreeReadingVerseRanges,
 } from '@/services/readingService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 function getSingleParam(value?: string | string[]): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -1200,31 +1201,23 @@ export default function BibleReaderScreen() {
         />
       )}
 
-      {/* Barra flotante de acciones para versículos seleccionados */}
+      {/* Barra flotante contextual estilo Stitch para versículos seleccionados */}
       {selectedVerses.length > 0 ? (
         <View
           style={[
-            styles.selectionBar,
-            { backgroundColor: palette.surface, borderTopColor: palette.border },
+            styles.selectionCard,
+            { backgroundColor: palette.surface, borderColor: palette.border },
           ]}
         >
           <View style={styles.selectionTopRow}>
             <Text style={[styles.selectionRefText, { color: palette.textPrimary }]}>
-              {selectedRefLabel} ({selectedVerses.length}{' '}
-              {selectedVerses.length === 1 ? 'versículo' : 'versículos'})
+              {selectedRefLabel}
             </Text>
-            <Pressable onPress={() => setSelectedVerseNumbers([])} hitSlop={8}>
-              <Text style={[styles.clearSelectionText, { color: palette.textSecondary }]}>
-                Limpiar
-              </Text>
-            </Pressable>
-          </View>
-          <View style={styles.selectionActionsStack}>
-            {/* Fila 1: 2 acciones principales */}
-            <View style={styles.selectionActionsRow}>
+
+            <View style={styles.selectionTopRight}>
               <Pressable
                 style={[
-                  styles.selActionBtn,
+                  styles.selMarkPill,
                   allSelectedVersesReadToday
                     ? styles.selActionReadDone
                     : styles.selActionMarkRead,
@@ -1240,7 +1233,7 @@ export default function BibleReaderScreen() {
                 }
               >
                 {markingSelectedVerses ? (
-                  <ActivityIndicator size="small" color={colors.success} />
+                  <ActivityIndicator size="small" color={colors.primaryText} />
                 ) : (
                   <Ionicons
                     name={
@@ -1248,142 +1241,139 @@ export default function BibleReaderScreen() {
                         ? 'checkmark-done-circle'
                         : 'checkmark-circle-outline'
                     }
-                    size={16}
-                    color={colors.success}
+                    size={14}
+                    color={colors.primaryText}
                   />
                 )}
-                <Text style={styles.selActionMarkReadText} numberOfLines={1}>
-                  {markingSelectedVerses
-                    ? 'Guardando...'
-                    : allSelectedVersesReadToday
-                      ? 'Ya leído'
-                      : 'Marcar leído'}
+                <Text style={styles.selMarkPillText} numberOfLines={1}>
+                  {allSelectedVersesReadToday ? 'Leído' : 'Marcar leído'}
                 </Text>
               </Pressable>
 
               <Pressable
-                style={[styles.selActionBtn, styles.selActionPrimary]}
-                onPress={handleCiteInSoap}
-                accessibilityRole="button"
-                accessibilityLabel={`Citar ${selectedRefLabel} en SOAP`}
+                onPress={() => setSelectedVerseNumbers([])}
+                hitSlop={8}
+                accessibilityLabel="Limpiar selección"
               >
-                <Ionicons name="create-outline" size={16} color={colors.onPrimary} />
-                <Text style={styles.selActionPrimaryText} numberOfLines={1}>
-                  Citar en SOAP
-                </Text>
-              </Pressable>
-            </View>
-
-            {/* Fila 2: 2 acciones secundarias */}
-            <View style={styles.selectionActionsRow}>
-              <Pressable
-                style={[
-                  styles.selActionBtn,
-                  styles.selActionSecondary,
-                  { backgroundColor: palette.surfaceMuted },
-                ]}
-                onPress={() => void handleCopySelection()}
-                accessibilityRole="button"
-                accessibilityLabel={`Copiar ${selectedRefLabel}`}
-              >
-                <Ionicons name="copy-outline" size={15} color={palette.textPrimary} />
-                <Text style={[styles.selActionText, { color: palette.textPrimary }]}>Copiar</Text>
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.selActionBtn,
-                  styles.selActionSecondary,
-                  { backgroundColor: palette.surfaceMuted },
-                ]}
-                onPress={handleSendToPrayer}
-                accessibilityRole="button"
-                accessibilityLabel={`Crear petición de oración con ${selectedRefLabel}`}
-              >
-                <Ionicons name="heart-outline" size={15} color={palette.accent} />
-                <Text style={[styles.selActionText, { color: palette.accent }]}>Oración</Text>
+                <Ionicons name="close" size={20} color={palette.textSecondary} />
               </Pressable>
             </View>
           </View>
+
+          <View style={styles.selectionTilesRow}>
+            <Pressable
+              style={[styles.selTile, { backgroundColor: palette.surfaceMuted }]}
+              onPress={() => void handleCopySelection()}
+              accessibilityRole="button"
+              accessibilityLabel={`Copiar ${selectedRefLabel}`}
+            >
+              <Ionicons name="copy-outline" size={19} color={palette.textPrimary} />
+              <Text style={[styles.selTileText, { color: palette.textPrimary }]}>Copiar</Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.selTile, { backgroundColor: colors.accentSoft }]}
+              onPress={handleCiteInSoap}
+              accessibilityRole="button"
+              accessibilityLabel={`Citar ${selectedRefLabel} en SOAP`}
+            >
+              <Ionicons name="create-outline" size={19} color={colors.accentText} />
+              <Text style={[styles.selTileText, { color: colors.accentText }]}>
+                Citar en SOAP
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.selTile, { backgroundColor: colors.prayerSoft }]}
+              onPress={handleSendToPrayer}
+              accessibilityRole="button"
+              accessibilityLabel={`Crear petición de oración con ${selectedRefLabel}`}
+            >
+              <Ionicons name="heart" size={19} color={colors.prayerText} />
+              <Text style={[styles.selTileText, { color: colors.prayerText }]}>Orar esto</Text>
+            </Pressable>
+          </View>
         </View>
-      ) : (
-        /* Barra inferior: navegación de capítulos + marcar como leído */
-        <View
-          style={[
-            styles.bottomBar,
-            { backgroundColor: palette.surface, borderTopColor: palette.border },
-          ]}
+      ) : null}
+
+      {/* Barra inferior: navegación de capítulos + marcar como leído */}
+      <View
+        style={[
+          styles.bottomBar,
+          { backgroundColor: palette.surface, borderTopColor: palette.border },
+        ]}
+      >
+        <Pressable
+          style={[styles.chapterNavTextBtn, !prevChapter && styles.navBtnDisabled]}
+          disabled={!prevChapter}
+          onPress={() =>
+            prevChapter && handleNavigateChapter(prevChapter.bookCode, prevChapter.chapter)
+          }
+          accessibilityLabel="Capítulo anterior"
         >
-          <Pressable
-            style={[
-              styles.navBtn,
-              { backgroundColor: palette.surfaceMuted },
-              !prevChapter && styles.navBtnDisabled,
-            ]}
-            disabled={!prevChapter}
-            onPress={() =>
-              prevChapter && handleNavigateChapter(prevChapter.bookCode, prevChapter.chapter)
-            }
-            accessibilityLabel="Capítulo anterior"
-          >
-            <Ionicons name="chevron-back" size={18} color={palette.textPrimary} />
-          </Pressable>
+          <Ionicons name="chevron-back" size={16} color={palette.textSecondary} />
+          <Text style={[styles.chapterNavLabel, { color: palette.textSecondary }]} numberOfLines={1}>
+            {prevChapter ? `Cap. ${prevChapter.chapter}` : 'Inicio'}
+          </Text>
+        </Pressable>
 
-          <Pressable
-            style={[
-              styles.markReadBtn,
-              isMarkedReadToday
-                ? styles.markReadBtnDone
-                : { backgroundColor: colors.primary },
-              markingRead && styles.navBtnDisabled,
-            ]}
-            disabled={markingRead || isMarkedReadToday || !userId}
-            onPress={() => void handleMarkChapterAsRead()}
-          >
-            {markingRead ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : (
-              <>
-                <Ionicons
-                  name={isMarkedReadToday ? 'checkmark-done-circle' : 'checkmark-circle-outline'}
-                  size={18}
-                  color={isMarkedReadToday ? colors.success : colors.onPrimary}
-                />
-                <Text
-                  style={[
-                    styles.markReadBtnText,
-                    isMarkedReadToday && styles.markReadBtnTextDone,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {isActivePlanTarget && isPlanTargetCompleted
-                    ? 'Completado en tu plan'
-                    : isActivePlanTarget
-                      ? 'Completar en mi plan'
-                      : isMarkedReadToday
-                        ? 'Leído hoy'
-                        : 'Marcar capítulo leído'}
-                </Text>
-              </>
-            )}
-          </Pressable>
+        <Pressable
+          style={[
+            styles.markReadBtn,
+            isMarkedReadToday
+              ? styles.markReadBtnDone
+              : {
+                  backgroundColor: colors.primary,
+                  borderBottomWidth: 2,
+                  borderBottomColor: colors.primaryDark,
+                },
+            markingRead && styles.navBtnDisabled,
+          ]}
+          disabled={markingRead || isMarkedReadToday || !userId}
+          onPress={() => void handleMarkChapterAsRead()}
+        >
+          {markingRead ? (
+            <ActivityIndicator size="small" color={colors.onPrimary} />
+          ) : (
+            <>
+              <Ionicons
+                name={isMarkedReadToday ? 'checkmark-done-circle' : 'checkmark-circle'}
+                size={18}
+                color={isMarkedReadToday ? colors.primaryText : colors.onPrimary}
+              />
+              <Text
+                style={[
+                  styles.markReadBtnText,
+                  isMarkedReadToday && styles.markReadBtnTextDone,
+                ]}
+                numberOfLines={1}
+              >
+                {isActivePlanTarget && isPlanTargetCompleted
+                  ? 'Leído'
+                  : isActivePlanTarget
+                    ? 'Completar día'
+                    : isMarkedReadToday
+                      ? 'Leído hoy'
+                      : 'Marcar leído'}
+              </Text>
+            </>
+          )}
+        </Pressable>
 
-          <Pressable
-            style={[
-              styles.navBtn,
-              { backgroundColor: palette.surfaceMuted },
-              !nextChapter && styles.navBtnDisabled,
-            ]}
-            disabled={!nextChapter}
-            onPress={() =>
-              nextChapter && handleNavigateChapter(nextChapter.bookCode, nextChapter.chapter)
-            }
-            accessibilityLabel="Capítulo siguiente"
-          >
-            <Ionicons name="chevron-forward" size={18} color={palette.textPrimary} />
-          </Pressable>
-        </View>
-      )}
+        <Pressable
+          style={[styles.chapterNavTextBtn, !nextChapter && styles.navBtnDisabled]}
+          disabled={!nextChapter}
+          onPress={() =>
+            nextChapter && handleNavigateChapter(nextChapter.bookCode, nextChapter.chapter)
+          }
+          accessibilityLabel="Capítulo siguiente"
+        >
+          <Text style={[styles.chapterNavLabel, { color: palette.textSecondary }]} numberOfLines={1}>
+            {nextChapter ? `Cap. ${nextChapter.chapter}` : 'Fin'}
+          </Text>
+          <Ionicons name="chevron-forward" size={16} color={palette.textSecondary} />
+        </Pressable>
+      </View>
 
       {/* Modal Ajustes del Lector */}
       <ReaderSettingsSheet
@@ -1726,44 +1716,81 @@ function createStyles(colors: ThemeColors) {
       fontSize: 11,
       textAlign: 'center',
     },
-    selectionBar: {
-      borderTopWidth: 1,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      gap: 10,
+    selectionCard: {
+      marginHorizontal: 14,
+      marginBottom: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      padding: 14,
+      gap: 12,
+      elevation: 4,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.12,
+      shadowRadius: 8,
     },
     selectionTopRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: 8,
+    },
+    selectionTopRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
     },
     selectionRefText: {
-      fontSize: 13,
+      fontFamily: Fonts.bodyBold,
+      fontSize: 13.5,
       fontWeight: '700',
     },
-    clearSelectionText: {
-      fontSize: 12,
-      fontWeight: '600',
+    selMarkPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
     },
-    selectionActionsStack: {
-      gap: 7,
+    selMarkPillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: colors.primaryText,
     },
-    selectionActionsRow: {
+    selectionTilesRow: {
       flexDirection: 'row',
       gap: 8,
     },
-    selActionBtn: {
+    selTile: {
       flex: 1,
-      flexDirection: 'row',
+      borderRadius: 14,
+      paddingVertical: 12,
+      paddingHorizontal: 6,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 10,
-      paddingHorizontal: 10,
-      borderRadius: 11,
+      gap: 5,
     },
-    selActionSecondary: {
+    selTileText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11.5,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    chapterNavTextBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
       paddingVertical: 8,
+      paddingHorizontal: 6,
+      minWidth: 74,
+      justifyContent: 'center',
+    },
+    chapterNavLabel: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 13,
+      fontWeight: '600',
     },
     selActionMarkRead: {
       backgroundColor: colors.successSoft,

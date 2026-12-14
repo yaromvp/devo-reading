@@ -30,6 +30,7 @@ import {
   fetchExportSourceData,
 } from '@/services/exportService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 interface JournalExportModalProps {
   visible: boolean;
@@ -88,6 +89,7 @@ export function JournalExportModal({
   const [prayers, setPrayers] = useState<PrayerRequest[]>([]);
   const [fromCache, setFromCache] = useState(false);
   const [loadingSource, setLoadingSource] = useState(false);
+  const [selectedFormat, setSelectedFormat] = useState<'md' | 'pdf'>('md');
   const [exportingFormat, setExportingFormat] = useState<'pdf' | 'md' | 'copy' | null>(null);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error' | 'info';
@@ -214,14 +216,19 @@ export function JournalExportModal({
     >
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Text style={styles.title}>Exportar Diario Espiritual</Text>
-            <Text style={styles.subtitle}>
-              Genera un respaldo privado de tus reflexiones SOAP y peticiones en PDF o Markdown.
-            </Text>
+          <View style={styles.headerLeft}>
+            <View style={styles.bookIconCircle}>
+              <Ionicons name="book" size={20} color={colors.accentText} />
+            </View>
+            <View style={styles.headerText}>
+              <Text style={styles.title}>Respalda tu caminar espiritual</Text>
+              <Text style={styles.subtitle}>
+                Elige qué incluir y el formato de descarga
+              </Text>
+            </View>
           </View>
           <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={8}>
-            <Ionicons name="close" size={22} color={colors.textPrimary} />
+            <Ionicons name="close" size={20} color={colors.textSecondary} />
           </Pressable>
         </View>
 
@@ -435,34 +442,69 @@ export function JournalExportModal({
             </View>
           ) : null}
 
-          {/* Botones de exportación */}
+          {/* Selector visual de formato + CTA principal estilo Stitch */}
           <View style={styles.actionsBlock}>
+            <View style={styles.formatCardsRow}>
+              <Pressable
+                style={[
+                  styles.formatCard,
+                  selectedFormat === 'md' && styles.formatCardActive,
+                ]}
+                onPress={() => setSelectedFormat('md')}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: selectedFormat === 'md' }}
+              >
+                <Ionicons
+                  name="document-text-outline"
+                  size={22}
+                  color={selectedFormat === 'md' ? colors.primaryText : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.formatCardText,
+                    selectedFormat === 'md' && styles.formatCardTextActive,
+                  ]}
+                >
+                  Documento Markdown
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.formatCard,
+                  selectedFormat === 'pdf' && styles.formatCardActive,
+                ]}
+                onPress={() => setSelectedFormat('pdf')}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: selectedFormat === 'pdf' }}
+              >
+                <Ionicons
+                  name="print-outline"
+                  size={22}
+                  color={selectedFormat === 'pdf' ? colors.primaryText : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.formatCardText,
+                    selectedFormat === 'pdf' && styles.formatCardTextActive,
+                  ]}
+                >
+                  Imprimir / PDF
+                </Text>
+              </Pressable>
+            </View>
+
             <Pressable
               style={[styles.primaryBtn, !canExport && styles.btnDisabled]}
               disabled={!canExport}
-              onPress={() => void handleExport('pdf')}
+              onPress={() => void handleExport(selectedFormat)}
             >
-              {exportingFormat === 'pdf' ? (
+              {exportingFormat === selectedFormat ? (
                 <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <>
-                  <Ionicons name="document-outline" size={18} color={colors.onPrimary} />
-                  <Text style={styles.primaryBtnText}>Exportar como PDF</Text>
-                </>
-              )}
-            </Pressable>
-
-            <Pressable
-              style={[styles.secondaryBtn, !canExport && styles.btnDisabled]}
-              disabled={!canExport}
-              onPress={() => void handleExport('md')}
-            >
-              {exportingFormat === 'md' ? (
-                <ActivityIndicator color={colors.primaryText} />
-              ) : (
-                <>
-                  <Ionicons name="download-outline" size={18} color={colors.primaryText} />
-                  <Text style={styles.secondaryBtnText}>Exportar Markdown (.md)</Text>
+                  <Ionicons name="download-outline" size={18} color={colors.onPrimary} />
+                  <Text style={styles.primaryBtnText}>Generar exportación</Text>
                 </>
               )}
             </Pressable>
@@ -511,6 +553,52 @@ function createStyles(colors: ThemeColors) {
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
       gap: 12,
+    },
+    headerLeft: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    bookIconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    formatCardsRow: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    formatCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      paddingVertical: 16,
+      paddingHorizontal: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    formatCardActive: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primary,
+    },
+    formatCardText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
+    formatCardTextActive: {
+      fontFamily: Fonts.bodyBold,
+      fontWeight: '700',
+      color: colors.primaryText,
     },
     headerText: {
       flex: 1,

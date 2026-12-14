@@ -6,8 +6,10 @@ import {
   type ReadingPlan,
   type UserReadingPlan,
 } from '@reading-devo/shared';
+import { PlanCoverIllustration } from '@/components/ui/PlanCoverIllustration';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 interface PlanCardProps {
   plan: ReadingPlan;
@@ -44,177 +46,202 @@ export function PlanCard({
   const isActive = Boolean(enrollment && enrollment.is_active && !isCompleted);
   const isPaused = Boolean(enrollment && !enrollment.is_active && !isCompleted);
 
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      onPress={onPress}
-    >
-      {/* Cabecera de insignias */}
-      <View style={styles.topRow}>
-        <View style={styles.badgesRow}>
-          <View style={styles.categoryPill}>
-            <Text style={styles.categoryPillText}>{categoryLabel}</Text>
+  if (variant === 'enrolled') {
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.enrolledCard, pressed && styles.cardPressed]}
+        onPress={onPress}
+      >
+        <PlanCoverIllustration
+          category={plan.category}
+          coverImageUrl={plan.cover_image_url}
+          variant="banner"
+          height={132}
+        />
+
+        <View style={styles.enrolledBody}>
+          <View style={styles.metaTopRow}>
+            <View style={styles.pillsRow}>
+              <View style={styles.neutralPill}>
+                <Text style={styles.neutralPillText}>{categoryLabel}</Text>
+              </View>
+
+              {isActive ? (
+                <View style={styles.activePill}>
+                  <Text style={styles.activePillText}>Activo</Text>
+                </View>
+              ) : isPaused ? (
+                <View style={styles.pausedPill}>
+                  <Text style={styles.pausedPillText}>Pausado</Text>
+                </View>
+              ) : isCompleted ? (
+                <View style={styles.activePill}>
+                  <Text style={styles.activePillText}>Completado</Text>
+                </View>
+              ) : null}
+            </View>
+
+            {enrollment && progress ? (
+              <Text style={styles.dayProgressText}>
+                Día {enrollment.current_day} de {plan.total_days} · {progress.percentage}%
+              </Text>
+            ) : null}
           </View>
-          <Text style={styles.daysMeta}>
-            {plan.total_days} {plan.total_days === 1 ? 'día' : 'días'}
+
+          <Text style={styles.enrolledTitle} numberOfLines={2}>
+            {plan.title}
           </Text>
-          {plan.is_official ? (
-            <View style={styles.officialBadge}>
-              <Ionicons name="ribbon-outline" size={12} color={colors.accent} />
-              <Text style={styles.officialText}>Oficial</Text>
+
+          {progress ? (
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${Math.max(progress.percentage > 0 ? 6 : 0, progress.percentage)}%` },
+                ]}
+              />
             </View>
           ) : null}
-        </View>
 
-        {isActive ? (
-          <View style={[styles.statusBadge, styles.statusActive]}>
-            <Text style={[styles.statusText, styles.statusActiveText]}>Activo</Text>
-          </View>
-        ) : isPaused ? (
-          <View style={[styles.statusBadge, styles.statusPaused]}>
-            <Text style={[styles.statusText, styles.statusPausedText]}>Pausado</Text>
-          </View>
-        ) : isCompleted ? (
-          <View style={[styles.statusBadge, styles.statusCompleted]}>
-            <Ionicons name="checkmark-circle" size={12} color={colors.success} />
-            <Text style={[styles.statusText, styles.statusCompletedText]}>Completado</Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Título y descripción */}
-      <View style={styles.bodyGroup}>
-        <Text style={styles.title}>{plan.title}</Text>
-        {plan.description ? (
-          <Text style={styles.description} numberOfLines={variant === 'enrolled' ? 2 : 3}>
-            {plan.description}
-          </Text>
-        ) : null}
-      </View>
-
-      {/* Barra de progreso si está inscrito */}
-      {enrollment && progress ? (
-        <View style={styles.progressSection}>
-          <View style={styles.progressHeader}>
-            <Text style={styles.progressLabel}>
-              {isCompleted
-                ? `${plan.total_days} de ${plan.total_days} días completados`
-                : `Día ${enrollment.current_day} de ${plan.total_days}`}
-            </Text>
-            <Text style={styles.progressPct}>{progress.percentage}%</Text>
-          </View>
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${progress.percentage}%` },
-                isCompleted && styles.progressFillCompleted,
-              ]}
-            />
-          </View>
-        </View>
-      ) : null}
-
-      {/* Acciones */}
-      <View style={styles.actionsRow}>
-        {variant === 'enrolled' && enrollment ? (
-          <>
+          <View style={styles.enrolledActions}>
             {isActive && onContinue ? (
               <Pressable
-                style={styles.primaryBtn}
+                style={styles.primaryActionBtn}
                 onPress={onContinue}
                 disabled={busy}
               >
-                <Ionicons name="book-outline" size={15} color={colors.onPrimary} />
-                <Text style={styles.primaryBtnText}>Continuar en Hoy</Text>
+                <Text style={styles.primaryActionText}>Ir a hoy</Text>
               </Pressable>
-            ) : null}
-
-            {isPaused && onTogglePause ? (
+            ) : isPaused && onTogglePause ? (
               <Pressable
-                style={styles.primaryBtn}
+                style={styles.primaryActionBtn}
                 onPress={onTogglePause}
                 disabled={busy}
               >
                 {busy ? (
                   <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
-                  <>
-                    <Ionicons name="play-outline" size={15} color={colors.onPrimary} />
-                    <Text style={styles.primaryBtnText}>Reanudar</Text>
-                  </>
+                  <Text style={styles.primaryActionText}>Reanudar plan</Text>
                 )}
               </Pressable>
-            ) : null}
-
-            {isCompleted && onRestart ? (
+            ) : isCompleted && onRestart ? (
               <Pressable
-                style={styles.secondaryBtn}
+                style={styles.primaryActionBtn}
                 onPress={onRestart}
                 disabled={busy}
               >
                 {busy ? (
-                  <ActivityIndicator size="small" color={colors.primaryText} />
-                ) : (
-                  <>
-                    <Ionicons name="refresh-outline" size={15} color={colors.primaryText} />
-                    <Text style={styles.secondaryBtnText}>Reiniciar plan</Text>
-                  </>
-                )}
-              </Pressable>
-            ) : null}
-
-            {isActive && onTogglePause ? (
-              <Pressable
-                style={styles.secondaryBtn}
-                onPress={onTogglePause}
-                disabled={busy}
-              >
-                {busy ? (
-                  <ActivityIndicator size="small" color={colors.primaryText} />
-                ) : (
-                  <>
-                    <Ionicons name="pause-outline" size={15} color={colors.primaryText} />
-                    <Text style={styles.secondaryBtnText}>Pausar</Text>
-                  </>
-                )}
-              </Pressable>
-            ) : null}
-          </>
-        ) : (
-          <>
-            {!enrollment && onEnroll ? (
-              <Pressable
-                style={styles.primaryBtn}
-                onPress={onEnroll}
-                disabled={busy}
-              >
-                {busy ? (
                   <ActivityIndicator size="small" color={colors.onPrimary} />
                 ) : (
-                  <>
-                    <Ionicons name="add-circle-outline" size={16} color={colors.onPrimary} />
-                    <Text style={styles.primaryBtnText}>Inscribirme</Text>
-                  </>
+                  <Text style={styles.primaryActionText}>Reiniciar plan</Text>
                 )}
-              </Pressable>
-            ) : enrollment && isActive && onContinue ? (
-              <Pressable
-                style={styles.secondaryBtn}
-                onPress={onContinue}
-                disabled={busy}
-              >
-                <Ionicons name="book-outline" size={15} color={colors.primaryText} />
-                <Text style={styles.secondaryBtnText}>Ir a Hoy</Text>
               </Pressable>
             ) : null}
 
-            <Pressable style={styles.ghostBtn} onPress={onPress}>
-              <Text style={styles.ghostBtnText}>Ver detalle</Text>
-              <Ionicons name="chevron-forward" size={15} color={colors.textSecondary} />
+            {!isCompleted && onTogglePause ? (
+              <Pressable
+                style={styles.iconSquareBtn}
+                onPress={onTogglePause}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={isPaused ? 'Reanudar plan' : 'Pausar plan'}
+              >
+                {busy ? (
+                  <ActivityIndicator size="small" color={colors.textSecondary} />
+                ) : (
+                  <Ionicons
+                    name={isPaused ? 'play' : 'pause'}
+                    size={17}
+                    color={colors.textSecondary}
+                  />
+                )}
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </Pressable>
+    );
+  }
+
+  // Variante 'catalog' (horizontal con miniatura ilustrada a la izquierda)
+  const categoryTint =
+    plan.category === 'thematic'
+      ? { bg: colors.graceLight, text: colors.graceText }
+      : plan.category === 'book_study'
+        ? { bg: colors.accentSoft, text: colors.accentText }
+        : { bg: colors.primaryLight, text: colors.primaryText };
+
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.catalogCard, pressed && styles.cardPressed]}
+      onPress={onPress}
+    >
+      <PlanCoverIllustration
+        category={plan.category}
+        coverImageUrl={plan.cover_image_url}
+        variant="thumbnail"
+        height={108}
+      />
+
+      <View style={styles.catalogBody}>
+        <View style={styles.pillsRow}>
+          <View style={[styles.catBadge, { backgroundColor: categoryTint.bg }]}>
+            <Text style={[styles.catBadgeText, { color: categoryTint.text }]}>
+              {categoryLabel}
+            </Text>
+          </View>
+
+          {plan.is_official ? (
+            <View style={styles.officialBadge}>
+              <Text style={styles.officialBadgeText}>Oficial</Text>
+            </View>
+          ) : null}
+
+          <View style={styles.neutralPill}>
+            <Text style={styles.neutralPillText}>
+              {plan.total_days} {plan.total_days === 1 ? 'día' : 'días'}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.catalogTitle} numberOfLines={2}>
+          {plan.title}
+        </Text>
+
+        {plan.description ? (
+          <Text style={styles.catalogDesc} numberOfLines={2}>
+            {plan.description}
+          </Text>
+        ) : null}
+
+        <View style={styles.catalogFooter}>
+          {enrollment ? (
+            <Pressable
+              style={styles.secondaryCompactBtn}
+              onPress={isActive && onContinue ? onContinue : onPress}
+            >
+              <Text style={styles.secondaryCompactText}>
+                {isActive ? 'Ir a hoy' : 'Ver plan'}
+              </Text>
             </Pressable>
-          </>
-        )}
+          ) : onEnroll ? (
+            <Pressable
+              style={styles.primaryCompactBtn}
+              onPress={onEnroll}
+              disabled={busy}
+            >
+              {busy ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Text style={styles.primaryCompactText}>Iniciar plan</Text>
+              )}
+            </Pressable>
+          ) : (
+            <Pressable style={styles.secondaryCompactBtn} onPress={onPress}>
+              <Text style={styles.secondaryCompactText}>Ver plan</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
     </Pressable>
   );
@@ -222,122 +249,85 @@ export function PlanCard({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: {
-      backgroundColor: colors.surface,
-      padding: 16,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      gap: 12,
-    },
     cardPressed: {
       opacity: 0.94,
     },
-    topRow: {
+    enrolledCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: 'hidden',
+    },
+    enrolledBody: {
+      padding: 16,
+      gap: 11,
+    },
+    metaTopRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 8,
       flexWrap: 'wrap',
     },
-    badgesRow: {
+    pillsRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
       flexWrap: 'wrap',
-      flex: 1,
-    },
-    categoryPill: {
-      backgroundColor: colors.surfaceMuted,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 999,
-    },
-    categoryPillText: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: colors.accent,
-      textTransform: 'uppercase',
-    },
-    daysMeta: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: colors.textSecondary,
-    },
-    officialBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 3,
-    },
-    officialText: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.accent,
-    },
-    statusBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 999,
-    },
-    statusActive: {
-      backgroundColor: colors.primaryLight,
-    },
-    statusActiveText: {
-      color: colors.primaryText,
-    },
-    statusPaused: {
-      backgroundColor: colors.warningSoft,
-    },
-    statusPausedText: {
-      color: colors.warningText,
-    },
-    statusCompleted: {
-      backgroundColor: colors.successSoft,
-    },
-    statusCompletedText: {
-      color: colors.success,
-    },
-    statusText: {
-      fontSize: 11,
-      fontWeight: '700',
-    },
-    bodyGroup: {
-      gap: 4,
-    },
-    title: {
-      fontSize: 17,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      lineHeight: 22,
-    },
-    description: {
-      fontSize: 14,
-      color: colors.textSecondary,
-      lineHeight: 20,
-    },
-    progressSection: {
       gap: 6,
     },
-    progressHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+    neutralPill: {
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 999,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
     },
-    progressLabel: {
-      fontSize: 12,
+    neutralPillText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 11,
       fontWeight: '600',
       color: colors.textSecondary,
     },
-    progressPct: {
-      fontSize: 12,
+    activePill: {
+      backgroundColor: colors.primaryLight,
+      borderRadius: 999,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+    },
+    activePillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11,
       fontWeight: '700',
       color: colors.primaryText,
     },
+    pausedPill: {
+      backgroundColor: colors.accentSoft,
+      borderRadius: 999,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+    },
+    pausedPillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accentText,
+    },
+    dayProgressText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+      fontVariant: ['tabular-nums'],
+    },
+    enrolledTitle: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      lineHeight: 23,
+    },
     progressTrack: {
-      height: 7,
+      height: 8,
       borderRadius: 999,
       backgroundColor: colors.surfaceMuted,
       overflow: 'hidden',
@@ -347,58 +337,117 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 999,
       backgroundColor: colors.primary,
     },
-    progressFillCompleted: {
-      backgroundColor: colors.success,
-    },
-    actionsRow: {
+    enrolledActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
       gap: 10,
       marginTop: 2,
     },
-    primaryBtn: {
-      flexDirection: 'row',
+    primaryActionBtn: {
+      flex: 1,
+      backgroundColor: colors.primary,
+      borderBottomWidth: 2,
+      borderBottomColor: colors.primaryDark,
+      borderRadius: 12,
+      paddingVertical: 12,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
-      backgroundColor: colors.primary,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 10,
     },
-    primaryBtnText: {
+    primaryActionText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    iconSquareBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    catalogCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 14,
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+    },
+    catalogBody: {
+      flex: 1,
+      gap: 6,
+    },
+    catBadge: {
+      borderRadius: 999,
+      paddingHorizontal: 9,
+      paddingVertical: 3.5,
+    },
+    catBadgeText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    officialBadge: {
+      backgroundColor: colors.accentSoft,
+      borderRadius: 999,
+      paddingHorizontal: 9,
+      paddingVertical: 3.5,
+    },
+    officialBadgeText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accentText,
+    },
+    catalogTitle: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      lineHeight: 21,
+    },
+    catalogDesc: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 12.5,
+      color: colors.textSecondary,
+      lineHeight: 17.5,
+    },
+    catalogFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 4,
+    },
+    primaryCompactBtn: {
+      backgroundColor: colors.primary,
+      borderBottomWidth: 2,
+      borderBottomColor: colors.primaryDark,
+      borderRadius: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+    },
+    primaryCompactText: {
+      fontFamily: Fonts.bodyBold,
       fontSize: 13,
       fontWeight: '700',
       color: colors.onPrimary,
     },
-    secondaryBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      backgroundColor: colors.primaryLight,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+    secondaryCompactBtn: {
+      backgroundColor: colors.surfaceMuted,
       borderRadius: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
     },
-    secondaryBtnText: {
+    secondaryCompactText: {
+      fontFamily: Fonts.bodyBold,
       fontSize: 13,
       fontWeight: '700',
-      color: colors.primaryText,
-    },
-    ghostBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingVertical: 8,
-      paddingHorizontal: 6,
-      marginLeft: 'auto',
-    },
-    ghostBtnText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.textSecondary,
+      color: colors.textPrimary,
     },
   });
 }

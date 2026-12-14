@@ -13,6 +13,7 @@ import {
 } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 import { getCalendarStatusTheme } from './calendarStatusTheme';
 
 interface DayDetailCardProps {
@@ -346,6 +347,7 @@ function createStyles(colors: ThemeColors) {
       flexWrap: 'wrap',
     },
     dateTitle: {
+      fontFamily: Fonts.headingBold,
       fontSize: 16,
       fontWeight: '700',
       color: colors.textPrimary,

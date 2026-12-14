@@ -1,8 +1,19 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { useFonts } from 'expo-font';
+import {
+  Rubik_600SemiBold,
+  Rubik_700Bold,
+} from '@expo-google-fonts/rubik';
+import {
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { OfflineProvider } from '@/context/OfflineContext';
 import { ThemeProvider, useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -11,6 +22,7 @@ import {
   reconcileReminderWithProfile,
 } from '@/services/notificationService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -90,22 +102,23 @@ function RootNavigator() {
           name="profile"
           options={{
             headerShown: true,
-            title: 'Mi Perfil',
+            title: 'Perfil y Comunidad',
             headerStyle: { backgroundColor: colors.background },
             headerTintColor: colors.primaryText,
-            headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
+            headerTitleStyle: {
+              color: colors.textPrimary,
+              fontFamily: Fonts.headingBold,
+              fontWeight: '700',
+            },
+            headerShadowVisible: false,
             headerBackTitle: 'Volver',
+            headerRight: () => <ThemeToggleButton />,
           }}
         />
         <Stack.Screen
           name="plan/[id]"
           options={{
-            headerShown: true,
-            title: 'Detalle del Plan',
-            headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.primaryText,
-            headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
-            headerBackTitle: 'Planes',
+            headerShown: false,
           }}
         />
         <Stack.Screen name="reader" options={{ headerShown: false }} />
@@ -122,6 +135,14 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  useFonts({
+    Rubik_600SemiBold,
+    Rubik_700Bold,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+
   return (
     <ThemeProvider>
       <AuthProvider>
@@ -147,6 +168,7 @@ function createStyles(colors: ThemeColors) {
       zIndex: 100,
     },
     brand: {
+      fontFamily: Fonts.headingBold,
       fontSize: 28,
       fontWeight: '700',
       color: colors.primaryText,

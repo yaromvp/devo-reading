@@ -3,7 +3,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  SectionList,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +18,7 @@ import {
 } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 type TestamentFilter = 'ALL' | 'AT' | 'NT';
 
@@ -61,6 +61,11 @@ export function BookPickerModal({
       setQuery('');
     }
   }, [visible]);
+
+  const highlightedSet = useMemo(
+    () => new Set(highlightedBookCodes ?? []),
+    [highlightedBookCodes]
+  );
 
   const highlightedBooks = useMemo<BibleBook[]>(() => {
     if (!highlightedBookCodes || highlightedBookCodes.length === 0) return [];
@@ -217,14 +222,12 @@ export function BookPickerModal({
           ) : null}
         </View>
 
-        {/* Lista de libros agrupados por sección */}
-        <SectionList
-          sections={sections}
-          keyExtractor={(item) => item.code}
+        {/* Cuadrícula de libros agrupados por sección (estilo Biblia) */}
+        <ScrollView
           keyboardShouldPersistTaps="handled"
-          stickySectionHeadersEnabled={false}
           contentContainerStyle={styles.listContent}
-          ListEmptyComponent={
+        >
+          {sections.length === 0 ? (
             <View style={styles.emptyBox}>
               <Ionicons name="book-outline" size={30} color={colors.textSecondary} />
               <Text style={styles.emptyTitle}>No se encontraron libros</Text>
@@ -232,39 +235,75 @@ export function BookPickerModal({
                 Intenta buscar por nombre, abreviatura o cambia el filtro de Testamento.
               </Text>
             </View>
-          }
-          renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>{section.title}</Text>
-              <View style={styles.testamentTag}>
-                <Text style={styles.testamentTagText}>{section.testament}</Text>
-              </View>
-            </View>
-          )}
-          renderItem={({ item }) => {
-            const isSelected = item.code === selectedBookCode;
-            return (
-              <Pressable
-                style={[styles.bookRow, isSelected && styles.bookRowSelected]}
-                onPress={() => handleSelect(item)}
-              >
-                <View style={styles.bookInfo}>
-                  <Text style={[styles.bookName, isSelected && styles.bookNameSelected]}>
-                    {item.name}
+          ) : (
+            sections.map((section) => (
+              <View key={`${section.testament}-${section.title}`} style={styles.sectionCard}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle} numberOfLines={1}>
+                    {section.title}
                   </Text>
-                  <Text style={styles.bookMeta}>
-                    {item.chapters} {item.chapters === 1 ? 'capítulo' : 'capítulos'}
-                  </Text>
+                  <View style={styles.testamentTag}>
+                    <Text style={styles.testamentTagText}>{section.testament}</Text>
+                  </View>
                 </View>
-                {isSelected ? (
-                  <Ionicons name="checkmark-circle" size={20} color={colors.primaryText} />
-                ) : (
-                  <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-                )}
-              </Pressable>
-            );
-          }}
-        />
+
+                <View style={styles.grid}>
+                  {section.data.map((item) => {
+                    const isSelected = item.code === selectedBookCode;
+                    const isHighlighted = !isSelected && highlightedSet.has(item.code);
+                    return (
+                      <Pressable
+                        key={item.code}
+                        style={({ pressed }) => [
+                          styles.bookTile,
+                          isSelected && styles.bookTileSelected,
+                          isHighlighted && styles.bookTileHighlighted,
+                          pressed && styles.bookTilePressed,
+                        ]}
+                        onPress={() => handleSelect(item)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        accessibilityLabel={`${item.name}, ${item.chapters} ${
+                          item.chapters === 1 ? 'capítulo' : 'capítulos'
+                        }`}
+                      >
+                        <View style={styles.tileTopRow}>
+                          <Text
+                            style={[
+                              styles.tileMeta,
+                              isSelected && styles.tileMetaSelected,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {item.chapters} {item.chapters === 1 ? 'cap.' : 'caps.'}
+                          </Text>
+                          {isSelected ? (
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={15}
+                              color={colors.primaryText}
+                            />
+                          ) : isHighlighted ? (
+                            <View style={styles.tileReadDot} />
+                          ) : null}
+                        </View>
+                        <Text
+                          style={[
+                            styles.tileName,
+                            isSelected && styles.tileNameSelected,
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {item.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
       </SafeAreaView>
     </Modal>
   );
@@ -384,21 +423,28 @@ function createStyles(colors: ThemeColors) {
     listContent: {
       padding: 16,
       paddingBottom: 32,
-      gap: 8,
+      gap: 12,
+    },
+    sectionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 10,
     },
     sectionHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginTop: 10,
-      marginBottom: 6,
+      gap: 8,
     },
     sectionTitle: {
-      fontSize: 13,
+      fontFamily: Fonts.headingBold,
+      fontSize: 13.5,
       fontWeight: '700',
-      color: colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.4,
+      color: colors.textPrimary,
+      flexShrink: 1,
     },
     testamentTag: {
       paddingHorizontal: 8,
@@ -411,37 +457,65 @@ function createStyles(colors: ThemeColors) {
       fontWeight: '700',
       color: colors.textSecondary,
     },
-    bookRow: {
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    bookTile: {
+      width: '31.4%',
+      minHeight: 68,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceMuted,
+      padding: 9,
+      justifyContent: 'space-between',
+      gap: 6,
+    },
+    bookTileSelected: {
+      borderColor: colors.primaryText,
+      borderWidth: 1.5,
+      backgroundColor: colors.primaryLight,
+    },
+    bookTileHighlighted: {
+      borderColor: colors.accent,
+      backgroundColor: colors.surface,
+    },
+    bookTilePressed: {
+      opacity: 0.82,
+    },
+    tileTopRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      marginBottom: 6,
+      gap: 4,
     },
-    bookRowSelected: {
-      borderColor: colors.primaryText,
-      backgroundColor: colors.primaryLight,
+    tileMeta: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textSecondary,
+      fontVariant: ['tabular-nums'],
     },
-    bookInfo: {
-      gap: 2,
+    tileMetaSelected: {
+      color: colors.primaryText,
     },
-    bookName: {
-      fontSize: 15,
+    tileReadDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: colors.accent,
+    },
+    tileName: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12.5,
       fontWeight: '600',
       color: colors.textPrimary,
+      lineHeight: 16,
     },
-    bookNameSelected: {
+    tileNameSelected: {
       color: colors.primaryText,
       fontWeight: '700',
-    },
-    bookMeta: {
-      fontSize: 12,
-      color: colors.textSecondary,
     },
     emptyBox: {
       alignItems: 'center',

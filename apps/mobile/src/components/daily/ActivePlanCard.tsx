@@ -11,12 +11,14 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   calculatePlanProgress,
   expandPlanPortionChapters,
+  getPlanCategoryLabel,
   type ActivePlanDailyState,
   type DailyLog,
   type PlanPortionChapterItem,
 } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 export interface PlanUndoAdvanceInfo {
   enrollmentId: string;
@@ -247,7 +249,25 @@ export function ActivePlanCard({
       ) : null}
 
       <View style={styles.card}>
-        {/* Cabecera del plan seleccionado */}
+        {/* Cabecera estilo Stitch: pill de categoría + día y botón de detalle */}
+        <View style={styles.planTopMetaRow}>
+          <View style={styles.planCategoryPill}>
+            <Text style={styles.planCategoryPillText}>
+              {getPlanCategoryLabel(currentState.plan.category)} · Día{' '}
+              {currentState.enrollment.current_day} de {currentState.plan.total_days}
+            </Text>
+          </View>
+          <Pressable
+            style={styles.detailCircleBtn}
+            onPress={() => onOpenPlanDetail(currentState.plan.id)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Ver detalle de ${currentState.plan.title}`}
+          >
+            <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+
         <View style={styles.planHeader}>
           <Pressable
             style={styles.planTitleGroup}
@@ -257,18 +277,19 @@ export function ActivePlanCard({
               <Text style={styles.planTitle} numberOfLines={2}>
                 {currentState.plan.title}
               </Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+              <Text style={styles.percentLabel}>{progress.percentage}%</Text>
             </View>
-            <Text style={styles.dayCounter}>
-              Día {currentState.enrollment.current_day} de {currentState.plan.total_days} •{' '}
-              {progress.percentage}% completado
-            </Text>
           </Pressable>
         </View>
 
         {/* Barra de progreso */}
         <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progress.percentage}%` }]} />
+          <View
+            style={[
+              styles.progressFill,
+              { width: `${Math.max(progress.percentage > 0 ? 6 : 0, progress.percentage)}%` },
+            ]}
+          />
         </View>
 
         {/* Devocional del día (si existe en plan_days) */}
@@ -296,14 +317,6 @@ export function ActivePlanCard({
 
         {/* Checklist de porciones del día actual */}
         <View style={styles.portionsSection}>
-          <View style={styles.portionsHeader}>
-            <Text style={styles.portionsTitle}>Lecturas de hoy</Text>
-            <Text style={styles.portionsCount}>
-              {completedInDayCount}/{chapterItems.length}{' '}
-              {chapterItems.length === 1 ? 'capítulo' : 'capítulos'}
-            </Text>
-          </View>
-
           {chapterItems.length === 0 ? (
             <Text style={styles.cardBody}>
               Este día no tiene capítulos configurados en el plan.
@@ -332,30 +345,32 @@ export function ActivePlanCard({
                         <ActivityIndicator size="small" color={colors.primaryText} />
                       ) : (
                         <Ionicons
-                          name={isChecked ? 'checkbox' : 'square-outline'}
+                          name={isChecked ? 'checkmark-circle' : 'ellipse-outline'}
                           size={24}
-                          color={isChecked ? colors.success : colors.primaryText}
+                          color={isChecked ? colors.primary : colors.primaryText}
                         />
                       )}
-                      <View style={styles.checkTextGroup}>
-                        <Text
-                          style={[
-                            styles.checkLabel,
-                            isChecked && styles.checkLabelChecked,
-                          ]}
-                        >
-                          {item.label}
-                        </Text>
-                        <Text style={styles.checkSub}>
-                          {isChecked ? 'Completado' : 'Toca para marcar como leído'}
-                        </Text>
-                      </View>
+                      <Text style={styles.checkLabel} numberOfLines={1}>
+                        {item.label}
+                      </Text>
                     </Pressable>
 
                     <View style={styles.rowActions}>
-                      {onOpenReader ? (
+                      {isChecked ? (
                         <Pressable
-                          style={styles.readLinkBtn}
+                          style={styles.readDonePill}
+                          onPress={() => onUseForSoap(item.bookCode, item.chapter)}
+                          hitSlop={6}
+                          accessibilityLabel={`Reflexionar en SOAP sobre ${item.label}`}
+                        >
+                          <Text style={styles.readDonePillText}>Leído</Text>
+                        </Pressable>
+                      ) : onOpenReader ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.readPrimaryBtn,
+                            pressed && styles.readPrimaryBtnPressed,
+                          ]}
                           onPress={() =>
                             onOpenReader({
                               bookCode: item.bookCode,
@@ -367,20 +382,9 @@ export function ActivePlanCard({
                           hitSlop={6}
                           accessibilityLabel={`Leer ${item.label}`}
                         >
-                          <Ionicons name="book-outline" size={15} color={colors.accentText} />
-                          <Text style={styles.readLinkText}>Leer</Text>
+                          <Text style={styles.readPrimaryBtnText}>Leer</Text>
                         </Pressable>
                       ) : null}
-
-                      <Pressable
-                        style={styles.soapLinkBtn}
-                        onPress={() => onUseForSoap(item.bookCode, item.chapter)}
-                        hitSlop={6}
-                        accessibilityLabel={`Reflexionar en SOAP sobre ${item.label}`}
-                      >
-                        <Ionicons name="create-outline" size={15} color={colors.primaryText} />
-                        <Text style={styles.soapLinkText}>SOAP</Text>
-                      </Pressable>
                     </View>
                   </View>
                 );
@@ -400,8 +404,8 @@ function createStyles(colors: ThemeColors) {
     },
     card: {
       backgroundColor: colors.surface,
-      padding: 16,
-      borderRadius: 16,
+      padding: 18,
+      borderRadius: 20,
       borderWidth: 1,
       borderColor: colors.border,
       gap: 14,
@@ -574,6 +578,32 @@ function createStyles(colors: ThemeColors) {
       color: colors.onPrimary,
       opacity: 0.82,
     },
+    planTopMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    planCategoryPill: {
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 999,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+    },
+    planCategoryPillText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    detailCircleBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     planHeader: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -588,22 +618,25 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 8,
+      gap: 10,
     },
     planTitle: {
       flex: 1,
-      fontSize: 17,
+      fontFamily: Fonts.headingBold,
+      fontSize: 18,
       fontWeight: '700',
       color: colors.textPrimary,
-      lineHeight: 22,
+      lineHeight: 23,
     },
-    dayCounter: {
+    percentLabel: {
+      fontFamily: Fonts.bodyBold,
       fontSize: 13,
-      fontWeight: '600',
-      color: colors.accent,
+      fontWeight: '700',
+      color: colors.primaryText,
+      fontVariant: ['tabular-nums'],
     },
     progressTrack: {
-      height: 7,
+      height: 8,
       borderRadius: 999,
       backgroundColor: colors.surfaceMuted,
       overflow: 'hidden',
@@ -656,79 +689,71 @@ function createStyles(colors: ThemeColors) {
       color: colors.primaryText,
     },
     checklist: {
-      gap: 8,
+      gap: 10,
     },
     checkRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 10,
-      backgroundColor: colors.background,
+      backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 11,
+      borderColor: colors.primaryBorder,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
     },
     checkRowChecked: {
-      backgroundColor: colors.successSoft,
-      borderColor: colors.successBorder,
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryBorder,
     },
     checkRowMain: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-    },
-    checkTextGroup: {
-      flex: 1,
-      gap: 2,
+      gap: 11,
     },
     checkLabel: {
+      flex: 1,
+      fontFamily: Fonts.bodyBold,
       fontSize: 15,
       fontWeight: '700',
       color: colors.textPrimary,
-    },
-    checkLabelChecked: {
-      color: colors.success,
-      textDecorationLine: 'line-through',
-    },
-    checkSub: {
-      fontSize: 11,
-      color: colors.textSecondary,
     },
     rowActions: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
     },
-    readLinkBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: colors.accentSoft,
-      paddingHorizontal: 9,
+    readDonePill: {
+      backgroundColor: colors.surface,
+      borderRadius: 999,
+      paddingHorizontal: 12,
       paddingVertical: 6,
-      borderRadius: 8,
     },
-    readLinkText: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: colors.accentText,
-    },
-    soapLinkBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: colors.primaryLight,
-      paddingHorizontal: 9,
-      paddingVertical: 6,
-      borderRadius: 8,
-    },
-    soapLinkText: {
-      fontSize: 11,
+    readDonePillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 12,
       fontWeight: '700',
       color: colors.primaryText,
+    },
+    readPrimaryBtn: {
+      backgroundColor: colors.primary,
+      borderBottomWidth: 2,
+      borderBottomColor: colors.primaryDark,
+      borderRadius: 10,
+      paddingHorizontal: 18,
+      paddingVertical: 8,
+    },
+    readPrimaryBtnPressed: {
+      opacity: 0.9,
+      transform: [{ translateY: 1 }],
+    },
+    readPrimaryBtnText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onPrimary,
     },
   });
 }

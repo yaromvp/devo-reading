@@ -1,0 +1,513 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hoy — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface relative pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top Header Bar -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex flex-col gap-gutter-xs min-w-0">
+        <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="headline-md">
+          Buenos días, Carlos
+        </h1>
+        <p class="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="body-sm">
+          Lunes, 7 de diciembre
+        </p>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <!-- COMPONENT: badge-streak -->
+        <span data-component-id="badge-streak" data-component-type="badge" data-component-variant="warning" role="status" aria-label="Racha de 12 días" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-secondary border border-light-secondary/40 dark:border-dark-secondary/40">
+          <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+          <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">12 días</span>
+        </span>
+
+        <!-- Avatar Button CM with online dot -->
+        <button type="button" aria-label="Perfil de Carlos Mendoza" class="relative w-10 h-10 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-light-primary/30 dark:border-dark-primary/40 flex items-center justify-center font-label text-label-lg transition-transform duration-state-change ease-state-change active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+          <span data-design-text-token="label-lg">CM</span>
+          <!-- COMPONENT: badge-dot -->
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="En línea" class="absolute bottom-0 right-0 block w-2.5 h-2.5 rounded-full bg-light-primary dark:bg-dark-primary ring-2 ring-light-surface dark:ring-dark-surface"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="px-page-margin flex flex-col gap-gutter-lg">
+
+      <!-- 2. Daily Progress Hero Card -->
+      <section aria-label="Progreso diario">
+        <article data-component-id="card-hero-progress" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-primary/35 dark:border-dark-primary/35 p-gutter-xl flex items-center gap-gutter-lg">
+          <!-- Left: Circular SVG Progress Ring -->
+          <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 96 96" aria-hidden="true">
+              <circle cx="48" cy="48" r="40" fill="none" stroke-width="8" class="stroke-light-surface-muted dark:stroke-dark-surface-muted"></circle>
+              <circle cx="48" cy="48" r="40" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="251.33" stroke-dashoffset="85.45" class="stroke-light-primary dark:stroke-dark-primary transition-all duration-progress-fill ease-progress-fill"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="font-display text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums leading-none" data-design-text-token="headline-md">66%</span>
+              <span class="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary mt-0.5 tabular-nums" data-design-text-token="label-sm">2 de 3</span>
+            </div>
+            <!-- Cheerful check badge -->
+            <span class="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center ring-2 ring-light-surface-card dark:ring-dark-surface-card" aria-hidden="true">
+              <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;">check</span>
+            </span>
+          </div>
+
+          <!-- Right: Goal Copy & Primary CTA -->
+          <div class="flex flex-col items-start gap-gutter-sm min-w-0 flex-1">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-sm flex-wrap">
+                <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">
+                  Tu meta de hoy
+                </h2>
+              </div>
+              <p class="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary text-pretty" data-design-text-token="body-sm">
+                ¡Solo te falta 1 capítulo para mantener tu racha!
+              </p>
+              <p class="font-label text-label-sm text-vibrant-emerald-olive-hover dark:text-dark-primary tabular-nums" data-design-text-token="label-sm">
+                2 de 3 capítulos hoy
+              </p>
+            </div>
+
+            <!-- COMPONENT: button-with-icon -->
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md border-b-2 border-vibrant-emerald-olive-hover active:translate-y-px transition-transform duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span data-design-text-token="label-md">Seguir leyendo</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. Mode Switcher & 4. Active Plan Card -->
+      <section aria-label="Lectura de hoy" class="flex flex-col gap-gutter-md">
+        <!-- COMPONENT: tabs-with-icon -->
+        <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon">
+          <div role="tablist" aria-label="Modo de lectura" class="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-muted dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline">
+            <button role="tab" id="tab-plan" aria-selected="true" aria-controls="panel-plan" tabindex="0" onclick="switchMode(&#39;plan&#39;)" class="flex items-center justify-center gap-gutter-sm py-gutter-sm px-gutter-md rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">menu_book</span>
+              <span data-design-text-token="label-lg">Mi Plan</span>
+            </button>
+            <button role="tab" id="tab-free" aria-selected="false" aria-controls="panel-free" tabindex="-1" onclick="switchMode(&#39;free&#39;)" class="flex items-center justify-center gap-gutter-sm py-gutter-sm px-gutter-md rounded-full text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome</span>
+              <span data-design-text-token="label-lg">Lectura Libre</span>
+            </button>
+          </div>
+
+          <!-- Panel 1: Mi Plan -->
+          <div role="tabpanel" id="panel-plan" aria-labelledby="tab-plan" tabindex="0" class="mt-gutter-md">
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface-card dark:text-dark-on-surface-card border border-light-outline dark:border-dark-outline p-gutter-xl flex flex-col gap-gutter-md">
+              <!-- Plan Badge + Switcher -->
+              <header class="flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-muted dark:bg-dark-surface-muted text-light-on-surface-muted dark:text-dark-on-surface-muted font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+                    Plan Anual · Día 45 de 365
+                  </span>
+                  <!-- COMPONENT: button-icon -->
+                  <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Cambiar plan de lectura" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">expand_more</span>
+                  </button>
+                </div>
+
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-baseline justify-between gap-gutter-sm">
+                    <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">
+                      Biblia en un Año (Cronológico)
+                    </h3>
+                    <span class="font-label text-label-sm text-vibrant-emerald-olive-hover dark:text-dark-primary tabular-nums shrink-0" data-design-text-token="label-sm">
+                      12%
+                    </span>
+                  </div>
+                  <!-- Rounded horizontal progress bar -->
+                  <div class="w-full h-2.5 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted overflow-hidden" role="progressbar" aria-valuenow="12" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso del plan: 12%">
+                    <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary w-[12%]"></div>
+                  </div>
+                </div>
+              </header>
+
+              <!-- Checklist of Today's Chapters -->
+              <ul class="flex flex-col gap-gutter-sm" aria-label="Capítulos de hoy">
+                <!-- Row 1: Completed -->
+                <li class="flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-md rounded-DEFAULT bg-light-primary-container/60 dark:bg-dark-primary-container/70 border border-light-primary/20 dark:border-dark-primary/25">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="material-symbols-outlined text-headline-md text-vibrant-emerald-olive-hover dark:text-dark-primary shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Salmos 23</span>
+                  </div>
+                  <!-- COMPONENT: badge-success -->
+                  <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">
+                    <span class="font-label text-label-sm" data-design-text-token="label-sm">Leído</span>
+                  </span>
+                </li>
+
+                <!-- Row 2: Completed -->
+                <li class="flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-md rounded-DEFAULT bg-light-primary-container/60 dark:bg-dark-primary-container/70 border border-light-primary/20 dark:border-dark-primary/25">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="material-symbols-outlined text-headline-md text-vibrant-emerald-olive-hover dark:text-dark-primary shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Salmos 24</span>
+                  </div>
+                  <!-- COMPONENT: badge-success -->
+                  <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">
+                    <span class="font-label text-label-sm" data-design-text-token="label-sm">Leído</span>
+                  </span>
+                </li>
+
+                <!-- Row 3: Pending -->
+                <li class="flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-md rounded-DEFAULT bg-light-surface dark:bg-dark-surface-muted border border-light-primary/40 dark:border-dark-primary/45">
+                  <div class="flex items-center gap-gutter-md min-w-0">
+                    <span class="material-symbols-outlined text-headline-md text-vibrant-emerald-olive-hover dark:text-dark-primary shrink-0" aria-hidden="true">radio_button_unchecked</span>
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Salmos 25</span>
+                  </div>
+                  <!-- COMPONENT: button-primary-compact -->
+                  <button data-component-id="button-primary-compact" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-DEFAULT bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md border-b-2 border-vibrant-emerald-olive-hover active:translate-y-px transition-transform duration-state-change ease-state-change shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                    <span data-design-text-token="label-md">Leer</span>
+                  </button>
+                </li>
+              </ul>
+            </article>
+          </div>
+
+          <!-- Panel 2: Lectura Libre (hidden by default) -->
+          <div role="tabpanel" id="panel-free" aria-labelledby="tab-free" tabindex="0" hidden class="mt-gutter-md">
+            <article class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline p-gutter-xl flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">
+                  Explora a tu ritmo
+                </h3>
+                <span class="px-gutter-md py-gutter-xs rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm" data-design-text-token="label-sm">
+                  Sin presión
+                </span>
+              </div>
+              <p class="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="body-sm">
+                Abre cualquier libro o retoma tu última lectura personal cuando quieras profundizar fuera del plan.
+              </p>
+              <button type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-DEFAULT bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg border-b-2 border-vibrant-emerald-olive-hover">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu_book</span>
+                <span data-design-text-token="label-lg">Abrir la Biblia</span>
+              </button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Compact Collapsible Guided SOAP Journal Card -->
+      <section aria-label="Diario Devocional SOAP">
+        <!-- COMPONENT: card-action -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-lg bg-light-secondary-container/40 dark:bg-dark-secondary-container text-light-on-surface dark:text-dark-on-surface border border-light-secondary/30 dark:border-dark-secondary/30 p-gutter-xl flex flex-col gap-gutter-md">
+          <!-- Header -->
+          <header class="flex items-center justify-between gap-gutter-xs">
+            <div class="flex items-center gap-gutter-xs min-w-0">
+              <span class="material-symbols-outlined text-title-lg text-light-on-secondary-container dark:text-dark-secondary shrink-0" aria-hidden="true">edit_note</span>
+              <h3 class="font-headline text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="body-md">
+                Diario Devocional SOAP
+              </h3>
+            </div>
+            <div class="flex items-center gap-gutter-xs shrink-0">
+              <!-- COMPONENT: badge-status -->
+              <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface/70 dark:bg-dark-surface/60 text-light-on-secondary-container dark:text-dark-on-secondary-container">
+                <span class="material-symbols-outlined text-label-md" aria-hidden="true">lock</span>
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Privado</span>
+              </span>
+              <button type="button" id="soap-toggle-btn" aria-expanded="true" aria-controls="soap-body" aria-label="Contraer o expandir diario SOAP" onclick="toggleSoapCard()" class="inline-flex items-center justify-center w-7 h-7 rounded-full text-light-on-secondary-container dark:text-dark-on-secondary-container hover:bg-light-surface/40 dark:hover:bg-dark-surface/40 transition-colors duration-state-change ease-state-change">
+                <span id="soap-chevron" class="material-symbols-outlined text-title-md transition-transform duration-state-change">expand_less</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Collapsible Body -->
+          <div id="soap-body" class="flex flex-col gap-gutter-md">
+            <!-- 4-step mini pill indicator -->
+            <div class="grid grid-cols-2 gap-gutter-xs" aria-label="Pasos SOAP">
+              <span class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">
+                <span>S Escritura</span>
+                <span class="material-symbols-outlined text-label-md" aria-hidden="true">check</span>
+              </span>
+              <span class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface/60 dark:bg-dark-surface/50 text-light-text-secondary dark:text-dark-on-secondary-container/80 font-label text-label-sm" data-design-text-token="label-sm">
+                O Observación
+              </span>
+              <span class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface/60 dark:bg-dark-surface/50 text-light-text-secondary dark:text-dark-on-secondary-container/80 font-label text-label-sm" data-design-text-token="label-sm">
+                A Aplicación
+              </span>
+              <span class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface/60 dark:bg-dark-surface/50 text-light-text-secondary dark:text-dark-on-secondary-container/80 font-label text-label-sm" data-design-text-token="label-sm">
+                P Oración
+              </span>
+            </div>
+
+            <!-- Encouraging prompt -->
+            <p class="font-body text-body-sm text-light-on-secondary-container dark:text-dark-on-secondary-container text-pretty" data-design-text-token="body-sm">
+              Guarda lo que Dios te habló hoy en Salmos 23.
+            </p>
+
+            <!-- Actions -->
+            <footer class="flex flex-col items-center gap-gutter-sm">
+              <!-- COMPONENT: button-secondary-amber -->
+              <button data-component-id="button-secondary-amber" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-DEFAULT border border-light-secondary dark:border-dark-secondary text-light-on-secondary-container dark:text-dark-secondary bg-transparent hover:bg-light-secondary-container/30 dark:hover:bg-dark-surface/30 transition-colors duration-state-change ease-state-change font-label text-label-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+                <span data-design-text-token="label-lg">Escribir reflexión de hoy</span>
+              </button>
+
+              <!-- COMPONENT: button-tertiary-link -->
+              <button data-component-id="button-tertiary-link" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm text-light-on-secondary-container dark:text-dark-on-secondary-container/80 hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change ease-state-change font-label text-label-md">
+                <span data-design-text-token="label-md">Ver notas recientes (4)</span>
+              </button>
+            </footer>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- 6. Bottom Navigation Bar (5 tabs) -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto bg-light-surface-card dark:bg-dark-surface-card border-t border-light-outline dark:border-dark-outline px-gutter-sm py-gutter-sm">
+      <ul class="grid grid-cols-5 items-center gap-gutter-xs">
+        <li>
+          <a href="#hoy" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-vibrant-emerald-olive-hover dark:text-dark-primary">
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">wb_sunny</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Hoy</span>
+          </a>
+        </li>
+        <li>
+          <a href="#calendario" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">calendar_month</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Calendario</span>
+          </a>
+        </li>
+        <li>
+          <a href="#planes" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">auto_stories</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Planes</span>
+          </a>
+        </li>
+        <li>
+          <a href="#biblia" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu_book</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Biblia</span>
+          </a>
+        </li>
+        <li>
+          <a href="#oracion" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">favorite</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Oración</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    function switchMode(mode) {
+      const tabPlan = document.getElementById('tab-plan');
+      const tabFree = document.getElementById('tab-free');
+      const panelPlan = document.getElementById('panel-plan');
+      const panelFree = document.getElementById('panel-free');
+
+      const activeClasses = ['bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container'];
+      const inactiveClasses = ['text-light-text-secondary', 'dark:text-dark-text-secondary'];
+
+      if (mode === 'plan') {
+        tabPlan.setAttribute('aria-selected', 'true');
+        tabPlan.setAttribute('tabindex', '0');
+        tabFree.setAttribute('aria-selected', 'false');
+        tabFree.setAttribute('tabindex', '-1');
+
+        tabPlan.classList.add(...activeClasses);
+        tabPlan.classList.remove(...inactiveClasses);
+        tabFree.classList.remove(...activeClasses);
+        tabFree.classList.add(...inactiveClasses);
+
+        panelPlan.hidden = false;
+        panelFree.hidden = true;
+      } else {
+        tabFree.setAttribute('aria-selected', 'true');
+        tabFree.setAttribute('tabindex', '0');
+        tabPlan.setAttribute('aria-selected', 'false');
+        tabPlan.setAttribute('tabindex', '-1');
+
+        tabFree.classList.add(...activeClasses);
+        tabFree.classList.remove(...inactiveClasses);
+        tabPlan.classList.remove(...activeClasses);
+        tabPlan.classList.add(...inactiveClasses);
+
+        panelFree.hidden = false;
+        panelPlan.hidden = true;
+      }
+    }
+
+    function toggleSoapCard() {
+      const body = document.getElementById('soap-body');
+      const btn = document.getElementById('soap-toggle-btn');
+      const chevron = document.getElementById('soap-chevron');
+      const isExpanded = btn.getAttribute('aria-expanded') === 'true';
+
+      btn.setAttribute('aria-expanded', String(!isExpanded));
+      body.hidden = isExpanded;
+      chevron.textContent = isExpanded ? 'expand_more' : 'expand_less';
+    }
+  </script>
+
+
+</body></html>

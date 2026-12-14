@@ -1,0 +1,524 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calendario — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-light-surface dark:bg-dark-surface relative pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Header -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-md flex items-center justify-between gap-gutter-md">
+      <h1 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">
+        Calendario
+      </h1>
+
+      <!-- Segmented Toggle Pill: Semanal | Mensual -->
+      <div role="tablist" aria-label="Vista del calendario" class="inline-grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-muted dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline shrink-0">
+        <button role="tab" id="view-weekly" aria-selected="false" onclick="setCalendarView(&#39;weekly&#39;)" class="px-gutter-md py-gutter-xs rounded-full text-light-text-secondary dark:text-dark-text-secondary font-label text-label-md transition-colors duration-state-change">
+          <span data-design-text-token="label-md">Semanal</span>
+        </button>
+        <button role="tab" id="view-monthly" aria-selected="true" onclick="setCalendarView(&#39;monthly&#39;)" class="px-gutter-md py-gutter-xs rounded-full bg-vibrant-emerald-olive-hover dark:bg-dark-primary-container text-light-surface-card dark:text-dark-on-primary-container font-label text-label-md transition-colors duration-state-change">
+          <span data-design-text-token="label-md">Mensual</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-page-margin flex flex-col gap-gutter-lg">
+
+      <!-- 2. Streak & Consistency Summary Row -->
+      <section aria-label="Resumen de racha y constancia" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <!-- Card 1: Warm Amber Streak -->
+        <article class="rounded-lg bg-light-secondary-container dark:bg-dark-secondary-container border border-light-secondary/35 dark:border-dark-secondary/30 p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span class="w-9 h-9 rounded-full bg-light-surface/80 dark:bg-dark-surface/50 flex items-center justify-center text-light-on-secondary-container dark:text-dark-secondary">
+              <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-secondary-container dark:text-dark-on-secondary-container" data-design-text-token="label-sm">Mejor: 18</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-display text-headline-lg text-light-on-secondary-container dark:text-dark-secondary tabular-nums leading-none" data-design-text-token="headline-lg">
+              12 días
+            </span>
+            <span class="font-label text-label-md text-light-on-secondary-container dark:text-dark-on-secondary-container" data-design-text-token="label-md">
+              Racha activa
+            </span>
+          </div>
+        </article>
+
+        <!-- Card 2: Vibrant Emerald Consistency Donut -->
+        <article class="rounded-lg bg-light-primary-container dark:bg-dark-primary-container border border-light-primary/25 dark:border-dark-primary/30 p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="relative w-11 h-11 shrink-0 flex items-center justify-center">
+              <svg class="w-11 h-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+                <circle cx="22" cy="22" r="17" fill="none" stroke-width="5" class="stroke-light-surface/70 dark:stroke-dark-surface/60"></circle>
+                <circle cx="22" cy="22" r="17" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="106.81" stroke-dashoffset="17.09" class="stroke-vibrant-emerald-olive-hover dark:stroke-dark-primary"></circle>
+              </svg>
+              <span class="absolute font-label text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container tabular-nums" data-design-text-token="label-sm">84%</span>
+            </div>
+            <span class="font-label text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container tabular-nums" data-design-text-token="label-sm">
+              21 de 25 días
+            </span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-primary-container dark:text-dark-on-primary-container" data-design-text-token="label-md">
+              Constancia del mes
+            </span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. Friendly "Grace Catch-up" Banner -->
+      <section aria-label="Modo Gracia">
+        <article class="rounded-lg bg-light-tertiary-container dark:bg-dark-tertiary-container border border-light-tertiary/30 dark:border-dark-tertiary/30 p-gutter-xl flex items-start gap-gutter-md">
+          <!-- Gentle Bird/Leaf SVG Illustration -->
+          <div class="w-11 h-11 rounded-full bg-light-surface/80 dark:bg-dark-surface/50 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 36 36" class="w-7 h-7" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M9 24C14 14 23 11 28 11C27 18 22 25 14 26L9 24Z" fill="#3CBDBB" fill-opacity="0.25" stroke="#AEFFFD" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M11 25C15 21 20 17 26 13" stroke="#AEFFFD" stroke-width="2" stroke-linecap="round"></path>
+            </svg>
+          </div>
+          <div class="flex flex-col items-start gap-gutter-sm min-w-0 flex-1">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-headline text-title-md text-light-on-tertiary-container dark:text-dark-on-tertiary-container" data-design-text-token="title-md">
+                Modo Gracia disponible
+              </h2>
+              <p class="font-body text-body-sm text-light-on-tertiary-container dark:text-dark-on-tertiary-container text-pretty" data-design-text-token="body-sm">
+                Tienes 2 días pendientes en tu plan. Ponte al día sin culpa o reprograma a tu ritmo.
+              </p>
+            </div>
+            <button type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-light-on-tertiary-container dark:bg-dark-tertiary text-light-surface-card dark:text-dark-on-tertiary font-label text-label-md active:translate-y-px transition-transform duration-state-change">
+              <span data-design-text-token="label-md">Ponerme al día</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <!-- 4. Weekly Activity Bar Chart Card -->
+      <section aria-label="Capítulos esta semana">
+        <article class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline p-gutter-xl flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">
+              Capítulos esta semana
+            </h2>
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">
+              14 caps
+            </span>
+          </header>
+
+          <!-- 7-day rounded vertical bar chart -->
+          <div class="grid grid-cols-7 gap-gutter-sm items-end pt-gutter-sm" role="img" aria-label="Gráfico semanal: 14 capítulos leídos en 7 días">
+            <!-- L (Today, highlighted with amber ring) -->
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <div class="w-full h-24 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted flex items-end p-1 ring-2 ring-light-secondary dark:ring-dark-secondary">
+                <div class="w-full h-16 rounded-full bg-vibrant-emerald-olive-hover dark:bg-dark-primary"></div>
+              </div>
+              <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">L</span>
+            </div>
+            <!-- M -->
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <div class="w-full h-24 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted flex items-end p-1">
+                <div class="w-full h-20 rounded-full bg-vibrant-emerald-olive-hover dark:bg-dark-primary"></div>
+              </div>
+              <span class="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">M</span>
+            </div>
+            <!-- X (Grace Catch-up) -->
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <div class="w-full h-24 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted flex items-end p-1">
+                <div class="w-full h-14 rounded-full bg-light-on-tertiary-container dark:bg-dark-tertiary"></div>
+              </div>
+              <span class="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">X</span>
+            </div>
+            <!-- J -->
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <div class="w-full h-24 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted flex items-end p-1">
+                <div class="w-full h-16 rounded-full bg-vibrant-emerald-olive-hover dark:bg-dark-primary"></div>
+              </div>
+              <span class="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">J</span>
+            </div>
+            <!-- V -->
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <div class="w-full h-24 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted flex items-end p-1">
+                <div class="w-full h-12 rounded-full bg-vibrant-emerald-olive-hover dark:bg-dark-primary"></div>
+              </div>
+              <span class="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">V</span>
+            </div>
+            <!-- S (Grace Catch-up) -->
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <div class="w-full h-24 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted flex items-end p-1">
+                <div class="w-full h-20 rounded-full bg-light-on-tertiary-container dark:bg-dark-tertiary"></div>
+              </div>
+              <span class="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">S</span>
+            </div>
+            <!-- D -->
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <div class="w-full h-24 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted flex items-end p-1">
+                <div class="w-full h-16 rounded-full bg-vibrant-emerald-olive-hover dark:bg-dark-primary"></div>
+              </div>
+              <span class="font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">D</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 5. Monthly Habit Heatmap Calendar Card -->
+      <section aria-label="Calendario mensual de hábitos">
+        <article class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline p-gutter-xl flex flex-col gap-gutter-md">
+          <!-- Month Navigation -->
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <button type="button" aria-label="Mes anterior" class="w-8 h-8 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted text-light-on-surface dark:text-dark-on-surface flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chevron_left</span>
+            </button>
+            <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">
+              Diciembre 2026
+            </h2>
+            <button type="button" aria-label="Mes siguiente" class="w-8 h-8 rounded-full bg-light-surface-muted dark:bg-dark-surface-muted text-light-on-surface dark:text-dark-on-surface flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chevron_right</span>
+            </button>
+          </header>
+
+          <!-- Weekday Headers -->
+          <div class="grid grid-cols-7 gap-gutter-xs text-center">
+            <span class="font-label text-label-sm text-light-text-muted dark:text-dark-text-muted" data-design-text-token="label-sm">L</span>
+            <span class="font-label text-label-sm text-light-text-muted dark:text-dark-text-muted" data-design-text-token="label-sm">M</span>
+            <span class="font-label text-label-sm text-light-text-muted dark:text-dark-text-muted" data-design-text-token="label-sm">X</span>
+            <span class="font-label text-label-sm text-light-text-muted dark:text-dark-text-muted" data-design-text-token="label-sm">J</span>
+            <span class="font-label text-label-sm text-light-text-muted dark:text-dark-text-muted" data-design-text-token="label-sm">V</span>
+            <span class="font-label text-label-sm text-light-text-muted dark:text-dark-text-muted" data-design-text-token="label-sm">S</span>
+            <span class="font-label text-label-sm text-light-text-muted dark:text-dark-text-muted" data-design-text-token="label-sm">D</span>
+          </div>
+
+          <!-- 7-column Calendar Grid (Dec 2026 starts on Tuesday) -->
+          <div class="grid grid-cols-7 gap-gutter-xs">
+            <!-- Empty Nov 30 -->
+            <div class="aspect-square"></div>
+            <!-- Dec 1: Normal + SOAP dot -->
+            <button type="button" onclick="selectDay(1)" class="relative aspect-square rounded-sm bg-vibrant-emerald-olive-hover dark:bg-dark-primary text-light-surface-card dark:text-dark-on-primary font-label text-label-md tabular-nums flex items-center justify-center">
+              <span>1</span>
+              <span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true"></span>
+            </button>
+            <!-- Dec 2: Grace Catch-up -->
+            <button type="button" onclick="selectDay(2)" class="relative aspect-square rounded-sm bg-light-on-tertiary-container dark:bg-dark-tertiary text-light-surface-card dark:text-dark-on-tertiary font-label text-label-md tabular-nums flex items-center justify-center">
+              <span>2</span>
+              <span class="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-light-surface-card dark:bg-dark-on-tertiary" aria-hidden="true"></span>
+            </button>
+            <!-- Dec 3: Normal + SOAP dot + Selected -->
+            <button type="button" onclick="selectDay(3)" aria-pressed="true" class="relative aspect-square rounded-sm bg-vibrant-emerald-olive-hover dark:bg-dark-primary text-light-surface-card dark:text-dark-on-primary font-label text-label-md tabular-nums flex items-center justify-center ring-2 ring-offset-2 ring-light-on-surface dark:ring-dark-on-surface dark:ring-offset-dark-surface-card">
+              <span>3</span>
+              <span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true"></span>
+            </button>
+            <!-- Dec 4: Normal -->
+            <button type="button" onclick="selectDay(4)" class="aspect-square rounded-sm bg-vibrant-emerald-olive-hover dark:bg-dark-primary text-light-surface-card dark:text-dark-on-primary font-label text-label-md tabular-nums flex items-center justify-center">4</button>
+            <!-- Dec 5: Grace Catch-up -->
+            <button type="button" onclick="selectDay(5)" class="relative aspect-square rounded-sm bg-light-on-tertiary-container dark:bg-dark-tertiary text-light-surface-card dark:text-dark-on-tertiary font-label text-label-md tabular-nums flex items-center justify-center">
+              <span>5</span>
+              <span class="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-light-surface-card dark:bg-dark-on-tertiary" aria-hidden="true"></span>
+            </button>
+            <!-- Dec 6: Normal + SOAP dot -->
+            <button type="button" onclick="selectDay(6)" class="relative aspect-square rounded-sm bg-vibrant-emerald-olive-hover dark:bg-dark-primary text-light-surface-card dark:text-dark-on-primary font-label text-label-md tabular-nums flex items-center justify-center">
+              <span>6</span>
+              <span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true"></span>
+            </button>
+            <!-- Dec 7: Today (in progress) -->
+            <button type="button" onclick="selectDay(7)" class="aspect-square rounded-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md tabular-nums flex items-center justify-center border border-vibrant-emerald-olive-hover dark:border-dark-primary">7</button>
+            <!-- Future days 8-20 -->
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">8</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">9</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">10</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">11</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">12</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">13</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">14</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">15</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">16</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">17</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">18</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">19</div>
+            <div class="aspect-square rounded-sm bg-light-surface-muted/60 dark:bg-dark-surface-muted/50 text-light-text-muted dark:text-dark-text-muted font-label text-label-sm tabular-nums flex items-center justify-center">20</div>
+          </div>
+
+          <!-- Compact Legend -->
+          <footer class="flex flex-wrap items-center justify-center gap-gutter-md pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive-hover dark:bg-dark-primary" aria-hidden="true"></span>
+              Normal
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-light-on-tertiary-container dark:bg-dark-tertiary" aria-hidden="true"></span>
+              Modo Gracia
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-text-secondary dark:text-dark-text-secondary" data-design-text-token="label-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true"></span>
+              Con nota SOAP
+            </span>
+          </footer>
+        </article>
+      </section>
+
+      <!-- 6. Selected Day Detail Card -->
+      <section aria-label="Detalle del día seleccionado">
+        <article class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline p-gutter-xl flex flex-col gap-gutter-md">
+          <h3 id="selected-day-title" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="title-md">
+            Jueves 3 de diciembre · 2 capítulos
+          </h3>
+          <div id="selected-day-chips" class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md" data-design-text-token="label-md">
+              Salmos 21
+            </span>
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md" data-design-text-token="label-md">
+              Salmos 22
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-secondary font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit_note</span>
+              1 reflexión SOAP
+            </span>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- 7. Bottom Navigation Bar (5 tabs, Calendario active) -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto bg-light-surface-card dark:bg-dark-surface-card border-t border-light-outline dark:border-dark-outline px-gutter-sm py-gutter-sm">
+      <ul class="grid grid-cols-5 items-center gap-gutter-xs">
+        <li>
+          <a href="#hoy" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">wb_sunny</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Hoy</span>
+          </a>
+        </li>
+        <li>
+          <a href="#calendario" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-vibrant-emerald-olive-hover dark:text-dark-primary">
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">calendar_month</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Calendario</span>
+          </a>
+        </li>
+        <li>
+          <a href="#planes" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">auto_stories</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Planes</span>
+          </a>
+        </li>
+        <li>
+          <a href="#biblia" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu_book</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Biblia</span>
+          </a>
+        </li>
+        <li>
+          <a href="#oracion" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-DEFAULT text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="px-gutter-md py-gutter-xs rounded-full flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">favorite</span>
+            </span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Oración</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    function setCalendarView(view) {
+      const weekly = document.getElementById('view-weekly');
+      const monthly = document.getElementById('view-monthly');
+      const active = ['bg-vibrant-emerald-olive-hover', 'dark:bg-dark-primary-container', 'text-light-surface-card', 'dark:text-dark-on-primary-container'];
+      const inactive = ['text-light-text-secondary', 'dark:text-dark-text-secondary'];
+
+      if (view === 'weekly') {
+        weekly.setAttribute('aria-selected', 'true');
+        monthly.setAttribute('aria-selected', 'false');
+        weekly.classList.add(...active);
+        weekly.classList.remove(...inactive);
+        monthly.classList.remove(...active);
+        monthly.classList.add(...inactive);
+      } else {
+        monthly.setAttribute('aria-selected', 'true');
+        weekly.setAttribute('aria-selected', 'false');
+        monthly.classList.add(...active);
+        monthly.classList.remove(...inactive);
+        weekly.classList.remove(...active);
+        weekly.classList.add(...inactive);
+      }
+    }
+
+    const dayDetails = {
+      1: { title: 'Martes 1 de diciembre · 2 capítulos', chips: ['Salmos 17', 'Salmos 18'], soap: true },
+      2: { title: 'Miércoles 2 de diciembre · 2 capítulos (Gracia)', chips: ['Salmos 19', 'Salmos 20'], soap: false },
+      3: { title: 'Jueves 3 de diciembre · 2 capítulos', chips: ['Salmos 21', 'Salmos 22'], soap: true },
+      4: { title: 'Viernes 4 de diciembre · 2 capítulos', chips: ['Salmos 15', 'Salmos 16'], soap: false },
+      5: { title: 'Sábado 5 de diciembre · 2 capítulos (Gracia)', chips: ['Salmos 13', 'Salmos 14'], soap: false },
+      6: { title: 'Domingo 6 de diciembre · 2 capítulos', chips: ['Salmos 11', 'Salmos 12'], soap: true },
+      7: { title: 'Lunes 7 de diciembre · 2 de 3 capítulos', chips: ['Salmos 23', 'Salmos 24'], soap: false }
+    };
+
+    function selectDay(day) {
+      const info = dayDetails[day];
+      if (!info) return;
+      document.getElementById('selected-day-title').textContent = info.title;
+    }
+  </script>
+
+
+</body></html>

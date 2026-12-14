@@ -1,86 +1,97 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { BookProgress, CanonSectionProgress } from '@reading-devo/shared';
+import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
-import { getBookTileVisualStyle } from './canonProgressTheme';
+import { Fonts } from '@/theme/typography';
 
 interface CanonSectionGroupProps {
   section: CanonSectionProgress;
   onSelectBook: (book: BookProgress) => void;
 }
 
+function getSectionIcon(sectionName: string): keyof typeof Ionicons.glyphMap {
+  const lower = sectionName.toLowerCase();
+  if (lower.includes('pentateuco')) return 'document-text-outline';
+  if (lower.includes('histór') || lower.includes('hechos')) return 'compass-outline';
+  if (lower.includes('poét') || lower.includes('sabidur')) return 'musical-notes-outline';
+  if (lower.includes('profet') || lower.includes('apocalipsis')) return 'flame-outline';
+  if (lower.includes('evangel')) return 'book-outline';
+  return 'mail-outline';
+}
+
 export function CanonSectionGroup({ section, onSelectBook }: CanonSectionGroupProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const sectionFillWidth = `${Math.min(100, Math.max(0, section.percentage))}%` as const;
   const isSectionComplete =
     section.completedChapters >= section.totalChapters && section.totalChapters > 0;
+  const isSectionStarted = section.completedChapters > 0 && !isSectionComplete;
+  const iconName = getSectionIcon(section.section);
+
+  const iconColor = isSectionComplete
+    ? colors.primaryText
+    : isSectionStarted
+      ? colors.accentText
+      : colors.textSecondary;
 
   return (
     <View style={styles.sectionCard}>
-      {/* Cabecera de sección literaria */}
+      {/* Cabecera de sección literaria estilo Stitch */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <View
-            style={[
-              styles.testamentPill,
-              section.testament === 'AT' ? styles.atPill : styles.ntPill,
-            ]}
-          >
-            <Text
-              style={[
-                styles.testamentPillText,
-                section.testament === 'AT' ? styles.atPillText : styles.ntPillText,
-              ]}
-            >
-              {section.testament}
-            </Text>
-          </View>
-          <Text style={styles.sectionTitle}>{section.section}</Text>
+          <Ionicons name={iconName} size={18} color={iconColor} />
+          <Text style={styles.sectionTitle} numberOfLines={1}>
+            {section.section}
+          </Text>
         </View>
 
-        <View style={styles.headerRight}>
-          <Text style={[styles.sectionStat, isSectionComplete && styles.sectionStatComplete]}>
-            {section.completedBooks}/{section.totalBooks} lib. · {section.percentage}%
+        <View
+          style={[
+            styles.sectionPill,
+            isSectionComplete
+              ? styles.sectionPillComplete
+              : isSectionStarted
+                ? styles.sectionPillStarted
+                : styles.sectionPillNeutral,
+          ]}
+        >
+          <Text
+            style={[
+              styles.sectionPillText,
+              isSectionComplete
+                ? styles.sectionPillTextComplete
+                : isSectionStarted
+                  ? styles.sectionPillTextStarted
+                  : styles.sectionPillTextNeutral,
+            ]}
+          >
+            {section.completedBooks} / {section.totalBooks} libros
+            {isSectionComplete ? ' · 100%' : ''}
           </Text>
         </View>
       </View>
 
-      {/* Mini barra de progreso de la sección */}
-      <View style={styles.sectionTrack}>
-        <View
-          style={[
-            styles.sectionFill,
-            {
-              width: sectionFillWidth,
-              backgroundColor: section.testament === 'AT' ? colors.primary : colors.accent,
-            },
-          ]}
-        />
-      </View>
-
-      {/* Cuadrícula de libros (4 columnas) */}
+      {/* Cuadrícula de libros (3 columnas estilo Stitch) */}
       <View style={styles.grid}>
         {section.books.map((book) => {
-          const visual = getBookTileVisualStyle(
-            book.completedChapters,
-            book.totalChapters,
-            isDark
-          );
-          const bookFillWidth = `${Math.min(100, Math.max(0, book.percentage))}%` as const;
+          const isComplete =
+            book.completedChapters >= book.totalChapters && book.totalChapters > 0;
+          const isInProgress = book.completedChapters > 0 && !isComplete;
+          const fillPct = Math.min(100, Math.max(0, book.percentage));
 
           return (
             <Pressable
               key={book.code}
               style={({ pressed }) => [
                 styles.bookTile,
-                {
-                  backgroundColor: visual.backgroundColor,
-                  borderColor: visual.borderColor,
-                },
-                pressed && styles.bookTilePressed,
+                isComplete
+                  ? styles.tileComplete
+                  : isInProgress
+                    ? styles.tileInProgress
+                    : styles.tileEmpty,
+                pressed && styles.tilePressed,
               ]}
               onPress={() => onSelectBook(book)}
               accessibilityRole="button"
@@ -88,31 +99,59 @@ export function CanonSectionGroup({ section, onSelectBook }: CanonSectionGroupPr
             >
               <View style={styles.tileTopRow}>
                 <Text
-                  style={[styles.bookShort, { color: visual.titleColor }]}
+                  style={[
+                    styles.fractionText,
+                    isComplete
+                      ? styles.fractionComplete
+                      : isInProgress
+                        ? styles.fractionInProgress
+                        : styles.fractionEmpty,
+                  ]}
                   numberOfLines={1}
                 >
-                  {book.shortName}
+                  {book.completedChapters}/{book.totalChapters}
                 </Text>
-                {visual.isComplete ? (
-                  <Ionicons name="checkmark-circle" size={14} color={visual.badgeColor} />
+
+                {isComplete ? (
+                  <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                ) : isInProgress ? (
+                  <ProgressRing
+                    percentage={fillPct}
+                    size={16}
+                    strokeWidth={2.5}
+                    progressColor={colors.accent}
+                    trackColor={colors.accentSoft}
+                    centerLabel=""
+                  />
                 ) : null}
               </View>
 
-              <Text style={[styles.bookChapters, { color: visual.subtitleColor }]}>
-                {book.completedChapters}/{book.totalChapters}
+              <Text style={styles.bookName} numberOfLines={1}>
+                {book.name}
               </Text>
 
-              <View style={[styles.tileTrack, { backgroundColor: visual.barTrackColor }]}>
+              {isComplete || isInProgress ? (
                 <View
                   style={[
-                    styles.tileFill,
+                    styles.miniTrack,
                     {
-                      width: bookFillWidth,
-                      backgroundColor: visual.barFillColor,
+                      backgroundColor: isComplete
+                        ? colors.surface
+                        : colors.accentSoft,
                     },
                   ]}
-                />
-              </View>
+                >
+                  <View
+                    style={[
+                      styles.miniFill,
+                      {
+                        width: `${Math.max(8, fillPct)}%`,
+                        backgroundColor: isComplete ? colors.primary : colors.accent,
+                      },
+                    ]}
+                  />
+                </View>
+              ) : null}
             </Pressable>
           );
         })}
@@ -125,11 +164,11 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     sectionCard: {
       backgroundColor: colors.surface,
-      borderRadius: 16,
+      borderRadius: 20,
       borderWidth: 1,
       borderColor: colors.border,
-      padding: 14,
-      gap: 10,
+      padding: 16,
+      gap: 12,
     },
     header: {
       flexDirection: 'row',
@@ -143,101 +182,105 @@ function createStyles(colors: ThemeColors) {
       gap: 8,
       flex: 1,
     },
-    testamentPill: {
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: 6,
-    },
-    atPill: {
-      backgroundColor: colors.primaryLight,
-    },
-    ntPill: {
-      backgroundColor: colors.accentSoft,
-    },
-    testamentPillText: {
-      fontSize: 10,
-      fontWeight: '800',
-      letterSpacing: 0.4,
-    },
-    atPillText: {
-      color: colors.primaryText,
-    },
-    ntPillText: {
-      color: colors.accentText,
-    },
     sectionTitle: {
-      fontSize: 15,
+      fontFamily: Fonts.headingBold,
+      fontSize: 17,
       fontWeight: '700',
       color: colors.textPrimary,
       flexShrink: 1,
     },
-    headerRight: {
-      alignItems: 'flex-end',
-    },
-    sectionStat: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: colors.textSecondary,
-    },
-    sectionStatComplete: {
-      color: colors.success,
-      fontWeight: '700',
-    },
-    sectionTrack: {
-      height: 4,
+    sectionPill: {
       borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    sectionPillComplete: {
+      backgroundColor: colors.primaryLight,
+    },
+    sectionPillStarted: {
+      backgroundColor: colors.accentSoft,
+    },
+    sectionPillNeutral: {
       backgroundColor: colors.surfaceMuted,
-      overflow: 'hidden',
     },
-    sectionFill: {
-      height: '100%',
-      borderRadius: 999,
+    sectionPillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11.5,
+      fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+    },
+    sectionPillTextComplete: {
+      color: colors.primaryText,
+    },
+    sectionPillTextStarted: {
+      color: colors.accentText,
+    },
+    sectionPillTextNeutral: {
+      color: colors.textSecondary,
     },
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      marginHorizontal: -4,
+      gap: 8,
     },
     bookTile: {
-      width: '23%',
-      marginHorizontal: '1%',
-      marginBottom: 8,
-      borderRadius: 11,
-      paddingHorizontal: 7,
-      paddingTop: 9,
-      paddingBottom: 8,
+      width: '31.4%',
+      minHeight: 74,
+      borderRadius: 12,
       borderWidth: 1,
-      alignItems: 'center',
-      gap: 4,
+      padding: 9,
+      justifyContent: 'space-between',
+      gap: 5,
     },
-    bookTilePressed: {
-      opacity: 0.78,
-      transform: [{ scale: 0.97 }],
+    tileComplete: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryBorder,
+    },
+    tileInProgress: {
+      backgroundColor: colors.surface,
+      borderColor: colors.accent,
+      borderWidth: 1.5,
+    },
+    tileEmpty: {
+      backgroundColor: colors.surfaceMuted,
+      borderColor: colors.border,
+    },
+    tilePressed: {
+      opacity: 0.85,
     },
     tileTopRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      gap: 3,
-      width: '100%',
+      justifyContent: 'space-between',
+      gap: 4,
     },
-    bookShort: {
+    fractionText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 11.5,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+    },
+    fractionComplete: {
+      color: colors.primaryText,
+    },
+    fractionInProgress: {
+      color: colors.accentText,
+    },
+    fractionEmpty: {
+      color: colors.textSecondary,
+    },
+    bookName: {
+      fontFamily: Fonts.bodyBold,
       fontSize: 13,
       fontWeight: '700',
-      textAlign: 'center',
+      color: colors.textPrimary,
     },
-    bookChapters: {
-      fontSize: 11,
-      fontWeight: '600',
-    },
-    tileTrack: {
-      width: '100%',
+    miniTrack: {
       height: 4,
       borderRadius: 999,
       overflow: 'hidden',
-      marginTop: 2,
     },
-    tileFill: {
+    miniFill: {
       height: '100%',
       borderRadius: 999,
     },

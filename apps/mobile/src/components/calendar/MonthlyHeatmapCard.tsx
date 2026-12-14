@@ -8,6 +8,7 @@ import {
 } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 import { getCalendarStatusTheme } from './calendarStatusTheme';
 
 interface MonthlyHeatmapCardProps {
@@ -51,34 +52,32 @@ export function MonthlyHeatmapCard({
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
+        <Pressable
+          style={styles.navBtn}
+          onPress={onPrevMonth}
+          hitSlop={6}
+          accessibilityLabel="Mes anterior"
+        >
+          <Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
+        </Pressable>
+
         <View style={styles.titleBlock}>
           <Text style={styles.cardTitle}>{formatMonthYearLabel(year, monthIndex)}</Text>
-          <Text style={styles.subtitle}>Toca un día para ver capítulos y notas SOAP</Text>
-        </View>
-
-        <View style={styles.navGroup}>
           {!isCurrentMonth ? (
             <Pressable style={styles.todayChip} onPress={onJumpToToday} hitSlop={6}>
-              <Text style={styles.todayChipText}>Hoy</Text>
+              <Text style={styles.todayChipText}>Volver a hoy</Text>
             </Pressable>
           ) : null}
-          <Pressable
-            style={styles.navBtn}
-            onPress={onPrevMonth}
-            hitSlop={6}
-            accessibilityLabel="Mes anterior"
-          >
-            <Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
-          </Pressable>
-          <Pressable
-            style={styles.navBtn}
-            onPress={onNextMonth}
-            hitSlop={6}
-            accessibilityLabel="Mes siguiente"
-          >
-            <Ionicons name="chevron-forward" size={18} color={colors.textPrimary} />
-          </Pressable>
         </View>
+
+        <Pressable
+          style={styles.navBtn}
+          onPress={onNextMonth}
+          hitSlop={6}
+          accessibilityLabel="Mes siguiente"
+        >
+          <Ionicons name="chevron-forward" size={18} color={colors.textPrimary} />
+        </Pressable>
       </View>
 
       <View style={styles.weekdayHeaderRow}>
@@ -124,11 +123,11 @@ export function MonthlyHeatmapCard({
                         {
                           backgroundColor: visual.cellBackground,
                           borderColor: isSelected
-                            ? colors.primaryText
+                            ? colors.textPrimary
                             : isToday
-                              ? colors.accent
+                              ? colors.primary
                               : visual.cellBorder,
-                          borderWidth: isSelected ? 2.5 : isToday ? 2 : 1,
+                          borderWidth: isSelected ? 2.5 : isToday ? 1.5 : 1,
                         },
                       ]}
                       accessibilityLabel={`${cell.dayNumber}, ${visual.label}`}
@@ -154,27 +153,13 @@ export function MonthlyHeatmapCard({
       )}
 
       <View style={styles.legendGrid}>
-        <LegendSwatch color={statusTheme.completed.cellBackground} label="Completado" />
+        <LegendSwatch color={statusTheme.completed.cellBackground} label="Normal" isCircle />
         <LegendSwatch
           color={statusTheme.grace_catchup.cellBackground}
           label="Modo Gracia"
+          isCircle
         />
-        <LegendSwatch
-          color={statusTheme.partial.cellBackground}
-          borderColor={statusTheme.partial.cellBorder}
-          label="Parcial"
-        />
-        <LegendSwatch
-          color={statusTheme.free_only.cellBackground}
-          borderColor={statusTheme.free_only.cellBorder}
-          label="Lectura libre"
-        />
-        <LegendSwatch
-          color={statusTheme.missed.cellBackground}
-          borderColor={statusTheme.missed.cellBorder}
-          label="Sin registro"
-        />
-        <LegendSwatch color={colors.warning} label="Nota SOAP" isCircle />
+        <LegendSwatch color={colors.accent} label="Con nota SOAP" isCircle />
       </View>
     </View>
   );
@@ -217,7 +202,7 @@ function createStyles(colors: ThemeColors) {
     card: {
       backgroundColor: colors.surface,
       padding: 16,
-      borderRadius: 16,
+      borderRadius: 20,
       borderWidth: 1,
       borderColor: colors.border,
       gap: 12,
@@ -230,12 +215,15 @@ function createStyles(colors: ThemeColors) {
     },
     titleBlock: {
       flex: 1,
-      gap: 2,
+      alignItems: 'center',
+      gap: 4,
     },
     cardTitle: {
-      fontSize: 18,
+      fontFamily: Fonts.headingBold,
+      fontSize: 17,
       fontWeight: '700',
       color: colors.textPrimary,
+      textTransform: 'capitalize',
     },
     subtitle: {
       fontSize: 12,

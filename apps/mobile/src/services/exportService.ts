@@ -336,22 +336,35 @@ export async function exportJournalAsPdf(
       };
     }
 
-    const { uri } = await Print.printToFileAsync({
+    const { uri, base64 } = await Print.printToFileAsync({
       html,
-      base64: false,
+      base64: true,
     });
 
+    const filename = buildExportFilename(dataset.fileSlug, 'pdf');
+    const targetFile = new File(Paths.cache, filename);
+
     try {
+      let shareUri = uri;
+      if (base64) {
+        targetFile.create({ overwrite: true });
+        await targetFile.write(base64, { encoding: 'base64' });
+        shareUri = targetFile.uri;
+      } else {
+        await new File(uri).copy(targetFile, { overwrite: true });
+        shareUri = targetFile.uri;
+      }
+
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
-        await Print.printAsync({ uri });
+        await Print.printAsync({ uri: shareUri });
         return {
           success: true,
           message: 'PDF generado y enviado a la vista de impresión.',
         };
       }
 
-      await Sharing.shareAsync(uri, {
+      await Sharing.shareAsync(shareUri, {
         mimeType: 'application/pdf',
         dialogTitle: `Diario Espiritual (${dataset.periodLabel})`,
         UTI: 'com.adobe.pdf',
@@ -363,6 +376,7 @@ export async function exportJournalAsPdf(
       };
     } finally {
       safeDeleteTempFile(uri);
+      safeDeleteTempFile(targetFile);
     }
   } catch (err) {
     return {

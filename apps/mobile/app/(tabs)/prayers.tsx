@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   calculatePrayerStats,
@@ -37,6 +38,7 @@ import {
   updatePrayerRequest,
 } from '@/services/prayerService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 interface PrayerFeedback {
   type: 'success' | 'info' | 'error';
@@ -328,90 +330,99 @@ export default function PrayersTabScreen() {
     <View style={styles.listGap}>
       <OfflineStatusBanner />
 
-      {/* Cabecera + Estadísticas rápidas */}
-      <View style={styles.heroCard}>
-        <View style={styles.heroTop}>
-          <View style={styles.heroTitleBlock}>
-            <Text style={styles.heroTitle}>Cuaderno de Oración</Text>
-            <View style={styles.privacyRow}>
-              <Ionicons name="lock-closed-outline" size={13} color={colors.textSecondary} />
-              <Text style={styles.privacyHint}>
-                100% privado — solo tú ves tus peticiones y testimonios.
-              </Text>
-            </View>
-          </View>
-          <View style={styles.heroActions}>
-            <Pressable
-              style={styles.exportIconBtn}
-              onPress={() => setExportModalVisible(true)}
-              accessibilityLabel="Exportar peticiones de oración"
-            >
-              <Ionicons name="share-outline" size={18} color={colors.primaryText} />
-            </Pressable>
-            <Pressable style={styles.newBtn} onPress={handleOpenNew}>
-              <Ionicons name="add" size={18} color={colors.onPrimary} />
-              <Text style={styles.newBtnText}>Nueva</Text>
-            </Pressable>
+      {/* Cabecera estilo Stitch: Oración + 100% Privado + Exportar */}
+      <View style={styles.headerRow}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.screenTitle}>Oración</Text>
+          <View style={styles.privatePill}>
+            <Ionicons name="lock-closed" size={11} color={colors.textSecondary} />
+            <Text style={styles.privatePillText}>100% Privado</Text>
           </View>
         </View>
 
-          <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statNumber}>{stats.active}</Text>
-              <Text style={styles.statLabel}>En oración</Text>
+        <Pressable
+          style={styles.exportCircleBtn}
+          onPress={() => setExportModalVisible(true)}
+          accessibilityLabel="Exportar peticiones de oración"
+        >
+          <Ionicons name="share-outline" size={19} color={colors.textPrimary} />
+        </Pressable>
+      </View>
+
+      {/* 2 Tarjetas de resumen visuales: Coral (Activas) y Dorado (Contestadas) */}
+      <View style={styles.statsCardsRow}>
+        <View style={styles.activeStatCard}>
+          <View style={styles.statCardTop}>
+            <View style={styles.statIconBox}>
+              <Ionicons name="heart" size={18} color={colors.prayerText} />
             </View>
-            <View style={[styles.statBox, styles.statBoxAnswered]}>
-              <Text style={[styles.statNumber, styles.statNumberAnswered]}>{stats.answered}</Text>
-              <Text style={styles.statLabel}>Contestadas</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statNumber}>{stats.total}</Text>
-              <Text style={styles.statLabel}>Total</Text>
-            </View>
+            <Ionicons name="sparkles-outline" size={16} color={colors.prayerText} />
+          </View>
+          <View style={styles.statCardBottom}>
+            <Text style={styles.activeStatNumber}>
+              {stats.active} {stats.active === 1 ? 'Activa' : 'Activas'}
+            </Text>
+            <Text style={styles.activeStatSub}>En intercesión</Text>
           </View>
         </View>
 
-        {/* Búsqueda y Filtros */}
-        <View style={styles.controlsBlock}>
-          <View style={styles.searchBar}>
-            <Ionicons name="search-outline" size={17} color={colors.textSecondary} />
-            <TextInput
-              style={styles.searchInput}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Buscar por motivo, pasaje o testimonio..."
-              placeholderTextColor={colors.textSecondary}
-            />
-            {searchQuery.trim() !== '' ? (
-              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={17} color={colors.textSecondary} />
+        <View style={styles.answeredStatCard}>
+          <View style={styles.statCardTop}>
+            <View style={styles.statIconBox}>
+              <Ionicons name="trophy" size={18} color={colors.accentText} />
+            </View>
+            <Ionicons name="star" size={16} color={colors.accentText} />
+          </View>
+          <View style={styles.statCardBottom}>
+            <Text style={styles.answeredStatNumber}>
+              {stats.answered} {stats.answered === 1 ? 'Contestada' : 'Contestadas'}
+            </Text>
+            <Text style={styles.answeredStatSub}>Testimonios</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Búsqueda y Chips de filtro */}
+      <View style={styles.controlsBlock}>
+        <View style={styles.searchBar}>
+          <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
+          <TextInput
+            style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Buscar petición o pasaje..."
+            placeholderTextColor={colors.textMuted}
+          />
+          {searchQuery.trim() !== '' ? (
+            <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={styles.filterChipsRow}>
+          {(
+            [
+              { id: 'all', label: 'Todas' },
+              { id: 'active', label: 'Activas' },
+              { id: 'answered', label: 'Contestadas' },
+            ] as const
+          ).map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <Pressable
+                key={tab.id}
+                style={[styles.filterChip, active && styles.filterChipActive]}
+                onPress={() => setFilter(tab.id)}
+              >
+                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {tab.label}
+                </Text>
               </Pressable>
-            ) : null}
-          </View>
-
-          <View style={styles.segment}>
-            {(
-              [
-                { id: 'all', label: `Todas (${stats.total})` },
-                { id: 'active', label: `Activas (${stats.active})` },
-                { id: 'answered', label: `Contestadas (${stats.answered})` },
-              ] as const
-            ).map((tab) => {
-              const active = filter === tab.id;
-              return (
-                <Pressable
-                  key={tab.id}
-                  style={[styles.segmentBtn, active && styles.segmentBtnActive]}
-                  onPress={() => setFilter(tab.id)}
-                >
-                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+            );
+          })}
         </View>
+      </View>
 
         {/* Feedback */}
         {feedback ? (
@@ -506,7 +517,7 @@ export default function PrayersTabScreen() {
     );
 
   return (
-    <>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <FlatList
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -515,7 +526,7 @@ export default function PrayersTabScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={listEmpty}
-        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         initialNumToRender={12}
         maxToRenderPerBatch={12}
         windowSize={7}
@@ -539,6 +550,17 @@ export default function PrayersTabScreen() {
           />
         )}
       />
+
+      {/* FAB flotante "+ Nueva petición" */}
+      <Pressable
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        onPress={handleOpenNew}
+        accessibilityRole="button"
+        accessibilityLabel="Nueva petición de oración"
+      >
+        <Ionicons name="add" size={20} color={colors.onPrimary} />
+        <Text style={styles.fabText}>Nueva petición</Text>
+      </Pressable>
 
       <PrayerFormModal
         visible={formVisible}
@@ -572,7 +594,7 @@ export default function PrayersTabScreen() {
         defaultIncludePrayers={true}
         onClose={() => setExportModalVisible(false)}
       />
-    </>
+    </SafeAreaView>
   );
 }
 
@@ -583,69 +605,180 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
     },
     content: {
-      padding: 16,
-      paddingBottom: 36,
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 92,
       gap: 14,
     },
-    heroCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 16,
-      gap: 14,
-    },
-    heroTop: {
+    headerRow: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       justifyContent: 'space-between',
       gap: 10,
     },
-    heroTitleBlock: {
-      flex: 1,
-      gap: 4,
-    },
-    heroTitle: {
-      fontSize: 20,
-      fontWeight: '700',
-      color: colors.textPrimary,
-    },
-    privacyRow: {
+    headerLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-    },
-    privacyHint: {
-      fontSize: 12,
-      color: colors.textSecondary,
+      gap: 10,
       flex: 1,
+      flexWrap: 'wrap',
     },
-    heroActions: {
+    screenTitle: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 24,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      letterSpacing: -0.3,
+    },
+    privatePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    privatePillText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    exportCircleBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    statsCardsRow: {
+      flexDirection: 'row',
+      gap: 12,
+    },
+    activeStatCard: {
+      flex: 1,
+      backgroundColor: colors.prayerSoft,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.prayerBorder,
+      padding: 15,
+      minHeight: 118,
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    answeredStatCard: {
+      flex: 1,
+      backgroundColor: colors.accentSoft,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      padding: 15,
+      minHeight: 118,
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    statCardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    statIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    statCardBottom: {
+      gap: 2,
+    },
+    activeStatNumber: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.prayerText,
+      fontVariant: ['tabular-nums'],
+    },
+    activeStatSub: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.prayerText,
+    },
+    answeredStatNumber: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.accentText,
+      fontVariant: ['tabular-nums'],
+    },
+    answeredStatSub: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.accentText,
+    },
+    filterChipsRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
     },
-    exportIconBtn: {
-      width: 38,
-      height: 38,
-      borderRadius: 11,
-      backgroundColor: colors.primaryLight,
-      alignItems: 'center',
-      justifyContent: 'center',
+    filterChip: {
+      paddingHorizontal: 15,
+      paddingVertical: 8,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
-    newBtn: {
+    filterChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    filterChipText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    filterChipTextActive: {
+      fontFamily: Fonts.bodyBold,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    fab: {
+      position: 'absolute',
+      right: 16,
+      bottom: 18,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: 7,
       backgroundColor: colors.primary,
-      paddingHorizontal: 13,
-      paddingVertical: 9,
-      borderRadius: 11,
+      borderBottomWidth: 2,
+      borderBottomColor: colors.primaryDark,
+      borderRadius: 999,
+      paddingHorizontal: 18,
+      paddingVertical: 13,
+      elevation: 4,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.18,
+      shadowRadius: 6,
     },
-    newBtnText: {
-      color: colors.onPrimary,
-      fontSize: 13,
+    fabPressed: {
+      opacity: 0.9,
+      transform: [{ translateY: 1 }],
+    },
+    fabText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 14,
       fontWeight: '700',
+      color: colors.onPrimary,
     },
     statsRow: {
       flexDirection: 'row',

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,7 +18,6 @@ import {
   ACTIVE_BIBLE_TRANSLATIONS,
   ACTIVE_BIBLE_TRANSLATION_CODES,
   getBibleTranslationOption,
-  type ThemePreference,
   type UserRole,
 } from '@reading-devo/shared';
 import { JournalExportModal } from '@/components/export/JournalExportModal';
@@ -27,6 +29,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 import { confirmAction, showAlertMessage } from '@/utils/confirmDialog';
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -34,16 +37,6 @@ const ROLE_LABELS: Record<UserRole, string> = {
   leader: 'Líder',
   admin: 'Administrador',
 };
-
-const THEME_OPTIONS: Array<{
-  value: ThemePreference;
-  label: string;
-  icon: 'phone-portrait-outline' | 'sunny-outline' | 'moon-outline';
-}> = [
-  { value: 'system', label: 'Sistema', icon: 'phone-portrait-outline' },
-  { value: 'light', label: 'Claro', icon: 'sunny-outline' },
-  { value: 'dark', label: 'Oscuro', icon: 'moon-outline' },
-];
 
 function getInitials(name?: string | null, email?: string | null): string {
   const source = name?.trim() || email?.trim() || 'U';
@@ -57,7 +50,7 @@ function getInitials(name?: string | null, email?: string | null): string {
 export default function ProfileScreen() {
   const { user, profile, profileLoading, refreshProfile, updateProfile, signOut } = useAuth();
   const { pendingCount, failedCount } = useOffline();
-  const { preference, resolvedTheme, colors, setPreference } = useTheme();
+  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
   const [fullName, setFullName] = useState('');
@@ -66,6 +59,7 @@ export default function ProfileScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [groupsRefreshSignal, setGroupsRefreshSignal] = useState(0);
+  const [editModalVisible, setEditModalVisible] = useState(false);
   const [exportModalVisible, setExportModalVisible] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
@@ -78,7 +72,6 @@ export default function ProfileScreen() {
     setRefreshing(false);
   }, [refreshProfile]);
 
-  // Refrescar el perfil al enfocar la pantalla para reflejar de inmediato un cambio de rol (ej. Miembro → Líder)
   useFocusEffect(
     useCallback(() => {
       void refreshProfile();
@@ -101,45 +94,42 @@ export default function ProfileScreen() {
   }, [fullName, preferredTranslation, profile]);
 
   async function handleSaveProfile() {
-    if (!profile) return;
-
     const trimmedName = fullName.trim();
     if (trimmedName.length < 2) {
-      setFeedback({ type: 'error', text: 'Ingresa tu nombre (al menos 2 caracteres).' });
+      setFeedback({ type: 'error', text: 'El nombre debe tener al menos 2 caracteres.' });
       return;
     }
 
     setFeedback(null);
     setSaving(true);
-    const { error, queuedOffline } = await updateProfile({
-      full_name: trimmedName,
-      preferred_translation: preferredTranslation,
-    });
-    setSaving(false);
+    try {
+      const { error } = await updateProfile({
+        full_name: trimmedName,
+        preferred_translation: preferredTranslation,
+      });
 
-    if (error) {
-      setFeedback({ type: 'error', text: `No se pudo actualizar el perfil: ${error}` });
-      return;
+      if (error) {
+        setFeedback({ type: 'error', text: error });
+      } else {
+        setFeedback({ type: 'success', text: 'Cambios guardados correctamente.' });
+        setEditModalVisible(false);
+      }
+    } finally {
+      setSaving(false);
     }
-
-    setFeedback({
-      type: 'success',
-      text: queuedOffline
-        ? 'Cambios guardados sin conexión. Se sincronizarán al reconectar.'
-        : 'Tus cambios se guardaron correctamente.',
-    });
   }
 
   function handleConfirmSignOut() {
-    const unsyncedTotal = pendingCount + failedCount;
-    const message =
-      unsyncedTotal > 0
-        ? `Tienes ${unsyncedTotal} ${unsyncedTotal === 1 ? 'cambio pendiente' : 'cambios pendientes'} sin sincronizar en este dispositivo. Si cierras sesión ahora se perderán esos datos locales. ¿Deseas cerrar sesión de todas formas?`
-        : '¿Deseas cerrar tu sesión en este dispositivo?';
+    const pendingWarning =
+      pendingCount > 0 || failedCount > 0
+        ? `\n\nTienes ${pendingCount + failedCount} ${
+            pendingCount + failedCount === 1 ? 'cambio pendiente' : 'cambios pendientes'
+          } de sincronizar en este dispositivo. Si cierras sesión ahora, esos cambios no subidos se perderán.`
+        : '';
 
     confirmAction({
       title: 'Cerrar sesión',
-      message,
+      message: `¿Deseas cerrar tu sesión en Reading Devo?${pendingWarning}`,
       confirmLabel: 'Cerrar sesión',
       destructive: true,
       onConfirm: async () => {
@@ -156,12 +146,6 @@ export default function ProfileScreen() {
   const displayEmail = profile?.email || user?.email || '';
   const displayName = profile?.full_name?.trim() || 'Sin nombre configurado';
   const role: UserRole = profile?.role ?? 'user';
-  const themeDescription =
-    preference === 'system'
-      ? `Se adapta automáticamente al tema del dispositivo (actualmente ${resolvedTheme === 'dark' ? 'oscuro' : 'claro'}).`
-      : preference === 'dark'
-        ? 'Modo oscuro activo en toda la aplicación.'
-        : 'Modo claro activo en toda la aplicación.';
 
   return (
     <ScrollView
@@ -179,69 +163,189 @@ export default function ProfileScreen() {
     >
       <OfflineStatusBanner />
 
-      {/* Resumen del Usuario */}
-      <View style={styles.headerCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{getInitials(profile?.full_name, displayEmail)}</Text>
+      {/* Tarjeta Hero de Perfil estilo Stitch */}
+      <View style={styles.heroCard}>
+        <View style={styles.heroBanner}>
+          <View style={styles.heroSunCircle} />
         </View>
-        <View style={styles.headerInfo}>
+
+        <View style={styles.heroBody}>
+          <Pressable
+            style={styles.avatarWrap}
+            onPress={() => {
+              setFeedback(null);
+              setEditModalVisible(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Editar perfil y traducción"
+          >
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{getInitials(profile?.full_name, displayEmail)}</Text>
+            </View>
+            <View style={styles.editBadge}>
+              <Ionicons name="pencil" size={12} color={colors.textPrimary} />
+            </View>
+          </Pressable>
+
           <Text style={styles.userName} numberOfLines={1}>
             {displayName}
           </Text>
           <Text style={styles.userEmail} numberOfLines={1}>
             {displayEmail}
           </Text>
-          <View
-            style={[
-              styles.roleBadge,
-              role === 'admin'
-                ? styles.roleBadgeAdmin
-                : role === 'leader'
-                  ? styles.roleBadgeLeader
-                  : styles.roleBadgeUser,
-            ]}
-          >
-            <Text
+
+          <View style={styles.heroPillsRow}>
+            <View
               style={[
-                styles.roleBadgeText,
+                styles.rolePill,
                 role === 'admin'
-                  ? styles.roleBadgeTextAdmin
+                  ? styles.rolePillAdmin
                   : role === 'leader'
-                    ? styles.roleBadgeTextLeader
-                    : styles.roleBadgeTextUser,
+                    ? styles.rolePillLeader
+                    : styles.rolePillUser,
               ]}
             >
-              {ROLE_LABELS[role]}
-            </Text>
+              <Ionicons
+                name="shield-checkmark"
+                size={12}
+                color={
+                  role === 'admin'
+                    ? colors.primaryText
+                    : role === 'leader'
+                      ? colors.accentText
+                      : colors.accentText
+                }
+              />
+              <Text
+                style={[
+                  styles.rolePillText,
+                  role === 'admin' ? { color: colors.primaryText } : { color: colors.accentText },
+                ]}
+              >
+                {ROLE_LABELS[role]}
+              </Text>
+            </View>
+
+            <Pressable
+              style={styles.translationPill}
+              onPress={() => {
+                setFeedback(null);
+                setEditModalVisible(true);
+              }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="book-outline" size={12} color={colors.textSecondary} />
+              <Text style={styles.translationPillText}>
+                Traducción: {preferredTranslation || 'RVR1960'}
+              </Text>
+            </Pressable>
           </View>
+
+          {!profile && !profileLoading ? (
+            <Pressable style={styles.retryProfileBtn} onPress={() => void refreshProfile()}>
+              <Text style={styles.retryProfileText}>Reintentar cargar perfil</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
-      {/* Edición de Perfil */}
-      <View style={styles.card}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.cardTitle}>Mi Perfil y Preferencias</Text>
-          {profileLoading ? <ActivityIndicator size="small" color={colors.primaryText} /> : null}
-        </View>
+      {/* Grupos de Discipulado (M06) */}
+      {user ? (
+        <DiscipleshipGroupsSection
+          userId={user.id}
+          role={role}
+          refreshSignal={groupsRefreshSignal}
+        />
+      ) : null}
 
-        {!profile && !profileLoading ? (
-          <View style={styles.missingProfileBox}>
-            <Text style={styles.hint}>
-              No pudimos cargar tu perfil en este momento. Verifica tu conexión e inténtalo nuevamente.
-            </Text>
-            <Pressable style={styles.secondaryBtn} onPress={() => void refreshProfile()}>
-              <Text style={styles.secondaryBtnText}>Reintentar carga</Text>
-            </Pressable>
+      {/* Sección Hábito y Preferencias */}
+      <Text style={styles.sectionHeading}>Hábito y Preferencias</Text>
+
+      {/* Recordatorio Diario */}
+      <DailyReminderCard
+        savedReminderTime={profile?.daily_reminder_time}
+        disabled={!profile}
+        onSaveReminderTime={(nextTime) => updateProfile({ daily_reminder_time: nextTime })}
+      />
+
+      {/* Sincronización offline */}
+      <OfflineSyncCard />
+
+      {/* Exportar mi diario */}
+      {user ? (
+        <Pressable
+          style={({ pressed }) => [styles.exportRowCard, pressed && styles.cardPressed]}
+          onPress={() => setExportModalVisible(true)}
+          accessibilityRole="button"
+        >
+          <View style={[styles.prefIconBox, { backgroundColor: colors.primaryLight }]}>
+            <Ionicons name="book-outline" size={19} color={colors.primaryText} />
           </View>
+          <View style={styles.exportTextBlock}>
+            <Text style={styles.prefTitle}>Exportar mi diario</Text>
+            <Text style={styles.prefSub}>
+              Descarga tus notas SOAP y oraciones (PDF / Markdown)
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
+
+      {/* Cerrar Sesión */}
+      <Pressable
+        style={({ pressed }) => [
+          styles.signOutBtn,
+          signingOut && styles.btnDisabled,
+          pressed && !signingOut && styles.cardPressed,
+        ]}
+        onPress={handleConfirmSignOut}
+        disabled={signingOut}
+      >
+        {signingOut ? (
+          <ActivityIndicator color={colors.danger} />
         ) : (
           <>
+            <Ionicons name="log-out-outline" size={19} color={colors.danger} />
+            <Text style={styles.signOutText}>Cerrar sesión</Text>
+          </>
+        )}
+      </Pressable>
+
+      {/* Modal limpio de edición de Perfil y Traducción */}
+      <Modal
+        visible={editModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Pressable
+            style={styles.modalDismiss}
+            onPress={() => !saving && setEditModalVisible(false)}
+          />
+          <View style={styles.modalSheet}>
+            <View style={styles.handleBar} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Editar perfil</Text>
+              <Pressable
+                style={styles.closeBtn}
+                onPress={() => !saving && setEditModalVisible(false)}
+                accessibilityLabel="Cerrar"
+              >
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Nombre completo</Text>
               <TextInput
                 style={styles.input}
                 autoCapitalize="words"
                 placeholder="Tu nombre"
-                placeholderTextColor={colors.textSecondary}
+                placeholderTextColor={colors.textMuted}
                 value={fullName}
                 onChangeText={(text) => {
                   setFullName(text);
@@ -286,9 +390,8 @@ export default function ProfileScreen() {
                 if (preferredTranslation) {
                   return (
                     <Text style={styles.legacyTranslationNote}>
-                      Tu traducción guardada ({preferredTranslation}) no está disponible en el
-                      lector actual. Elige una de las {ACTIVE_BIBLE_TRANSLATIONS.length}{' '}
-                      traducciones activas y guarda cambios.
+                      Elige una de las {ACTIVE_BIBLE_TRANSLATIONS.length} traducciones activas y
+                      guarda cambios.
                     </Text>
                   );
                 }
@@ -303,15 +406,6 @@ export default function ProfileScreen() {
                   feedback.type === 'success' ? styles.feedbackSuccess : styles.feedbackError,
                 ]}
               >
-                <Ionicons
-                  name={
-                    feedback.type === 'success'
-                      ? 'checkmark-circle-outline'
-                      : 'alert-circle-outline'
-                  }
-                  size={18}
-                  color={feedback.type === 'success' ? colors.success : colors.danger}
-                />
                 <Text
                   style={[
                     styles.feedbackText,
@@ -326,119 +420,20 @@ export default function ProfileScreen() {
             ) : null}
 
             <Pressable
-              style={[styles.primaryBtn, (!hasChanges || saving) && styles.btnDisabled]}
+              style={[styles.saveBtn, (!hasChanges || saving) && styles.btnDisabled]}
               onPress={handleSaveProfile}
               disabled={!hasChanges || saving}
             >
               {saving ? (
                 <ActivityIndicator color={colors.onPrimary} />
               ) : (
-                <Text style={styles.primaryBtnText}>Guardar cambios</Text>
+                <Text style={styles.saveBtnText}>Guardar cambios</Text>
               )}
             </Pressable>
-          </>
-        )}
-      </View>
-
-      {/* Apariencia: Modo Claro / Oscuro */}
-      <View style={styles.card}>
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionTitleRow}>
-            <Ionicons name="contrast-outline" size={20} color={colors.primaryText} />
-            <Text style={styles.cardTitle}>Apariencia</Text>
           </View>
-        </View>
-        <Text style={styles.hint}>{themeDescription}</Text>
-        <View style={styles.themeSegmentRow} accessibilityRole="radiogroup">
-          {THEME_OPTIONS.map((option) => {
-            const selected = preference === option.value;
-            return (
-              <Pressable
-                key={option.value}
-                style={[styles.themeOptionBtn, selected && styles.themeOptionBtnSelected]}
-                onPress={() => setPreference(option.value)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`Tema ${option.label}`}
-              >
-                <Ionicons
-                  name={option.icon}
-                  size={18}
-                  color={selected ? colors.onPrimary : colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.themeOptionText,
-                    selected && styles.themeOptionTextSelected,
-                  ]}
-                >
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
-      {/* Recordatorio Diario con expo-notifications (M08) */}
-      <DailyReminderCard
-        savedReminderTime={profile?.daily_reminder_time}
-        disabled={!profile}
-        onSaveReminderTime={(nextTime) => updateProfile({ daily_reminder_time: nextTime })}
-      />
-
-      {/* Grupos de Discipulado (M06) */}
-      {user ? (
-        <DiscipleshipGroupsSection
-          userId={user.id}
-          role={role}
-          refreshSignal={groupsRefreshSignal}
-        />
-      ) : null}
-
-      {/* Estado de Sincronización y Modo Offline (M08) */}
-      <OfflineSyncCard />
-
-      {/* Respaldo y Exportación del Diario Espiritual (M09) */}
-      {user ? (
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <Ionicons name="document-text-outline" size={20} color={colors.primaryText} />
-              <Text style={styles.cardTitle}>Respaldo y Exportación</Text>
-            </View>
-          </View>
-          <Text style={styles.hint}>
-            Exporta tu diario devocional SOAP y tu cuaderno de oración del mes o de todo el año a
-            PDF o Markdown de forma 100% privada.
-          </Text>
-          <Pressable
-            style={styles.secondaryBtn}
-            onPress={() => setExportModalVisible(true)}
-          >
-            <View style={styles.exportBtnInner}>
-              <Ionicons name="share-outline" size={16} color={colors.primaryText} />
-              <Text style={styles.secondaryBtnText}>Exportar diario (PDF / Markdown)</Text>
-            </View>
-          </Pressable>
-        </View>
-      ) : null}
-
-      {/* Cerrar Sesión */}
-      <Pressable
-        style={[styles.signOutBtn, signingOut && styles.btnDisabled]}
-        onPress={handleConfirmSignOut}
-        disabled={signingOut}
-      >
-        {signingOut ? (
-          <ActivityIndicator color={colors.danger} />
-        ) : (
-          <>
-            <Ionicons name="log-out-outline" size={20} color={colors.danger} />
-            <Text style={styles.signOutText}>Cerrar sesión</Text>
-          </>
-        )}
-      </Pressable>
       <JournalExportModal
         visible={exportModalVisible}
         userId={user?.id ?? null}
@@ -451,77 +446,287 @@ export default function ProfileScreen() {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: 16, gap: 16, paddingBottom: 36 },
-    headerCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 14,
-      backgroundColor: colors.surface,
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
       padding: 16,
-      borderRadius: 16,
+      gap: 16,
+      paddingBottom: 36,
+    },
+    cardPressed: {
+      opacity: 0.9,
+    },
+    heroCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 22,
       borderWidth: 1,
       borderColor: colors.border,
+      overflow: 'hidden',
+    },
+    heroBanner: {
+      height: 68,
+      backgroundColor: colors.primaryLight,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    heroSunCircle: {
+      position: 'absolute',
+      right: -12,
+      top: -22,
+      width: 96,
+      height: 96,
+      borderRadius: 48,
+      backgroundColor: colors.accentSoft,
+      opacity: 0.9,
+    },
+    heroBody: {
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingBottom: 18,
+      gap: 4,
+    },
+    avatarWrap: {
+      marginTop: -36,
+      marginBottom: 4,
+      position: 'relative',
     },
     avatar: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      width: 72,
+      height: 72,
+      borderRadius: 36,
       backgroundColor: colors.primary,
+      borderWidth: 4,
+      borderColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    avatarText: { color: colors.onPrimary, fontSize: 20, fontWeight: '700' },
-    headerInfo: { flex: 1, gap: 4 },
-    userName: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
-    userEmail: { fontSize: 14, color: colors.textSecondary },
-    roleBadge: {
-      alignSelf: 'flex-start',
-      paddingHorizontal: 10,
-      paddingVertical: 3,
-      borderRadius: 999,
-      marginTop: 2,
+    avatarText: {
+      fontFamily: Fonts.headingBold,
+      color: colors.onPrimary,
+      fontSize: 24,
+      fontWeight: '700',
     },
-    roleBadgeUser: { backgroundColor: colors.surfaceMuted },
-    roleBadgeLeader: { backgroundColor: colors.primaryLight },
-    roleBadgeAdmin: { backgroundColor: colors.accentSoft },
-    roleBadgeText: { fontSize: 12, fontWeight: '700' },
-    roleBadgeTextUser: { color: colors.textSecondary },
-    roleBadgeTextLeader: { color: colors.primaryText },
-    roleBadgeTextAdmin: { color: colors.accent },
-    card: {
+    editBadge: {
+      position: 'absolute',
+      right: 0,
+      bottom: 0,
+      width: 26,
+      height: 26,
+      borderRadius: 13,
       backgroundColor: colors.surface,
-      padding: 16,
-      borderRadius: 16,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    userName: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 21,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    userEmail: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    heroPillsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: 8,
+      marginTop: 8,
+    },
+    rolePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      borderRadius: 999,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+    },
+    rolePillUser: {
+      backgroundColor: colors.accentSoft,
+    },
+    rolePillLeader: {
+      backgroundColor: colors.accentSoft,
+    },
+    rolePillAdmin: {
+      backgroundColor: colors.primaryLight,
+    },
+    rolePillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    translationPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 999,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+    },
+    translationPillText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    retryProfileBtn: {
+      marginTop: 8,
+      backgroundColor: colors.primaryLight,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    retryProfileText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 12.5,
+      color: colors.primaryText,
+    },
+    sectionHeading: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      marginTop: 4,
+    },
+    prefCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
       gap: 14,
     },
-    sectionHeader: {
+    prefHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    prefIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    prefTitle: {
+      fontFamily: Fonts.headingSemiBold,
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    prefSub: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 12.5,
+      color: colors.textSecondary,
+      lineHeight: 17.5,
+    },
+    exportRowCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+    },
+    exportTextBlock: {
+      flex: 1,
+      gap: 2,
+    },
+    signOutBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.dangerBorder,
+      borderRadius: 14,
+      paddingVertical: 14,
+      marginTop: 4,
+    },
+    signOutText: {
+      fontFamily: Fonts.bodyBold,
+      color: colors.danger,
+      fontWeight: '700',
+      fontSize: 15,
+    },
+    btnDisabled: {
+      opacity: 0.55,
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    modalDismiss: {
+      flex: 1,
+    },
+    modalSheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 18,
+      paddingTop: 10,
+      paddingBottom: Platform.OS === 'ios' ? 30 : 20,
+      gap: 14,
+    },
+    handleBar: {
+      alignSelf: 'center',
+      width: 40,
+      height: 4,
+      borderRadius: 999,
+      backgroundColor: colors.border,
+      marginBottom: 4,
+    },
+    modalHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 8,
     },
-    sectionTitleRow: {
-      flexDirection: 'row',
+    modalTitle: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 20,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surfaceMuted,
       alignItems: 'center',
-      gap: 8,
+      justifyContent: 'center',
     },
-    cardTitle: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-    hint: { fontSize: 14, color: colors.textSecondary, lineHeight: 20 },
-    missingProfileBox: { gap: 12 },
-    fieldGroup: { gap: 6 },
-    label: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+    fieldGroup: {
+      gap: 7,
+    },
+    label: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
     input: {
+      backgroundColor: colors.background,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 10,
+      borderRadius: 14,
       paddingHorizontal: 14,
       paddingVertical: 12,
-      backgroundColor: colors.background,
-      color: colors.textPrimary,
+      fontFamily: Fonts.bodyMedium,
       fontSize: 15,
+      color: colors.textPrimary,
     },
     chipsRow: {
       flexDirection: 'row',
@@ -529,72 +734,40 @@ function createStyles(colors: ThemeColors) {
       gap: 8,
     },
     chip: {
-      paddingHorizontal: 12,
+      paddingHorizontal: 13,
       paddingVertical: 8,
-      borderRadius: 10,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceMuted,
       borderWidth: 1,
       borderColor: colors.border,
-      backgroundColor: colors.background,
     },
     chipSelected: {
       backgroundColor: colors.primary,
       borderColor: colors.primary,
     },
-    chipText: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
-    chipTextSelected: { color: colors.onPrimary },
-    translationHelper: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      marginTop: 2,
-    },
-    legacyTranslationNote: {
-      fontSize: 12,
-      color: colors.warningText,
-      lineHeight: 17,
-      marginTop: 2,
-    },
-    themeSegmentRow: {
-      flexDirection: 'row',
-      gap: 8,
-    },
-    themeOptionBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 11,
-      paddingHorizontal: 8,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.background,
-    },
-    themeOptionBtnSelected: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
-    },
-    themeOptionText: {
+    chipText: {
+      fontFamily: Fonts.bodyBold,
       fontSize: 13,
       fontWeight: '700',
-      color: colors.textPrimary,
+      color: colors.textSecondary,
     },
-    themeOptionTextSelected: {
+    chipTextSelected: {
       color: colors.onPrimary,
     },
-    exportBtnInner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 7,
+    translationHelper: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    legacyTranslationNote: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 12,
+      color: colors.warningText,
     },
     feedbackBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
+      borderRadius: 12,
+      padding: 11,
       borderWidth: 1,
-      borderRadius: 10,
-      padding: 12,
     },
     feedbackSuccess: {
       backgroundColor: colors.successSoft,
@@ -604,39 +777,31 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.dangerSoft,
       borderColor: colors.dangerBorder,
     },
-    feedbackText: { flex: 1, fontSize: 13, lineHeight: 18 },
-    feedbackTextSuccess: { color: colors.success },
-    feedbackTextError: { color: colors.danger },
-    primaryBtn: {
+    feedbackText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 13,
+    },
+    feedbackTextSuccess: {
+      color: colors.primaryText,
+    },
+    feedbackTextError: {
+      color: colors.danger,
+    },
+    saveBtn: {
       backgroundColor: colors.primary,
-      paddingVertical: 14,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: 48,
-    },
-    primaryBtnText: { color: colors.onPrimary, fontWeight: '700', fontSize: 15 },
-    secondaryBtn: {
-      borderWidth: 1,
-      borderColor: colors.primaryText,
-      paddingVertical: 12,
-      borderRadius: 12,
-      alignItems: 'center',
-    },
-    secondaryBtnText: { color: colors.primaryText, fontWeight: '700', fontSize: 14 },
-    btnDisabled: { opacity: 0.55 },
-    signOutBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.dangerBorder,
-      paddingVertical: 14,
+      borderBottomWidth: 2,
+      borderBottomColor: colors.primaryDark,
       borderRadius: 14,
-      minHeight: 48,
+      paddingVertical: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 4,
     },
-    signOutText: { color: colors.danger, fontWeight: '700', fontSize: 15 },
+    saveBtnText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
   });
 }

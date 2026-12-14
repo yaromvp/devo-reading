@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   BIBLE_BOOKS,
@@ -50,6 +51,7 @@ import {
   unmarkCanonChapterLogs,
 } from '@/services/canonService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 function matchesBookStatus(book: BookProgress, status: CanonBookFilterStatus): boolean {
   if (status === 'all') return true;
@@ -354,7 +356,7 @@ export default function YearlyCanonScreen() {
   }
 
   return (
-    <>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -368,6 +370,31 @@ export default function YearlyCanonScreen() {
         }
       >
         <OfflineStatusBanner />
+
+        {/* Cabecera estilo Stitch: Mi Biblia + Toggle Este año / Histórico */}
+        <View style={styles.headerRow}>
+          <Text style={styles.screenTitle}>Mi Biblia</Text>
+          <View style={styles.scopeToggle}>
+            <Pressable
+              style={[styles.scopeBtn, scope === 'current_year' && styles.scopeBtnActive]}
+              onPress={() => setScope('current_year')}
+            >
+              <Text
+                style={[styles.scopeBtnText, scope === 'current_year' && styles.scopeBtnTextActive]}
+              >
+                Este año
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.scopeBtn, scope === 'all' && styles.scopeBtnActive]}
+              onPress={() => setScope('all')}
+            >
+              <Text style={[styles.scopeBtnText, scope === 'all' && styles.scopeBtnTextActive]}>
+                Histórico
+              </Text>
+            </Pressable>
+          </View>
+        </View>
 
         {errorMessage ? (
           <View style={styles.errorBanner}>
@@ -496,7 +523,7 @@ export default function YearlyCanonScreen() {
           });
         }}
       />
-    </>
+    </SafeAreaView>
   );
 }
 
@@ -507,9 +534,51 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
     },
     content: {
-      padding: 16,
+      paddingHorizontal: 16,
+      paddingTop: 10,
       paddingBottom: 34,
       gap: 14,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    screenTitle: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 24,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      letterSpacing: -0.3,
+    },
+    scopeToggle: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 999,
+      padding: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    scopeBtn: {
+      paddingVertical: 6,
+      paddingHorizontal: 13,
+      borderRadius: 999,
+      alignItems: 'center',
+    },
+    scopeBtnActive: {
+      backgroundColor: colors.primary,
+    },
+    scopeBtnText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    scopeBtnTextActive: {
+      fontFamily: Fonts.bodyBold,
+      fontWeight: '700',
+      color: colors.onPrimary,
     },
     errorBanner: {
       flexDirection: 'row',

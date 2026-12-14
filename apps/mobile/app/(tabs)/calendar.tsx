@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   addDaysToDateString,
@@ -21,6 +22,7 @@ import {
   getWeekDates,
   getWeekStartMonday,
   parseIsoDateParts,
+  WEEKDAY_NARROW_MON_ES,
   type DailyLog,
   type DevotionalNote,
   type GraceCatchUpPlanState,
@@ -43,6 +45,10 @@ import { MonthlyStatsCard } from '@/components/calendar/MonthlyStatsCard';
 import { WeeklyStripCard } from '@/components/calendar/WeeklyStripCard';
 import type { ReadingFeedback } from '@/components/daily/ChapterSelector';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import {
+  WeeklyBarChart,
+  type WeeklyBarDayItem,
+} from '@/components/ui/WeeklyBarChart';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -59,6 +65,7 @@ import {
 } from '@/services/planService';
 import { logFreeReadingRange } from '@/services/readingService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 /**
  * Vistas Temporales (M04):
@@ -80,7 +87,7 @@ export default function CalendarScreen() {
     [todayIso]
   );
 
-  const [view, setView] = useState<'weekly' | 'monthly'>('weekly');
+  const [view, setView] = useState<'weekly' | 'monthly'>('monthly');
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
   const [weekStartMonday, setWeekStartMonday] = useState<string>(() =>
     getWeekStartMonday(todayIso)
@@ -601,8 +608,23 @@ export default function CalendarScreen() {
     router.push('/(tabs)/plans');
   }
 
+  const weeklyBarDays = useMemo<WeeklyBarDayItem[]>(() => {
+    const currentWeekDates = getWeekDates(getWeekStartMonday(todayIso));
+    return currentWeekDates.map((dateIso, idx) => {
+      const summary = summariesByDate[dateIso];
+      return {
+        dateIso,
+        label: WEEKDAY_NARROW_MON_ES[idx] ?? '',
+        chaptersCount: summary?.chaptersRead ?? 0,
+        isGrace: summary?.status === 'grace_catchup',
+        isToday: dateIso === todayIso,
+        isSelected: dateIso === selectedDate,
+      };
+    });
+  }, [selectedDate, summariesByDate, todayIso]);
+
   return (
-    <>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -617,24 +639,27 @@ export default function CalendarScreen() {
       >
         <OfflineStatusBanner />
 
-        {/* Selector Semanal / Mensual */}
-        <View style={styles.segment}>
-          <Pressable
-            style={[styles.segmentBtn, view === 'weekly' && styles.segmentBtnActive]}
-            onPress={() => handleSwitchView('weekly')}
-          >
-            <Text style={[styles.segmentText, view === 'weekly' && styles.segmentTextActive]}>
-              Semanal
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.segmentBtn, view === 'monthly' && styles.segmentBtnActive]}
-            onPress={() => handleSwitchView('monthly')}
-          >
-            <Text style={[styles.segmentText, view === 'monthly' && styles.segmentTextActive]}>
-              Mensual
-            </Text>
-          </Pressable>
+        {/* Cabecera estilo Stitch: Título + Toggle Semanal / Mensual */}
+        <View style={styles.headerRow}>
+          <Text style={styles.screenTitle}>Calendario</Text>
+          <View style={styles.segment}>
+            <Pressable
+              style={[styles.segmentBtn, view === 'weekly' && styles.segmentBtnActive]}
+              onPress={() => handleSwitchView('weekly')}
+            >
+              <Text style={[styles.segmentText, view === 'weekly' && styles.segmentTextActive]}>
+                Semanal
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.segmentBtn, view === 'monthly' && styles.segmentBtnActive]}
+              onPress={() => handleSwitchView('monthly')}
+            >
+              <Text style={[styles.segmentText, view === 'monthly' && styles.segmentTextActive]}>
+                Mensual
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {errorMessage ? (
@@ -644,88 +669,70 @@ export default function CalendarScreen() {
           </View>
         ) : null}
 
+        {/* Tarjetas Racha activa + Dona Constancia del mes */}
+        <MonthlyStatsCard streak={streakStatus} summary={monthlySummary} />
+
+        {/* Banner Modo Gracia (si hay atrasos o días recientes sin lectura, o en vista semanal) */}
+        {view === 'weekly' || behindPlans.length > 0 || recentMissedDates.length > 0 ? (
+          <GraceCatchUpBanner
+            activePlansCount={activePlansCount}
+            behindPlans={behindPlans}
+            recentMissedDates={recentMissedDates}
+            onOpenCatchUp={handleOpenCatchUp}
+            onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
+            onExplorePlans={handleExplorePlans}
+          />
+        ) : null}
+
+        {/* Gráfico de barras semanal */}
+        <WeeklyBarChart
+          days={weeklyBarDays}
+          onSelectDate={(dateIso) => setSelectedDate(dateIso)}
+        />
+
         {view === 'weekly' ? (
-          <>
-            <WeeklyStripCard
-              weekStartMonday={weekStartMonday}
-              weekDates={weekDates}
-              selectedDate={selectedDate}
-              todayIso={todayIso}
-              isCurrentWeek={isCurrentWeek}
-              summariesByDate={summariesByDate}
-              loading={loading}
-              onSelectDate={setSelectedDate}
-              onPrevWeek={handlePrevWeek}
-              onNextWeek={handleNextWeek}
-              onJumpToToday={handleJumpToToday}
-            />
-
-            <GraceCatchUpBanner
-              activePlansCount={activePlansCount}
-              behindPlans={behindPlans}
-              recentMissedDates={recentMissedDates}
-              onOpenCatchUp={handleOpenCatchUp}
-              onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
-              onExplorePlans={handleExplorePlans}
-            />
-
-            <DayDetailCard
-              selectedDate={selectedDate}
-              todayIso={todayIso}
-              summary={summariesByDate[selectedDate]}
-              logs={selectedDayLogs}
-              notes={selectedDayNotes}
-              planTitlesById={planTitlesById}
-              behindPlans={behindPlans}
-              onGoToToday={handleGoToToday}
-              onOpenCatchUp={handleOpenCatchUp}
-              onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
-            />
-          </>
+          <WeeklyStripCard
+            weekStartMonday={weekStartMonday}
+            weekDates={weekDates}
+            selectedDate={selectedDate}
+            todayIso={todayIso}
+            isCurrentWeek={isCurrentWeek}
+            summariesByDate={summariesByDate}
+            loading={loading}
+            onSelectDate={setSelectedDate}
+            onPrevWeek={handlePrevWeek}
+            onNextWeek={handleNextWeek}
+            onJumpToToday={handleJumpToToday}
+          />
         ) : (
-          <>
-            <MonthlyHeatmapCard
-              year={visibleYear}
-              monthIndex={visibleMonth}
-              cells={monthGridCells}
-              selectedDate={selectedDate}
-              todayIso={todayIso}
-              isCurrentMonth={isCurrentMonth}
-              summariesByDate={summariesByDate}
-              loading={loading}
-              onSelectDate={setSelectedDate}
-              onPrevMonth={handlePrevMonth}
-              onNextMonth={handleNextMonth}
-              onJumpToToday={handleJumpToToday}
-            />
-
-            {behindPlans.length > 0 || recentMissedDates.length > 0 ? (
-              <GraceCatchUpBanner
-                activePlansCount={activePlansCount}
-                behindPlans={behindPlans}
-                recentMissedDates={recentMissedDates}
-                onOpenCatchUp={handleOpenCatchUp}
-                onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
-                onExplorePlans={handleExplorePlans}
-              />
-            ) : null}
-
-            <MonthlyStatsCard streak={streakStatus} summary={monthlySummary} />
-
-            <DayDetailCard
-              selectedDate={selectedDate}
-              todayIso={todayIso}
-              summary={summariesByDate[selectedDate]}
-              logs={selectedDayLogs}
-              notes={selectedDayNotes}
-              planTitlesById={planTitlesById}
-              behindPlans={behindPlans}
-              onGoToToday={handleGoToToday}
-              onOpenCatchUp={handleOpenCatchUp}
-              onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
-            />
-          </>
+          <MonthlyHeatmapCard
+            year={visibleYear}
+            monthIndex={visibleMonth}
+            cells={monthGridCells}
+            selectedDate={selectedDate}
+            todayIso={todayIso}
+            isCurrentMonth={isCurrentMonth}
+            summariesByDate={summariesByDate}
+            loading={loading}
+            onSelectDate={setSelectedDate}
+            onPrevMonth={handlePrevMonth}
+            onNextMonth={handleNextMonth}
+            onJumpToToday={handleJumpToToday}
+          />
         )}
+
+        <DayDetailCard
+          selectedDate={selectedDate}
+          todayIso={todayIso}
+          summary={summariesByDate[selectedDate]}
+          logs={selectedDayLogs}
+          notes={selectedDayNotes}
+          planTitlesById={planTitlesById}
+          behindPlans={behindPlans}
+          onGoToToday={handleGoToToday}
+          onOpenCatchUp={handleOpenCatchUp}
+          onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
+        />
       </ScrollView>
 
       <GraceCatchUpModal
@@ -755,7 +762,7 @@ export default function CalendarScreen() {
         }}
         onSubmit={handleSubmitFreeGrace}
       />
-    </>
+    </SafeAreaView>
   );
 }
 
@@ -766,30 +773,50 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
     },
     content: {
-      padding: 16,
+      paddingHorizontal: 16,
+      paddingTop: 10,
       paddingBottom: 32,
       gap: 14,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    screenTitle: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 24,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      letterSpacing: -0.3,
     },
     segment: {
       flexDirection: 'row',
       backgroundColor: colors.surfaceMuted,
-      borderRadius: 12,
+      borderRadius: 999,
       padding: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     segmentBtn: {
-      flex: 1,
-      paddingVertical: 10,
-      borderRadius: 10,
+      paddingVertical: 7,
+      paddingHorizontal: 14,
+      borderRadius: 999,
       alignItems: 'center',
     },
     segmentBtnActive: {
       backgroundColor: colors.primary,
     },
     segmentText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 13,
       fontWeight: '600',
       color: colors.textSecondary,
     },
     segmentTextActive: {
+      fontFamily: Fonts.bodyBold,
+      fontWeight: '700',
       color: colors.onPrimary,
     },
     errorBanner: {
@@ -799,11 +826,12 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.dangerSoft,
       borderColor: colors.dangerBorder,
       borderWidth: 1,
-      borderRadius: 12,
+      borderRadius: 14,
       padding: 12,
     },
     errorText: {
       flex: 1,
+      fontFamily: Fonts.bodySemiBold,
       fontSize: 13,
       color: colors.danger,
       fontWeight: '600',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatLastReadingLabel,
   type MemberPastoralSummary,
@@ -7,7 +7,15 @@ import {
 } from '@reading-devo/shared';
 import { EncouragementModal } from '../components/EncouragementModal';
 import { MemberDetailModal } from '../components/MemberDetailModal';
-import { CopyButton } from '../components/ui/CopyButton';
+import {
+  CommunityHealthDonut,
+  GroupActivityBars,
+  KpiMiniRing,
+  KpiSparkline,
+  getInitials,
+  type CommunityHealthSegment,
+  type GroupActivityBarItem,
+} from '../components/ui/PastoralCharts';
 import { useAdminAuth } from '../context/AuthContext';
 import { fetchPastoralOverview, type AdminGroupScope } from '../services/pastoralService';
 
@@ -19,10 +27,6 @@ interface DashboardPageProps {
 export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardPageProps) {
   const { profile } = useAdminAuth();
   const isAdmin = profile?.role === 'admin';
-
-  const alertsTableCaptionId = useId();
-  const groupsTableCaptionId = useId();
-  const progressLabelId = useId();
 
   const [scope, setScope] = useState<AdminGroupScope>(isAdmin ? 'all' : 'mine');
   const [loading, setLoading] = useState(true);
@@ -79,6 +83,38 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
       ? Math.round((overview.activeMembersLast7Days / overview.totalUniqueMembers) * 100)
       : 0;
 
+  const groupBarItems = useMemo<GroupActivityBarItem[]>(
+    () =>
+      groupMetrics.map((gm) => ({
+        groupId: gm.groupId,
+        groupName: gm.groupName,
+        activeCount: gm.activeMembersLast7Days,
+        totalMembers: gm.totalMembers,
+        activePercent:
+          gm.totalMembers > 0
+            ? Math.round((gm.activeMembersLast7Days / gm.totalMembers) * 100)
+            : 0,
+      })),
+    [groupMetrics]
+  );
+
+  const healthSegments = useMemo<CommunityHealthSegment[]>(() => {
+    const total = overview?.totalUniqueMembers ?? 0;
+    const active = overview?.activeMembersLast7Days ?? 0;
+    const inactive = overview?.membersNeedingFollowUpCount ?? 0;
+    const remaining = Math.max(0, total - active - inactive);
+    const moderate = remaining;
+
+    return [
+      { key: 'active', label: 'Activos', count: active, color: '#1F8A5B' },
+      { key: 'moderate', label: 'Moderados', count: moderate, color: '#F59E0B' },
+      { key: 'new_member', label: 'Recién unidos', count: 0, color: '#0EA5A4' },
+      { key: 'inactive', label: 'Seguimiento +5d', count: inactive, color: '#E85D75' },
+    ];
+  }, [overview]);
+
+  const avatarTones = ['avatar-soft--coral', 'avatar-soft--amber', 'avatar-soft--teal'];
+
   return (
     <div>
       <header className="page-header">
@@ -86,7 +122,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
           <h1>Resumen Pastoral</h1>
           <p className="muted">
             Supervisión cuantitativa en vivo del hábito bíblico de tus grupos.
-            {lastUpdated ? ` · Actualizado a las ${lastUpdated}` : ''}
+            {lastUpdated ? ` · Actualizado ${lastUpdated}` : ''}
           </p>
         </div>
 
@@ -118,15 +154,17 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
             onClick={() => void loadDashboard()}
             disabled={loading}
           >
-            {loading ? 'Actualizando...' : 'Actualizar'}
+            {loading ? 'Actualizando...' : '↻ Actualizar'}
           </button>
         </div>
       </header>
 
-      <div className="privacy-banner">
-        <strong>Privacidad espiritual garantizada:</strong> Las métricas provienen únicamente del
-        registro cuantitativo de capítulos leídos. Las notas devocionales SOAP y peticiones de
-        oración nunca se consultan ni se exponen.
+      <div className="privacy-pill-banner">
+        <span aria-hidden="true">🔒</span>
+        <span>
+          Privacidad protegida: solo se muestran métricas de lectura, nunca notas SOAP ni oraciones
+          personales.
+        </span>
       </div>
 
       {error ? (
@@ -135,87 +173,135 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
         </div>
       ) : null}
 
-      {/* KPIs Principales */}
-      <div className="grid-4">
-        <div className="card kpi-card">
-          <div id={progressLabelId} className="muted">
-            Miembros Activos (7 días)
+      {/* 4 Tarjetas KPI Stitch */}
+      <div className="stitch-kpi-grid">
+        <div className="stitch-kpi-card">
+          <div className="stitch-kpi-top">
+            <div className="stitch-kpi-icon stitch-kpi-icon--emerald" aria-hidden="true">
+              👥
+            </div>
+            <KpiSparkline color="var(--primary)" variant="up" />
           </div>
-          <div className="stat-value tabular-nums">
-            {loading && !overview
-              ? '—'
-              : `${overview?.activeMembersLast7Days ?? 0} / ${overview?.totalUniqueMembers ?? 0}`}
-          </div>
-          <progress
-            className="kpi-progress"
-            value={activePercent}
-            max={100}
-            aria-labelledby={progressLabelId}
-          />
-          <div className="kpi-sub tabular-nums">{activePercent}% de constancia semanal</div>
-        </div>
-
-        <div className="card kpi-card">
-          <div className="muted">Capítulos Leídos (30 días)</div>
-          <div className="stat-value tabular-nums">
-            {loading && !overview ? '—' : (overview?.totalChaptersLast30Days ?? 0)}
-          </div>
-          <div className="kpi-sub">
-            {overview?.totalChaptersLast7Days ?? 0} capítulos en los últimos 7 días
+          <div>
+            <div className="stitch-kpi-label">Miembros totales</div>
+            <div className="stitch-kpi-val-row">
+              <span className="stitch-kpi-value tabular-nums">
+                {loading && !overview ? '—' : (overview?.totalUniqueMembers ?? 0)}
+              </span>
+              <span className="stitch-kpi-delta stitch-kpi-delta--emerald tabular-nums">
+                {overview?.totalGroups ?? 0}{' '}
+                {(overview?.totalGroups ?? 0) === 1 ? 'grupo' : 'grupos'}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div
-          className={`card kpi-card ${
-            (overview?.membersNeedingFollowUpCount ?? 0) > 0 ? 'kpi-card-alert' : ''
-          }`}
-        >
-          <div className="muted">Requieren Seguimiento (+5 días)</div>
-          <div
-            className={`stat-value tabular-nums ${
-              (overview?.membersNeedingFollowUpCount ?? 0) > 0 ? 'stat-danger' : 'stat-success'
-            }`}
-          >
-            {loading && !overview ? '—' : (overview?.membersNeedingFollowUpCount ?? 0)}
+        <div className="stitch-kpi-card">
+          <div className="stitch-kpi-top">
+            <KpiMiniRing percentage={activePercent} />
+            <span className="group-bar-pill group-bar-pill--emerald">Meta 75%</span>
           </div>
-          <div className="kpi-sub">
-            {(overview?.membersNeedingFollowUpCount ?? 0) > 0
-              ? 'Miembros listos para recibir un mensaje de ánimo'
-              : 'Sin alertas de inactividad'}
+          <div>
+            <div className="stitch-kpi-label">Activos últimos 7 días</div>
+            <div className="stitch-kpi-val-row">
+              <span className="stitch-kpi-value tabular-nums">
+                {loading && !overview
+                  ? '—'
+                  : `${overview?.activeMembersLast7Days ?? 0} (${activePercent}%)`}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="card kpi-card">
-          <div className="muted">Grupos Activos</div>
-          <div className="stat-value tabular-nums">
-            {loading && !overview ? '—' : (overview?.totalGroups ?? 0)}
+        <div className="stitch-kpi-card">
+          <div className="stitch-kpi-top">
+            <div className="stitch-kpi-icon stitch-kpi-icon--amber" aria-hidden="true">
+              📖
+            </div>
+            <KpiSparkline color="#F59E0B" variant="gentle" />
           </div>
-          <div className="kpi-sub">
-            {isAdmin && scope === 'all' ? 'Visión global de la iglesia' : 'Grupos bajo tu liderazgo'}
+          <div>
+            <div className="stitch-kpi-label">Capítulos leídos (7d)</div>
+            <div className="stitch-kpi-val-row">
+              <span className="stitch-kpi-value tabular-nums">
+                {loading && !overview ? '—' : (overview?.totalChaptersLast7Days ?? 0)}
+              </span>
+              <span className="stitch-kpi-delta stitch-kpi-delta--amber tabular-nums">
+                {overview?.totalChaptersLast30Days ?? 0} en 30d
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="stitch-kpi-card">
+          <div className="stitch-kpi-top">
+            <div className="stitch-kpi-icon stitch-kpi-icon--coral" aria-hidden="true">
+              🔔
+            </div>
+            <KpiSparkline color="#E85D75" variant="down" />
+          </div>
+          <div>
+            <div className="stitch-kpi-label">Necesitan seguimiento</div>
+            <div className="stitch-kpi-val-row">
+              <span className="stitch-kpi-value tabular-nums">
+                {loading && !overview ? '—' : (overview?.membersNeedingFollowUpCount ?? 0)}
+              </span>
+              <span className="stitch-kpi-delta stitch-kpi-delta--coral">+5 días sin leer</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Alertas de Acompañamiento (+5 días sin leer) */}
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h2>Alertas de Acompañamiento (+5 días sin leer)</h2>
-            <p className="muted">
-              Miembros que llevan 5 o más días sin registrar lectura (excluye ingresos recientes de
-              menos de 5 días).
+      {/* Fila de Analítica Visual 60/40 */}
+      <div className="analytics-split-grid">
+        <section className="stitch-panel-card">
+          <div className="stitch-panel-header">
+            <h2 className="stitch-panel-title">Actividad por Grupo (Últimos 7 días)</h2>
+            <span className="muted" style={{ fontSize: '0.8rem' }}>
+              % activos
+            </span>
+          </div>
+          {loading && groupMetrics.length === 0 ? (
+            <p className="muted" role="status">
+              Cargando actividad por grupo...
             </p>
+          ) : (
+            <GroupActivityBars groups={groupBarItems} onOpenGroup={onOpenGroup} />
+          )}
+        </section>
+
+        <section className="stitch-panel-card">
+          <div className="stitch-panel-header">
+            <h2 className="stitch-panel-title">Salud del Hábito Comunitario</h2>
+          </div>
+          <CommunityHealthDonut
+            totalMembers={overview?.totalUniqueMembers ?? 0}
+            segments={healthSegments}
+          />
+        </section>
+      </div>
+
+      {/* Alertas de Seguimiento Pastoral (+5 días sin leer) */}
+      <section className="stitch-panel-card">
+        <div className="stitch-panel-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span className="stitch-kpi-icon stitch-kpi-icon--coral" aria-hidden="true">
+              💛
+            </span>
+            <h2 className="stitch-panel-title">
+              Alertas de Seguimiento Pastoral (+5 días sin leer)
+            </h2>
           </div>
           {overview && overview.followUpAlerts.length > 0 ? (
-            <span className="badge badge-danger tabular-nums">
+            <span className="nav-badge-coral tabular-nums">
               {overview.followUpAlerts.length}{' '}
-              {overview.followUpAlerts.length === 1 ? 'alerta' : 'alertas'}
+              {overview.followUpAlerts.length === 1 ? 'prioritario' : 'prioritarios'}
             </span>
           ) : null}
         </div>
 
         {loading && !overview ? (
-          <p className="muted mt-md" role="status">
+          <p className="muted" role="status">
             Cargando alertas pastorales...
           </p>
         ) : !overview || overview.followUpAlerts.length === 0 ? (
@@ -224,202 +310,62 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
             en este momento.
           </div>
         ) : (
-          <div
-            className="table-wrap"
-            tabIndex={0}
-            role="region"
-            aria-labelledby={alertsTableCaptionId}
-          >
-            <table className="responsive-table">
-              <caption id={alertsTableCaptionId} className="visually-hidden">
-                Alertas de acompañamiento pastoral de miembros con más de 5 días sin leer
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Miembro</th>
-                  <th scope="col">Grupo</th>
-                  <th scope="col">Modalidad / Plan</th>
-                  <th scope="col">Última Lectura</th>
-                  <th scope="col">Acción rápida</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.followUpAlerts.map((alert) => (
-                  <tr key={`${alert.groupId}-${alert.member.userId}`} className="row-alert">
-                    <th scope="row" data-label="Miembro">
-                      <button
-                        type="button"
-                        className="member-link-btn"
-                        onClick={() =>
-                          setDetailTarget({
-                            member: alert.member,
-                            groupName: alert.groupName,
-                          })
-                        }
-                      >
-                        {alert.member.fullName}
-                      </button>
-                    </th>
-                    <td data-label="Grupo">{alert.groupName}</td>
-                    <td data-label="Modalidad / Plan">
-                      {alert.member.activePlanTitle ?? 'Lectura libre (ritmo propio)'}
-                    </td>
-                    <td data-label="Última Lectura">
-                      <span className="badge badge-danger">
-                        {formatLastReadingLabel(
-                          alert.member.lastReadingDate,
-                          alert.member.daysSinceLastReading
-                        )}
-                      </span>
-                    </td>
-                    <td data-label="Acción rápida">
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          aria-label={`Ver calendario de ${alert.member.fullName}`}
-                          onClick={() =>
-                            setDetailTarget({
-                              member: alert.member,
-                              groupName: alert.groupName,
-                            })
-                          }
-                        >
-                          Ver calendario
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-accent btn-sm"
-                          aria-label={`Enviar ánimo a ${alert.member.fullName}`}
-                          onClick={() =>
-                            setEncourageTarget({
-                              member: alert.member,
-                              groupName: alert.groupName,
-                            })
-                          }
-                        >
-                          Enviar ánimo
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+          <div className="alert-cards-stack">
+            {overview.followUpAlerts.map((alert, idx) => (
+              <div
+                key={`${alert.groupId}-${alert.member.userId}`}
+                className="alert-member-card"
+              >
+                <div className="member-ident">
+                  <div
+                    className={`avatar-soft ${avatarTones[idx % avatarTones.length]}`}
+                    aria-hidden="true"
+                  >
+                    {getInitials(alert.member.fullName)}
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <strong>{alert.member.fullName}</strong>
+                      <span className="badge badge-neutral">{alert.groupName}</span>
+                    </div>
+                    <div className="muted" style={{ fontSize: '0.82rem', marginTop: '0.15rem' }}>
+                      Última lectura:{' '}
+                      {formatLastReadingLabel(
+                        alert.member.lastReadingDate,
+                        alert.member.daysSinceLastReading
+                      )}
+                    </div>
+                  </div>
+                </div>
 
-      {/* Resumen por Grupo */}
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h2>Resumen por Grupo</h2>
-            <p className="muted">Haz clic en un grupo para inspeccionar todos sus integrantes.</p>
-          </div>
-        </div>
-
-        {loading && groupMetrics.length === 0 ? (
-          <p className="muted mt-md" role="status">
-            Cargando grupos...
-          </p>
-        ) : groupMetrics.length === 0 ? (
-          <div className="empty-state">
-            Todavía no hay grupos registrados en esta vista. Ve a{' '}
-            <strong>Grupos y Miembros</strong> para crear tu primer grupo y obtener su código de
-            invitación.
-          </div>
-        ) : (
-          <div
-            className="table-wrap"
-            tabIndex={0}
-            role="region"
-            aria-labelledby={groupsTableCaptionId}
-          >
-            <table className="responsive-table">
-              <caption id={groupsTableCaptionId} className="visually-hidden">
-                Resumen de actividad y constancia por grupo de discipulado
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Grupo</th>
-                  {isAdmin && scope === 'all' ? <th scope="col">Líder</th> : null}
-                  <th scope="col">Código</th>
-                  <th scope="col">Activos (7d)</th>
-                  <th scope="col">Capítulos (7d / 30d)</th>
-                  <th scope="col">Alertas (+5d)</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Acciones</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {groupMetrics.map((gm) => (
-                  <tr key={gm.groupId}>
-                    <th scope="row" data-label="Grupo">
-                      <strong>{gm.groupName}</strong>
-                      {gm.activePlanTitle ? (
-                        <div className="table-sub">Plan: {gm.activePlanTitle}</div>
-                      ) : null}
-                    </th>
-                    {isAdmin && scope === 'all' ? (
-                      <td data-label="Líder">{gm.leaderName}</td>
-                    ) : null}
-                    <td data-label="Código">
-                      <CopyButton
-                        text={gm.inviteCode}
-                        className="code-pill"
-                        ariaLabel={`Copiar código ${gm.inviteCode} del grupo ${gm.groupName}`}
-                        copiedMessage={`Código ${gm.inviteCode} copiado`}
-                        failedMessage="No se pudo copiar el código"
-                        copiedChildren={
-                          <>
-                            <span>{gm.inviteCode}</span>
-                            <span className="code-pill-hint">✓</span>
-                          </>
-                        }
-                        failedChildren={
-                          <>
-                            <span>{gm.inviteCode}</span>
-                            <span className="code-pill-hint">Error</span>
-                          </>
-                        }
-                      >
-                        <span>{gm.inviteCode}</span>
-                        <span className="code-pill-hint">Copiar</span>
-                      </CopyButton>
-                    </td>
-                    <td data-label="Activos (7d)" className="tabular-nums">
-                      {gm.activeMembersLast7Days} / {gm.totalMembers}
-                    </td>
-                    <td data-label="Capítulos (7d / 30d)" className="tabular-nums">
-                      <strong>{gm.totalChaptersLast7Days}</strong> / {gm.totalChaptersLast30Days}
-                    </td>
-                    <td data-label="Alertas (+5d)">
-                      <span
-                        className={`badge ${
-                          gm.inactiveMembersCount > 0 ? 'badge-danger' : 'badge-success'
-                        }`}
-                      >
-                        {gm.inactiveMembersCount > 0
-                          ? `${gm.inactiveMembersCount} inactivos`
-                          : 'Al día'}
-                      </span>
-                    </td>
-                    <td data-label="Acciones" className="text-end">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        aria-label={`Ver detalle de ${gm.groupName}`}
-                        onClick={() => onOpenGroup(gm.groupId)}
-                      >
-                        Ver detalle <span aria-hidden="true">→</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      setDetailTarget({
+                        member: alert.member,
+                        groupName: alert.groupName,
+                      })
+                    }
+                  >
+                    Ver detalle
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-encourage-warm"
+                    onClick={() =>
+                      setEncourageTarget({
+                        member: alert.member,
+                        groupName: alert.groupName,
+                      })
+                    }
+                  >
+                    <span aria-hidden="true">💛</span> Enviar ánimo
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </section>

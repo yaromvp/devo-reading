@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   type PlanCategory,
@@ -28,6 +29,7 @@ import {
   setPlanActiveState,
 } from '@/services/planService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 interface PlansFeedback {
   type: 'success' | 'error';
@@ -240,90 +242,30 @@ export default function PlansScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => void loadCatalog(true)}
-          tintColor={colors.primaryText}
-          colors={[colors.primaryText]}
-        />
-      }
-    >
-      <OfflineStatusBanner />
-
-      <View style={styles.headerBlock}>
-        <Text style={styles.heading}>Catálogo de Planes</Text>
-        <Text style={styles.subtitle}>
-          Inscríbete a uno o varios planes estructurados, o continúa leyendo a tu ritmo en "Hoy".
-        </Text>
-      </View>
-
-      {feedback ? (
-        <View
-          style={[
-            styles.feedbackBanner,
-            feedback.type === 'error' ? styles.feedbackError : styles.feedbackSuccess,
-          ]}
-        >
-          <Ionicons
-            name={feedback.type === 'error' ? 'alert-circle-outline' : 'checkmark-circle-outline'}
-            size={18}
-            color={feedback.type === 'error' ? colors.danger : colors.success}
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadCatalog(true)}
+            tintColor={colors.primaryText}
+            colors={[colors.primaryText]}
           />
-          <Text
-            style={[
-              styles.feedbackText,
-              feedback.type === 'error' ? styles.feedbackErrorText : styles.feedbackSuccessText,
-            ]}
-          >
-            {feedback.text}
-          </Text>
-          <Pressable onPress={() => setFeedback(null)} hitSlop={8}>
-            <Ionicons name="close" size={16} color={colors.textSecondary} />
-          </Pressable>
-        </View>
-      ) : null}
+        }
+      >
+        <OfflineStatusBanner />
 
-      {/* Sección: Mis Planes inscritos */}
-      {enrollments.length > 0 ? (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Mis Planes</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.heading}>Planes de lectura</Text>
+          {activeCount > 0 ? (
             <View style={styles.countPill}>
               <Text style={styles.countPillText}>
                 {activeCount} {activeCount === 1 ? 'activo' : 'activos'}
               </Text>
             </View>
-          </View>
-
-          <View style={styles.listGap}>
-            {enrollments.map((enrollment) => (
-              <PlanCard
-                key={enrollment.id}
-                plan={enrollment.reading_plans}
-                enrollment={enrollment}
-                variant="enrolled"
-                busy={busyPlanId === enrollment.plan_id}
-                onPress={() => handleOpenDetail(enrollment.plan_id)}
-                onContinue={() => handleGoToTodayPlan(enrollment.plan_id)}
-                onTogglePause={() => void handleTogglePause(enrollment)}
-                onRestart={() => void handleRestart(enrollment)}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {/* Sección: Catálogo publicado */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Explorar Catálogo</Text>
-          <Text style={styles.sectionMeta}>
-            {filteredPlans.length} {filteredPlans.length === 1 ? 'plan' : 'planes'}
-          </Text>
+          ) : null}
         </View>
 
         <CategoryFilterBar
@@ -331,54 +273,113 @@ export default function PlansScreen() {
           onSelect={setSelectedCategory}
         />
 
-        {loading ? (
-          <View style={styles.stateBox}>
-            <ActivityIndicator size="small" color={colors.primaryText} />
-            <Text style={styles.stateText}>Cargando planes publicados...</Text>
-          </View>
-        ) : filteredPlans.length === 0 ? (
-          <View style={styles.stateBox}>
-            <Ionicons name="layers-outline" size={28} color={colors.textSecondary} />
-            <Text style={styles.emptyTitle}>
-              {selectedCategory === 'all'
-                ? 'Aún no hay planes publicados'
-                : 'No hay planes en esta categoría'}
+        {feedback ? (
+          <View
+            style={[
+              styles.feedbackBanner,
+              feedback.type === 'error' ? styles.feedbackError : styles.feedbackSuccess,
+            ]}
+          >
+            <Ionicons
+              name={feedback.type === 'error' ? 'alert-circle-outline' : 'checkmark-circle-outline'}
+              size={18}
+              color={feedback.type === 'error' ? colors.danger : colors.success}
+            />
+            <Text
+              style={[
+                styles.feedbackText,
+                feedback.type === 'error' ? styles.feedbackErrorText : styles.feedbackSuccessText,
+              ]}
+            >
+              {feedback.text}
             </Text>
-            <Text style={styles.stateText}>
-              {selectedCategory === 'all'
-                ? 'Cuando el administrador publique planes en Supabase aparecerán aquí automáticamente.'
-                : 'Prueba seleccionando otra categoría para ver todos los planes disponibles.'}
-            </Text>
-            {selectedCategory !== 'all' ? (
-              <Pressable
-                style={styles.resetFilterBtn}
-                onPress={() => setSelectedCategory('all')}
-              >
-                <Text style={styles.resetFilterBtnText}>Ver todos los planes</Text>
-              </Pressable>
-            ) : null}
+            <Pressable onPress={() => setFeedback(null)} hitSlop={8}>
+              <Ionicons name="close" size={16} color={colors.textSecondary} />
+            </Pressable>
           </View>
-        ) : (
-          <View style={styles.listGap}>
-            {filteredPlans.map((plan) => {
-              const enrollment = enrollmentByPlanId.get(plan.id) ?? null;
-              return (
+        ) : null}
+
+        {/* Sección: Tus planes activos */}
+        {enrollments.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Tus planes activos</Text>
+
+            <View style={styles.listGap}>
+              {enrollments.map((enrollment) => (
                 <PlanCard
-                  key={plan.id}
-                  plan={plan}
+                  key={enrollment.id}
+                  plan={enrollment.reading_plans}
                   enrollment={enrollment}
-                  variant="catalog"
-                  busy={busyPlanId === plan.id}
-                  onPress={() => handleOpenDetail(plan.id)}
-                  onEnroll={() => void handleEnroll(plan)}
-                  onContinue={() => handleGoToTodayPlan(plan.id)}
+                  variant="enrolled"
+                  busy={busyPlanId === enrollment.plan_id}
+                  onPress={() => handleOpenDetail(enrollment.plan_id)}
+                  onContinue={() => handleGoToTodayPlan(enrollment.plan_id)}
+                  onTogglePause={() => void handleTogglePause(enrollment)}
+                  onRestart={() => void handleRestart(enrollment)}
                 />
-              );
-            })}
+              ))}
+            </View>
           </View>
-        )}
-      </View>
-    </ScrollView>
+        ) : null}
+
+        {/* Sección: Explorar catálogo */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Explorar catálogo</Text>
+            <Text style={styles.sectionMeta}>
+              {filteredPlans.length} {filteredPlans.length === 1 ? 'plan' : 'planes'}
+            </Text>
+          </View>
+
+          {loading ? (
+            <View style={styles.stateBox}>
+              <ActivityIndicator size="small" color={colors.primaryText} />
+              <Text style={styles.stateText}>Cargando planes publicados...</Text>
+            </View>
+          ) : filteredPlans.length === 0 ? (
+            <View style={styles.stateBox}>
+              <Ionicons name="layers-outline" size={28} color={colors.textSecondary} />
+              <Text style={styles.emptyTitle}>
+                {selectedCategory === 'all'
+                  ? 'Aún no hay planes publicados'
+                  : 'No hay planes en esta categoría'}
+              </Text>
+              <Text style={styles.stateText}>
+                {selectedCategory === 'all'
+                  ? 'Cuando el administrador publique planes en Supabase aparecerán aquí automáticamente.'
+                  : 'Prueba seleccionando otra categoría para ver todos los planes disponibles.'}
+              </Text>
+              {selectedCategory !== 'all' ? (
+                <Pressable
+                  style={styles.resetFilterBtn}
+                  onPress={() => setSelectedCategory('all')}
+                >
+                  <Text style={styles.resetFilterBtnText}>Ver todos los planes</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.listGap}>
+              {filteredPlans.map((plan) => {
+                const enrollment = enrollmentByPlanId.get(plan.id) ?? null;
+                return (
+                  <PlanCard
+                    key={plan.id}
+                    plan={plan}
+                    enrollment={enrollment}
+                    variant="catalog"
+                    busy={busyPlanId === plan.id}
+                    onPress={() => handleOpenDetail(plan.id)}
+                    onEnroll={() => void handleEnroll(plan)}
+                    onContinue={() => handleGoToTodayPlan(plan.id)}
+                  />
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -389,22 +390,23 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
     },
     content: {
-      padding: 16,
-      gap: 20,
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      gap: 16,
       paddingBottom: 36,
     },
-    headerBlock: {
-      gap: 4,
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
     },
     heading: {
-      fontSize: 22,
+      fontFamily: Fonts.headingBold,
+      fontSize: 24,
       fontWeight: '700',
       color: colors.textPrimary,
-    },
-    subtitle: {
-      fontSize: 14,
-      color: colors.textSecondary,
-      lineHeight: 20,
+      letterSpacing: -0.3,
     },
     feedbackBanner: {
       flexDirection: 'row',

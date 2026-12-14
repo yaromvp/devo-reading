@@ -1,0 +1,346 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bienvenido — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <main class="min-h-[884px] w-full max-w-md mx-auto flex flex-col justify-between bg-light-surface dark:bg-dark-surface px-page-margin py-gutter-lg gap-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top Hero Illustration (~32% of viewport) -->
+    <section aria-label="Ilustración de bienvenida" class="flex flex-col items-center gap-gutter-md pt-gutter-sm">
+      <div class="w-full h-48 flex items-center justify-center">
+        <svg viewBox="0 0 280 180" class="w-64 h-44" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Biblia abierta minimalista con arco de amanecer y hojas botánicas">
+          <!-- Soft Sunrise Halo -->
+          <path d="M66 132C66 91.1309 99.1309 58 140 58C180.869 58 214 91.1309 214 132" fill="#FEF3C7"></path>
+          <path d="M86 132C86 102.177 110.177 78 140 78C169.823 78 194 102.177 194 132" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 6" opacity="0.65"></path>
+
+          <!-- Minimalist Botanical Leaves (Left) -->
+          <path d="M64 128C48 118 44 98 54 84C68 94 74 112 64 128Z" fill="#E4F5EC" stroke="#1F8A5B" stroke-width="2" stroke-linejoin="round"></path>
+          <path d="M52 132C38 128 30 116 34 104C48 106 58 118 52 132Z" fill="#1F8A5B" opacity="0.2"></path>
+
+          <!-- Minimalist Botanical Leaves (Right) -->
+          <path d="M216 128C232 118 236 98 226 84C212 94 206 112 216 128Z" fill="#E4F5EC" stroke="#1F8A5B" stroke-width="2" stroke-linejoin="round"></path>
+          <path d="M228 132C242 128 250 116 246 104C232 106 222 118 228 132Z" fill="#1F8A5B" opacity="0.2"></path>
+
+          <!-- Open Bible Base / Cover -->
+          <path d="M72 136C96 128 120 130 140 140C160 130 184 128 208 136V144C184 136 160 138 140 148C120 138 96 136 72 144V136Z" fill="#1F8A5B"></path>
+
+          <!-- Left & Right Pages -->
+          <path d="M76 88C98 82 122 86 140 98V140C122 128 98 124 76 130V88Z" fill="#FFFFFF" stroke="#1A2420" stroke-width="2.25" stroke-linejoin="round"></path>
+          <path d="M204 88C182 82 158 86 140 98V140C158 128 182 124 204 130V88Z" fill="#FFFFFF" stroke="#1A2420" stroke-width="2.25" stroke-linejoin="round"></path>
+
+          <!-- Minimalist Page Lines -->
+          <path d="M90 100C104 97 116 99 126 104" stroke="#EAE4D8" stroke-width="2.5" stroke-linecap="round"></path>
+          <path d="M90 111C104 108 116 110 126 115" stroke="#EAE4D8" stroke-width="2.5" stroke-linecap="round"></path>
+          <path d="M190 100C176 97 164 99 154 104" stroke="#EAE4D8" stroke-width="2.5" stroke-linecap="round"></path>
+          <path d="M190 111C176 108 164 110 154 115" stroke="#EAE4D8" stroke-width="2.5" stroke-linecap="round"></path>
+
+          <!-- Emerald Bookmark Ribbon -->
+          <path d="M156 90V122L161 118L166 122V88" fill="#1F8A5B"></path>
+
+          <!-- Minimalist Sparkles -->
+          <path d="M140 30L142.5 37.5L150 40L142.5 42.5L140 50L137.5 42.5L130 40L137.5 37.5L140 30Z" fill="#F59E0B"></path>
+          <circle cx="96" cy="52" r="2.5" fill="#F59E0B" opacity="0.8"></circle>
+          <circle cx="186" cy="54" r="2" fill="#1F8A5B" opacity="0.7"></circle>
+        </svg>
+      </div>
+
+      <!-- 2. App Identity -->
+      <div class="flex flex-col items-center text-center gap-gutter-xs px-gutter-sm">
+        <h1 class="font-display text-display-lg-mobile text-light-on-surface dark:text-dark-on-surface" data-design-text-token="display-lg-mobile">
+          Reading Devo
+        </h1>
+        <p class="font-body text-body-sm text-light-text-secondary dark:text-dark-text-secondary text-pretty max-w-xs" data-design-text-token="body-sm">
+          Tu compañero diario de lectura bíblica, oración y crecimiento.
+        </p>
+      </div>
+    </section>
+
+    <!-- 3. Segmented Pill Toggle & 4. Auth Card -->
+    <section aria-label="Acceso a tu cuenta" class="flex flex-col gap-gutter-md">
+      <!-- Segmented Pill Toggle -->
+      <div role="tablist" aria-label="Opciones de acceso" class="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-muted dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline">
+        <button role="tab" id="tab-login" aria-selected="true" tabindex="0" onclick="switchAuthMode(&#39;login&#39;)" class="py-gutter-sm px-gutter-md rounded-full bg-vibrant-emerald-olive-hover dark:bg-dark-primary-container text-light-surface-card dark:text-dark-on-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">Iniciar sesión</span>
+        </button>
+        <button role="tab" id="tab-register" aria-selected="false" tabindex="-1" onclick="switchAuthMode(&#39;register&#39;)" class="py-gutter-sm px-gutter-md rounded-full text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">Crear cuenta</span>
+        </button>
+      </div>
+
+      <!-- Clean White Rounded Card -->
+      <article data-component-id="card-auth" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline shadow-sm p-gutter-xl flex flex-col gap-gutter-lg">
+        <form onsubmit="return false;" class="flex flex-col gap-gutter-md">
+          <!-- Name Field (only visible in Crear cuenta mode) -->
+          <div id="name-field-group" class="hidden flex-col gap-gutter-xs">
+            <label for="input-name" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">
+              Tu nombre
+            </label>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-title-lg text-light-text-muted dark:text-dark-text-muted absolute left-gutter-md pointer-events-none" aria-hidden="true">person</span>
+              <input id="input-name" type="text" placeholder="Carlos" class="w-full pl-11 pr-gutter-md py-gutter-md rounded-DEFAULT bg-light-surface dark:bg-dark-surface-muted border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted dark:placeholder:text-dark-text-muted font-body text-body-md focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary/20 dark:focus:ring-dark-primary/20 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Email Field -->
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="input-email" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">
+              Correo electrónico
+            </label>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-title-lg text-light-text-muted dark:text-dark-text-muted absolute left-gutter-md pointer-events-none" aria-hidden="true">mail</span>
+              <input id="input-email" type="email" placeholder="tu@correo.com" autocomplete="email" class="w-full pl-11 pr-gutter-md py-gutter-md rounded-DEFAULT bg-light-surface dark:bg-dark-surface-muted border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted dark:placeholder:text-dark-text-muted font-body text-body-md focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary/20 dark:focus:ring-dark-primary/20 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Password Field -->
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="input-password" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">
+              Contraseña
+            </label>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-title-lg text-light-text-muted dark:text-dark-text-muted absolute left-gutter-md pointer-events-none" aria-hidden="true">lock</span>
+              <input id="input-password" type="password" placeholder="••••••••" autocomplete="current-password" class="w-full pl-11 pr-12 py-gutter-md rounded-DEFAULT bg-light-surface dark:bg-dark-surface-muted border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface placeholder:text-light-text-muted dark:placeholder:text-dark-text-muted font-body text-body-md focus:border-light-primary dark:focus:border-dark-primary focus:ring-2 focus:ring-light-primary/20 dark:focus:ring-dark-primary/20 focus:outline-none">
+              <button type="button" onclick="togglePassword()" aria-label="Mostrar u ocultar contraseña" class="absolute right-gutter-sm w-9 h-9 rounded-full flex items-center justify-center text-light-text-secondary dark:text-dark-text-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+                <span id="password-eye" class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Primary CTA Button -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full mt-gutter-xs inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-DEFAULT bg-vibrant-emerald-olive-hover dark:bg-dark-primary text-light-surface-card dark:text-dark-on-primary font-label text-label-lg border-b-2 border-light-on-primary-container active:translate-y-px transition-transform duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span id="auth-submit-label" data-design-text-token="label-lg">Entrar a mi lectura</span>
+          </button>
+        </form>
+
+        <!-- Helper Link -->
+        <div id="forgot-link-wrap" class="flex justify-center">
+          <a href="#recuperar" class="font-label text-label-md text-vibrant-emerald-olive-hover dark:text-dark-primary hover:underline py-gutter-xs px-gutter-sm rounded-sm" data-design-text-token="label-md">
+            ¿Olvidaste tu contraseña?
+          </a>
+        </div>
+      </article>
+    </section>
+
+    <!-- 5. Bottom Reassuring Trust Strip -->
+    <footer aria-label="Garantías de privacidad y uso sin conexión" class="flex flex-col gap-gutter-sm px-gutter-sm pb-gutter-xs">
+      <div class="flex items-center justify-center gap-gutter-sm text-light-text-secondary dark:text-dark-text-secondary">
+        <span class="material-symbols-outlined text-title-md text-vibrant-emerald-olive-hover dark:text-dark-primary shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Tu diario SOAP y oraciones son 100% privados</span>
+      </div>
+      <div class="flex items-center justify-center gap-gutter-sm text-light-text-secondary dark:text-dark-text-secondary">
+        <span class="material-symbols-outlined text-title-md text-light-on-tertiary-container dark:text-dark-tertiary shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">cloud_done</span>
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Funciona incluso sin conexión</span>
+      </div>
+    </footer>
+
+  </main>
+
+  <script>
+    function switchAuthMode(mode) {
+      const tabLogin = document.getElementById('tab-login');
+      const tabRegister = document.getElementById('tab-register');
+      const nameGroup = document.getElementById('name-field-group');
+      const submitLabel = document.getElementById('auth-submit-label');
+      const forgotWrap = document.getElementById('forgot-link-wrap');
+
+      const activeClasses = ['bg-vibrant-emerald-olive-hover', 'dark:bg-dark-primary-container', 'text-light-surface-card', 'dark:text-dark-on-primary-container'];
+      const inactiveClasses = ['text-light-text-secondary', 'dark:text-dark-text-secondary'];
+
+      if (mode === 'login') {
+        tabLogin.setAttribute('aria-selected', 'true');
+        tabLogin.setAttribute('tabindex', '0');
+        tabRegister.setAttribute('aria-selected', 'false');
+        tabRegister.setAttribute('tabindex', '-1');
+
+        tabLogin.classList.add(...activeClasses);
+        tabLogin.classList.remove(...inactiveClasses);
+        tabRegister.classList.remove(...activeClasses);
+        tabRegister.classList.add(...inactiveClasses);
+
+        nameGroup.classList.add('hidden');
+        nameGroup.classList.remove('flex');
+        forgotWrap.hidden = false;
+        submitLabel.textContent = 'Entrar a mi lectura';
+      } else {
+        tabRegister.setAttribute('aria-selected', 'true');
+        tabRegister.setAttribute('tabindex', '0');
+        tabLogin.setAttribute('aria-selected', 'false');
+        tabLogin.setAttribute('tabindex', '-1');
+
+        tabRegister.classList.add(...activeClasses);
+        tabRegister.classList.remove(...inactiveClasses);
+        tabLogin.classList.remove(...activeClasses);
+        tabLogin.classList.add(...inactiveClasses);
+
+        nameGroup.classList.remove('hidden');
+        nameGroup.classList.add('flex');
+        forgotWrap.hidden = true;
+        submitLabel.textContent = 'Comenzar mi hábito';
+      }
+    }
+
+    function togglePassword() {
+      const input = document.getElementById('input-password');
+      const eye = document.getElementById('password-eye');
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+      eye.textContent = isPassword ? 'visibility_off' : 'visibility';
+    }
+  </script>
+
+
+</body></html>

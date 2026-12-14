@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatShortDateLabel, type GraceCatchUpPlanState } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 interface GraceCatchUpBannerProps {
   activePlansCount: number;
@@ -35,27 +36,25 @@ export function GraceCatchUpBanner({
       <View style={styles.behindCard}>
         <View style={styles.topRow}>
           <View style={styles.iconCircle}>
-            <Ionicons name="heart-outline" size={20} color={colors.graceText} />
+            <Ionicons name="leaf-outline" size={20} color={colors.graceText} />
           </View>
           <View style={styles.textBlock}>
-            <Text style={styles.behindTitle}>Modo Gracia</Text>
+            <Text style={styles.behindTitle}>Modo Gracia disponible</Text>
             <Text style={styles.behindSubtitle}>
               {behindPlans.length === 1
                 ? `Tienes ${primaryPlan.schedule.behindDays} ${
                     primaryPlan.schedule.behindDays === 1 ? 'día pendiente' : 'días pendientes'
-                  } en "${primaryPlan.plan.title}". Retómalo a tu ritmo, sin culpa.`
-                : `Tienes ${totalBehindDays} días pendientes en ${behindPlans.length} planes activos. Retómalo con tranquilidad y gracia.`}
+                  } en "${primaryPlan.plan.title}". Ponte al día sin culpa o reprograma a tu ritmo.`
+                : `Tienes ${totalBehindDays} días pendientes en ${behindPlans.length} planes activos. Ponte al día sin culpa o reprograma a tu ritmo.`}
             </Text>
+            <Pressable
+              style={styles.catchUpBtn}
+              onPress={() => onOpenCatchUp(primaryPlan.plan.id)}
+            >
+              <Text style={styles.catchUpBtnText}>Ponerme al día</Text>
+            </Pressable>
           </View>
         </View>
-
-        <Pressable
-          style={styles.catchUpBtn}
-          onPress={() => onOpenCatchUp(primaryPlan.plan.id)}
-        >
-          <Ionicons name="sparkles-outline" size={17} color={colors.onPrimary} />
-          <Text style={styles.catchUpBtnText}>Ponerse al día (Modo Gracia)</Text>
-        </Pressable>
       </View>
     );
   }
@@ -145,25 +144,27 @@ function createStyles(colors: ThemeColors) {
       gap: 12,
     },
     iconCircle: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
+      width: 42,
+      height: 42,
+      borderRadius: 21,
       backgroundColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
     textBlock: {
       flex: 1,
-      gap: 3,
+      gap: 5,
     },
     behindTitle: {
-      fontSize: 15,
+      fontFamily: Fonts.headingBold,
+      fontSize: 16,
       fontWeight: '700',
       color: colors.graceText,
     },
     behindSubtitle: {
+      fontFamily: Fonts.bodyMedium,
       fontSize: 13,
-      color: colors.textSecondary,
+      color: colors.graceText,
       lineHeight: 19,
     },
     actionsRow: {
@@ -172,22 +173,25 @@ function createStyles(colors: ThemeColors) {
       gap: 10,
     },
     catchUpBtn: {
+      alignSelf: 'flex-start',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
       backgroundColor: colors.grace,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
-      borderRadius: 12,
+      paddingVertical: 10,
+      paddingHorizontal: 18,
+      borderRadius: 999,
+      marginTop: 4,
     },
     catchUpBtnFlex: {
       flex: 1,
     },
     catchUpBtnText: {
+      fontFamily: Fonts.bodyBold,
       color: colors.onPrimary,
       fontWeight: '700',
-      fontSize: 14,
+      fontSize: 13,
     },
     onTrackCard: {
       flexDirection: 'row',

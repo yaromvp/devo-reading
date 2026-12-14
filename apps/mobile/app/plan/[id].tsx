@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   calculatePlanProgress,
@@ -17,6 +18,7 @@ import {
   type ReadingPlanDetail,
   type UserReadingPlan,
 } from '@reading-devo/shared';
+import { PlanCoverIllustration } from '@/components/ui/PlanCoverIllustration';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
@@ -29,6 +31,7 @@ import {
   setPlanActiveState,
 } from '@/services/planService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 import { confirmAction } from '@/utils/confirmDialog';
 
 interface DetailFeedback {
@@ -41,6 +44,7 @@ export default function PlanDetailScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
 
   const planId = typeof id === 'string' ? id : Array.isArray(id) ? id[0] : '';
@@ -265,8 +269,10 @@ export default function PlanDetailScreen() {
         : fallbackProgress
       : null;
 
+  const halfwayDay = plan && plan.total_days >= 6 ? Math.ceil(plan.total_days / 2) : -1;
+
   const renderDayItem = useCallback(
-    ({ item }: { item: PlanDayWithPortions }) => {
+    ({ item, index }: { item: PlanDayWithPortions; index: number }) => {
       const portionsSummary =
         item.plan_portions.length > 0
           ? item.plan_portions.map((p) => formatPlanPortionLabel(p)).join(' • ')
@@ -282,57 +288,124 @@ export default function PlanDetailScreen() {
       const isCurrentDay = Boolean(
         enrollment && !isCompleted && item.day_number === enrollment.current_day
       );
+      const isMilestone = !isDayDone && !isCurrentDay && item.day_number === halfwayDay;
+      const isLast = Boolean(plan && index === plan.plan_days.length - 1);
+      const firstPortion = item.plan_portions[0] ?? null;
 
       return (
-        <View
-          style={[
-            styles.dayRow,
-            isCurrentDay && styles.dayRowCurrent,
-            isDayDone && styles.dayRowDone,
-          ]}
-        >
-          <View
-            style={[
-              styles.dayNumberBadge,
-              isCurrentDay && styles.dayNumberBadgeCurrent,
-              isDayDone && styles.dayNumberBadgeDone,
-            ]}
-          >
-            {isDayDone ? (
-              <Ionicons
-                name="checkmark"
-                size={16}
-                color={isDark ? colors.background : colors.onPrimary}
-              />
-            ) : (
-              <Text
-                style={[
-                  styles.dayNumberText,
-                  isCurrentDay && styles.dayNumberTextCurrent,
-                ]}
-              >
-                {item.day_number}
-              </Text>
-            )}
+        <View style={styles.timelineItem}>
+          {/* Columna izquierda: nodo + línea conectora */}
+          <View style={styles.timelineRail}>
+            <View
+              style={[
+                styles.nodeCircle,
+                isDayDone && styles.nodeDone,
+                isCurrentDay && styles.nodeCurrent,
+                isMilestone && styles.nodeMilestone,
+              ]}
+            >
+              {isDayDone ? (
+                <Ionicons name="checkmark" size={16} color={colors.onPrimary} />
+              ) : isMilestone ? (
+                <Ionicons name="star" size={14} color={colors.accentText} />
+              ) : (
+                <Text
+                  style={[
+                    styles.nodeNumber,
+                    isCurrentDay && styles.nodeNumberCurrent,
+                  ]}
+                >
+                  {item.day_number}
+                </Text>
+              )}
+            </View>
+            {!isLast ? <View style={styles.railLine} /> : null}
           </View>
 
-          <View style={styles.dayBody}>
-            <View style={styles.dayTopLine}>
-              <Text style={styles.dayPortions}>{portionsSummary}</Text>
-              {isCurrentDay ? (
-                <View style={styles.currentDayPill}>
-                  <Text style={styles.currentDayPillText}>Día actual</Text>
+          {/* Columna derecha: tarjeta del día */}
+          {isCurrentDay ? (
+            <View style={styles.currentDayCard}>
+              <View style={styles.currentDayTop}>
+                <View style={styles.todayDayPill}>
+                  <Text style={styles.todayDayPillText}>Día {item.day_number} · Hoy</Text>
+                </View>
+                <View style={styles.portionPill}>
+                  <Text style={styles.portionPillText} numberOfLines={1}>
+                    {portionsSummary}
+                  </Text>
+                </View>
+              </View>
+
+              {item.devotional_title ? (
+                <Text style={styles.currentDevotionalTitle}>{item.devotional_title}</Text>
+              ) : null}
+
+              {item.memory_verse ? (
+                <Text style={styles.currentMemoryVerse}>“{item.memory_verse}”</Text>
+              ) : null}
+
+              <Pressable
+                style={styles.readNowBtn}
+                onPress={() => {
+                  if (firstPortion && plan) {
+                    router.push({
+                      pathname: '/reader',
+                      params: {
+                        bookCode: firstPortion.book_code,
+                        chapter: String(firstPortion.start_chapter),
+                        source: 'plan',
+                        planId: plan.id,
+                        planPortionId: firstPortion.id,
+                      },
+                    });
+                  } else {
+                    handleGoToToday();
+                  }
+                }}
+              >
+                <Text style={styles.readNowBtnText}>Leer ahora</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.compactDayCard,
+                isDayDone && styles.compactDayCardDone,
+                isMilestone && styles.compactDayCardMilestone,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.compactDayTitle,
+                  isMilestone && styles.compactDayTitleMilestone,
+                ]}
+                numberOfLines={2}
+              >
+                {isMilestone
+                  ? `Día ${item.day_number} · Mitad del plan (${portionsSummary})`
+                  : `Día ${item.day_number} · ${portionsSummary}`}
+              </Text>
+              {isDayDone ? (
+                <View style={styles.donePill}>
+                  <Text style={styles.donePillText}>Completado</Text>
                 </View>
               ) : null}
             </View>
-            {item.devotional_title ? (
-              <Text style={styles.daySubtitle}>{item.devotional_title}</Text>
-            ) : null}
-          </View>
+          )}
         </View>
       );
     },
-    [colors.background, colors.onPrimary, completedDaySet, enrollment, isCompleted, isDark, styles]
+    [
+      colors.accentText,
+      colors.onPrimary,
+      completedDaySet,
+      enrollment,
+      halfwayDay,
+      isCompleted,
+      plan,
+      router,
+      styles,
+    ]
   );
 
   if (loading) {
@@ -368,84 +441,98 @@ export default function PlanDetailScreen() {
       renderItem={renderDayItem}
       ListHeaderComponent={
         <View style={styles.headerWrapper}>
-          {feedback ? (
-            <View
-              style={[
-                styles.feedbackBanner,
-                feedback.type === 'error' ? styles.feedbackError : styles.feedbackSuccess,
-              ]}
-            >
-              <Ionicons
-                name={
-                  feedback.type === 'error'
-                    ? 'alert-circle-outline'
-                    : 'checkmark-circle-outline'
-                }
-                size={18}
-                color={feedback.type === 'error' ? colors.danger : colors.success}
-              />
-              <Text
-                style={[
-                  styles.feedbackText,
-                  feedback.type === 'error'
-                    ? styles.feedbackErrorText
-                    : styles.feedbackSuccessText,
-                ]}
-              >
-                {feedback.text}
-              </Text>
-            </View>
-          ) : null}
+          {/* Hero ilustrado a sangre */}
+          <View style={[styles.heroBannerWrap, { height: 228 + insets.top }]}>
+            <PlanCoverIllustration
+              category={plan.category}
+              coverImageUrl={plan.cover_image_url}
+              variant="banner"
+              height={228 + insets.top}
+            />
+            <View style={styles.heroScrim} />
 
-          <View style={styles.heroCard}>
-            <View style={styles.metaRow}>
-              <View style={styles.categoryPill}>
-                <Text style={styles.categoryPillText}>
-                  {getPlanCategoryLabel(plan.category)}
+            {/* Barra flotante superior */}
+            <View style={[styles.heroTopBar, { top: insets.top + 10 }]}>
+              <Pressable
+                style={styles.floatingCircleBtn}
+                onPress={() => router.back()}
+                accessibilityRole="button"
+                accessibilityLabel="Volver"
+              >
+                <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
+              </Pressable>
+            </View>
+
+            {/* Título y metadatos sobre el Hero */}
+            <View style={styles.heroOverlayCopy}>
+              <View style={styles.heroCategoryPill}>
+                <Text style={styles.heroCategoryPillText}>
+                  {getPlanCategoryLabel(plan.category)} · {plan.total_days}{' '}
+                  {plan.total_days === 1 ? 'día' : 'días'}
                 </Text>
               </View>
-              <Text style={styles.daysMeta}>
-                {plan.total_days} {plan.total_days === 1 ? 'día' : 'días'}
+              <Text style={styles.heroTitle} numberOfLines={2}>
+                {plan.title}
               </Text>
-              {plan.is_official ? (
-                <View style={styles.officialBadge}>
-                  <Ionicons name="ribbon-outline" size={13} color={colors.accent} />
-                  <Text style={styles.officialText}>Plan oficial</Text>
-                </View>
+              {plan.description ? (
+                <Text style={styles.heroDesc} numberOfLines={2}>
+                  {plan.description}
+                </Text>
               ) : null}
             </View>
+          </View>
 
-            <Text style={styles.title}>{plan.title}</Text>
-            {plan.description ? (
-              <Text style={styles.description}>{plan.description}</Text>
+          {/* Tarjeta flotante de progreso y acciones */}
+          <View style={styles.progressFloatingCard}>
+            {feedback ? (
+              <View
+                style={[
+                  styles.feedbackBanner,
+                  feedback.type === 'error' ? styles.feedbackError : styles.feedbackSuccess,
+                ]}
+              >
+                <Ionicons
+                  name={
+                    feedback.type === 'error'
+                      ? 'alert-circle-outline'
+                      : 'checkmark-circle-outline'
+                  }
+                  size={18}
+                  color={feedback.type === 'error' ? colors.danger : colors.success}
+                />
+                <Text
+                  style={[
+                    styles.feedbackText,
+                    feedback.type === 'error'
+                      ? styles.feedbackErrorText
+                      : styles.feedbackSuccessText,
+                  ]}
+                >
+                  {feedback.text}
+                </Text>
+              </View>
             ) : null}
 
-            {/* Estado de inscripción y barra de progreso */}
             {enrollment && progress ? (
               <View style={styles.progressBox}>
-                <View style={styles.progressHeader}>
-                  <Text style={styles.progressLabel}>
-                    {isCompleted
-                      ? 'Plan completado'
-                      : isPaused
-                        ? `Pausado • Día ${enrollment.current_day} de ${plan.total_days}`
-                        : `En curso • Día ${enrollment.current_day} de ${plan.total_days}`}
-                  </Text>
-                  <Text style={styles.progressPct}>{progress.percentage}%</Text>
-                </View>
+                <Text style={styles.progressSummaryText}>
+                  {isCompleted
+                    ? `¡Plan completado! (${plan.total_days} de ${plan.total_days} días · 100%)`
+                    : `${progress.completedDays} de ${progress.totalDays} días completados (${progress.percentage}%)`}
+                </Text>
                 <View style={styles.progressTrack}>
                   <View
                     style={[
                       styles.progressFill,
-                      { width: `${progress.percentage}%` },
-                      isCompleted && styles.progressFillCompleted,
+                      {
+                        width: `${Math.max(progress.percentage > 0 ? 5 : 0, progress.percentage)}%`,
+                      },
                     ]}
                   />
                 </View>
               </View>
             ) : null}
 
-            {/* Botones de acción */}
             <View style={styles.actionsColumn}>
               {!enrollment ? (
                 <Pressable
@@ -457,8 +544,8 @@ export default function PlanDetailScreen() {
                     <ActivityIndicator size="small" color={colors.onPrimary} />
                   ) : (
                     <>
-                      <Ionicons name="add-circle-outline" size={18} color={colors.onPrimary} />
-                      <Text style={styles.primaryBtnText}>Inscribirme a este plan</Text>
+                      <Text style={styles.primaryBtnText}>Iniciar este plan</Text>
+                      <Ionicons name="arrow-forward" size={17} color={colors.onPrimary} />
                     </>
                   )}
                 </Pressable>
@@ -470,10 +557,10 @@ export default function PlanDetailScreen() {
                       onPress={handleGoToToday}
                       disabled={busyAction}
                     >
-                      <Ionicons name="book-outline" size={18} color={colors.onPrimary} />
                       <Text style={styles.primaryBtnText}>
-                        Ir a leer hoy (Día {enrollment.current_day})
+                        Continuar Día {enrollment.current_day}
                       </Text>
+                      <Ionicons name="arrow-forward" size={17} color={colors.onPrimary} />
                     </Pressable>
                   ) : isPaused ? (
                     <Pressable
@@ -485,7 +572,7 @@ export default function PlanDetailScreen() {
                         <ActivityIndicator size="small" color={colors.onPrimary} />
                       ) : (
                         <>
-                          <Ionicons name="play-outline" size={18} color={colors.onPrimary} />
+                          <Ionicons name="play" size={17} color={colors.onPrimary} />
                           <Text style={styles.primaryBtnText}>Reanudar plan</Text>
                         </>
                       )}
@@ -500,32 +587,45 @@ export default function PlanDetailScreen() {
                         <ActivityIndicator size="small" color={colors.onPrimary} />
                       ) : (
                         <>
-                          <Ionicons name="refresh-outline" size={18} color={colors.onPrimary} />
+                          <Ionicons name="refresh" size={17} color={colors.onPrimary} />
                           <Text style={styles.primaryBtnText}>Reiniciar plan</Text>
                         </>
                       )}
                     </Pressable>
                   )}
 
-                  <View style={styles.secondaryActionsRow}>
+                  <View style={styles.secondaryLinksRow}>
                     {isActive ? (
                       <Pressable
-                        style={[styles.secondaryBtn, styles.flexBtn]}
+                        style={styles.inlineLinkBtn}
                         onPress={() => void handleTogglePause()}
                         disabled={busyAction}
                       >
-                        <Ionicons name="pause-outline" size={16} color={colors.primaryText} />
-                        <Text style={styles.secondaryBtnText}>Pausar plan</Text>
+                        <Ionicons name="pause-circle-outline" size={16} color={colors.textSecondary} />
+                        <Text style={styles.inlineLinkText}>Pausar</Text>
+                      </Pressable>
+                    ) : null}
+
+                    {!isCompleted ? (
+                      <Pressable
+                        style={styles.inlineLinkBtn}
+                        onPress={() => void handleRestart()}
+                        disabled={busyAction}
+                      >
+                        <Ionicons name="refresh-outline" size={16} color={colors.textSecondary} />
+                        <Text style={styles.inlineLinkText}>Reiniciar</Text>
                       </Pressable>
                     ) : null}
 
                     <Pressable
-                      style={[styles.dangerBtn, styles.flexBtn]}
+                      style={styles.inlineLinkBtn}
                       onPress={handleConfirmLeave}
                       disabled={busyAction}
                     >
                       <Ionicons name="exit-outline" size={16} color={colors.danger} />
-                      <Text style={styles.dangerBtnText}>Abandonar</Text>
+                      <Text style={[styles.inlineLinkText, { color: colors.danger }]}>
+                        Abandonar
+                      </Text>
                     </Pressable>
                   </View>
                 </>
@@ -533,7 +633,7 @@ export default function PlanDetailScreen() {
             </View>
           </View>
 
-          <View style={styles.scheduleHeader}>
+          <View style={[styles.scheduleHeader, { paddingHorizontal: 16 }]}>
             <Text style={styles.scheduleTitle}>Recorrido del plan</Text>
             <Text style={styles.scheduleMeta}>
               {plan.plan_days.length} {plan.plan_days.length === 1 ? 'día' : 'días'}
@@ -559,9 +659,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
     },
     content: {
-      padding: 16,
       paddingBottom: 36,
-      gap: 10,
     },
     centerBox: {
       flex: 1,
@@ -583,7 +681,270 @@ function createStyles(colors: ThemeColors) {
     },
     headerWrapper: {
       gap: 14,
-      marginBottom: 4,
+      marginBottom: 10,
+    },
+    heroBannerWrap: {
+      width: '100%',
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    heroScrim: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(15, 25, 21, 0.56)',
+    },
+    heroTopBar: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    floatingCircleBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: 'rgba(17, 25, 22, 0.55)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    heroOverlayCopy: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      bottom: 38,
+      gap: 6,
+    },
+    heroCategoryPill: {
+      alignSelf: 'flex-start',
+      backgroundColor: '#FEF3C7',
+      borderRadius: 999,
+      paddingHorizontal: 11,
+      paddingVertical: 4,
+    },
+    heroCategoryPillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: '#92400E',
+    },
+    heroTitle: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 24,
+      fontWeight: '700',
+      color: '#FFFFFF',
+      lineHeight: 29,
+    },
+    heroDesc: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 13,
+      color: 'rgba(255, 255, 255, 0.88)',
+      lineHeight: 18,
+    },
+    progressFloatingCard: {
+      marginHorizontal: 16,
+      marginTop: -26,
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 12,
+    },
+    progressSummaryText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    secondaryLinksRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 18,
+      paddingTop: 4,
+    },
+    inlineLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingVertical: 4,
+    },
+    inlineLinkText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    timelineItem: {
+      flexDirection: 'row',
+      paddingHorizontal: 16,
+      gap: 12,
+    },
+    timelineRail: {
+      width: 34,
+      alignItems: 'center',
+    },
+    nodeCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    nodeDone: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    nodeCurrent: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    nodeMilestone: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    nodeNumber: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+      fontVariant: ['tabular-nums'],
+    },
+    nodeNumberCurrent: {
+      color: '#2A1700',
+    },
+    railLine: {
+      width: 2,
+      flex: 1,
+      minHeight: 16,
+      backgroundColor: colors.border,
+      marginVertical: 4,
+    },
+    compactDayCard: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      backgroundColor: colors.surfaceMuted,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      marginBottom: 10,
+    },
+    compactDayCardDone: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+    },
+    compactDayCardMilestone: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accentBorder,
+    },
+    compactDayTitle: {
+      flex: 1,
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    compactDayTitleMilestone: {
+      color: colors.accentText,
+      fontFamily: Fonts.bodyBold,
+      fontWeight: '700',
+    },
+    donePill: {
+      backgroundColor: colors.primaryLight,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    donePillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    currentDayCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      padding: 15,
+      gap: 9,
+      marginBottom: 12,
+    },
+    currentDayTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    todayDayPill: {
+      backgroundColor: colors.accentSoft,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    todayDayPillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: colors.accentText,
+    },
+    portionPill: {
+      backgroundColor: colors.primaryLight,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      maxWidth: '58%',
+    },
+    portionPillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    currentDevotionalTitle: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    currentMemoryVerse: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 13,
+      fontStyle: 'italic',
+      color: colors.textSecondary,
+      lineHeight: 19,
+    },
+    readNowBtn: {
+      backgroundColor: colors.primary,
+      borderBottomWidth: 2,
+      borderBottomColor: colors.primaryDark,
+      borderRadius: 12,
+      paddingVertical: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 2,
+    },
+    readNowBtnText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.onPrimary,
     },
     feedbackBanner: {
       flexDirection: 'row',

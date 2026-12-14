@@ -10,12 +10,14 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   BIBLE_BOOK_MAP,
   BIBLE_BOOKS,
   buildDailyLogSignature,
   buildPlanChapterKey,
+  calculateActiveStreakStatus,
   expandPlanPortionChapters,
   formatChapterNumbersSummary,
   formatDailyLogLabel,
@@ -40,17 +42,24 @@ import {
   ChapterSelector,
   type ReadingFeedback,
 } from '@/components/daily/ChapterSelector';
-import { RecentNotesList } from '@/components/daily/RecentNotesList';
+import { DailyHeroCard } from '@/components/daily/DailyHeroCard';
+import { RecentNotesModal } from '@/components/daily/RecentNotesModal';
 import {
-  SoapJournalCard,
+  SoapGuidedModal,
   type SoapFeedback,
-} from '@/components/daily/SoapJournalCard';
+  type SoapStepKey,
+} from '@/components/daily/SoapGuidedModal';
+import { SoapSummaryCard } from '@/components/daily/SoapSummaryCard';
 import { TodayReadingsList } from '@/components/daily/TodayReadingsList';
 import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import { ProfileHeaderButton } from '@/components/profile/ProfileHeaderButton';
+import { StreakPill } from '@/components/ui/StreakPill';
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { fetchUserReadingDatesForStreak } from '@/services/calendarService';
 import {
   completePlanChapter,
   fetchActivePlansWithCurrentDay,
@@ -69,6 +78,7 @@ import {
   updateDevotionalNote,
 } from '@/services/readingService';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 const DEFAULT_BOOK = BIBLE_BOOKS[18]; // Salmos
 
@@ -106,6 +116,10 @@ export default function DailyScreen() {
   const requestSeqRef = useRef(0);
   const consumedSoapPrefillRef = useRef<string | null>(null);
   const [exportModalVisible, setExportModalVisible] = useState(false);
+  const [soapModalVisible, setSoapModalVisible] = useState(false);
+  const [soapInitialStep, setSoapInitialStep] = useState<SoapStepKey>('S');
+  const [recentNotesModalVisible, setRecentNotesModalVisible] = useState(false);
+  const [streakDays, setStreakDays] = useState<number>(0);
 
   const [mode, setMode] = useState<'plan' | 'free'>('free');
 
@@ -199,16 +213,9 @@ export default function DailyScreen() {
     }
 
     setSoapFeedback(null);
-    const timer = setTimeout(() => {
-      scrollViewRef.current?.scrollTo({
-        y: Math.max(0, soapSectionYRef.current - 12),
-        animated: true,
-      });
-    }, 180);
-
-    return () => {
-      clearTimeout(timer);
-    };
+    setSoapInitialStep('S');
+    setSoapModalVisible(true);
+    return undefined;
   }, [
     params.prefillSoapBook,
     params.prefillSoapChapter,
@@ -238,13 +245,19 @@ export default function DailyScreen() {
 
       try {
         const todayDate = getLocalDateString();
-        const [logsRes, notesRes, plansRes] = await Promise.all([
+        const [logsRes, notesRes, plansRes, streakDatesRes] = await Promise.all([
           fetchDailyLogsByDate(userId, todayDate),
           fetchRecentDevotionalNotes(userId, 15),
           fetchActivePlansWithCurrentDay(userId),
+          fetchUserReadingDatesForStreak(userId),
         ]);
 
         if (seq !== requestSeqRef.current) return;
+
+        if (!streakDatesRes.error) {
+          const streakStatus = calculateActiveStreakStatus(streakDatesRes.dates, todayDate);
+          setStreakDays(streakStatus.currentStreak);
+        }
 
         if (logsRes.error) {
           setReadingFeedback({
@@ -877,10 +890,8 @@ export default function DailyScreen() {
       setScripture(`${book.name} ${chapter}${formatVerseRangeSuffix(verseStart, verseEnd)} — `);
     }
     setSoapFeedback(null);
-    scrollViewRef.current?.scrollTo({
-      y: Math.max(0, soapSectionYRef.current - 12),
-      animated: true,
-    });
+    setSoapInitialStep('S');
+    setSoapModalVisible(true);
   }
 
   function resetSoapForm() {
@@ -906,11 +917,8 @@ export default function DailyScreen() {
     setTags(note.tags ?? []);
     setIsFavorite(Boolean(note.is_favorite));
     setSoapFeedback(null);
-
-    scrollViewRef.current?.scrollTo({
-      y: Math.max(0, soapSectionYRef.current - 12),
-      animated: true,
-    });
+    setSoapInitialStep('S');
+    setSoapModalVisible(true);
   }
 
   function handleCancelEditNote() {
@@ -995,6 +1003,7 @@ export default function DailyScreen() {
           })
       );
       resetSoapForm();
+      setSoapModalVisible(false);
       setSoapFeedback({
         type: 'success',
         text: queuedOffline
@@ -1029,6 +1038,7 @@ export default function DailyScreen() {
 
     setRecentNotes((prev) => [data, ...prev].slice(0, 15));
     resetSoapForm();
+    setSoapModalVisible(false);
     setSoapFeedback({
       type: 'success',
       text: queuedOffline
@@ -1102,246 +1112,384 @@ export default function DailyScreen() {
   }
 
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] ?? '';
-  const greetingTitle = firstName ? `Hola, ${firstName}` : 'Tu tiempo con la Palabra';
+  const hourNow = new Date().getHours();
+  const timeGreeting =
+    hourNow < 12 ? 'Buenos días' : hourNow < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const greetingTitle = firstName ? `${timeGreeting}, ${firstName}` : timeGreeting;
+
+  const selectedPlanState = useMemo(() => {
+    if (activePlans.length === 0) return null;
+    if (selectedPlanId) {
+      const matched = activePlans.find((item) => item.plan.id === selectedPlanId);
+      if (matched) return matched;
+    }
+    return activePlans[0];
+  }, [activePlans, selectedPlanId]);
+
+  const planDayChapters = useMemo(() => {
+    if (!selectedPlanState?.currentDayData) return [];
+    return expandPlanPortionChapters(selectedPlanState.currentDayData.plan_portions);
+  }, [selectedPlanState]);
+
+  const planCompletedCount = useMemo(() => {
+    if (!selectedPlanState) return 0;
+    return planDayChapters.filter((item) => Boolean(selectedPlanState.completedLogsByKey[item.key]))
+      .length;
+  }, [planDayChapters, selectedPlanState]);
+
+  const nextUnreadPlanChapter = useMemo(() => {
+    if (!selectedPlanState) return null;
+    return (
+      planDayChapters.find((item) => !selectedPlanState.completedLogsByKey[item.key]) ??
+      planDayChapters[0] ??
+      null
+    );
+  }, [planDayChapters, selectedPlanState]);
+
+  const handleHeroCta = () => {
+    if (mode === 'plan' && selectedPlanState && nextUnreadPlanChapter) {
+      openBibleReader({
+        bookCode: nextUnreadPlanChapter.bookCode,
+        chapter: nextUnreadPlanChapter.chapter,
+        source: 'plan',
+        planId: selectedPlanState.plan.id,
+        planPortionId: nextUnreadPlanChapter.portionId,
+      });
+      return;
+    }
+    if (mode === 'plan' && !selectedPlanState) {
+      router.push('/(tabs)/plans');
+      return;
+    }
+    openBibleReader({
+      bookCode: selectedBook.code,
+      chapter: startChapter,
+      startVerse,
+      endVerse,
+      source: 'free',
+    });
+  };
+
+  const heroCtaLabel =
+    mode === 'plan'
+      ? selectedPlanState
+        ? planCompletedCount >= planDayChapters.length && planDayChapters.length > 0
+          ? 'Abrir lector'
+          : 'Seguir leyendo'
+        : 'Explorar planes'
+      : todayLogs.length > 0
+        ? 'Seguir leyendo'
+        : 'Leer ahora';
+
+  const todayIso = getLocalDateString();
+  const todaySavedSoap = useMemo(
+    () => recentNotes.find((note) => note.note_date === todayIso) ?? null,
+    [recentNotes, todayIso]
+  );
+
+  const soapPassageHint = linkedBook
+    ? `${linkedBook.name}${linkedChapter.trim() ? ` ${linkedChapter.trim()}` : ''}`
+    : `${soapSuggestedBook.name} ${soapSuggestedChapter}`;
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
-    >
-      <ScrollView
-        ref={scrollViewRef}
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void loadDailyData(true)}
-            tintColor={colors.primaryText}
-            colors={[colors.primaryText]}
-          />
-        }
+    <SafeAreaView style={styles.flex} edges={['top']}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
       >
-        <OfflineStatusBanner />
-
-        {/* Cabecera de bienvenida */}
-        <View style={styles.heroRow}>
-          <View style={styles.heroTextGroup}>
-            <Text style={styles.dateSubtitle}>{formatLongDateLabel(getLocalDateString())}</Text>
-            <Text style={styles.greeting}>{greetingTitle}</Text>
-          </View>
-          <View style={styles.todayPill}>
-            <Ionicons name="book" size={14} color={colors.primaryText} />
-            <Text style={styles.todayPillText}>
-              {todayLogs.length} {todayLogs.length === 1 ? 'cap hoy' : 'caps hoy'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Selector de modalidad: Con Plan vs Lectura Libre */}
-        <View style={styles.segment}>
-          <Pressable
-            style={[styles.segmentBtn, mode === 'plan' && styles.segmentBtnActive]}
-            onPress={() => {
-              hasUserSelectedModeRef.current = true;
-              setMode('plan');
-            }}
-          >
-            <Text style={[styles.segmentText, mode === 'plan' && styles.segmentTextActive]}>
-              Mi Plan Diario
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.segmentBtn, mode === 'free' && styles.segmentBtnActive]}
-            onPress={() => {
-              hasUserSelectedModeRef.current = true;
-              setMode('free');
-            }}
-          >
-            <Text style={[styles.segmentText, mode === 'free' && styles.segmentTextActive]}>
-              Lectura Libre
-            </Text>
-          </Pressable>
-        </View>
-
-        {mode === 'plan' ? (
-          <ActivePlanCard
-            activePlans={activePlans}
-            selectedPlanId={selectedPlanId}
-            loading={loadingData}
-            busyChapterKey={busyPlanChapterKey}
-            undoingAdvance={undoingPlanAdvance}
-            feedback={planFeedback}
-            onSelectPlan={(planId) => {
-              setSelectedPlanId(planId);
-              setPlanFeedback(null);
-            }}
-            onToggleChapter={(planState, item, existingLog) =>
-              void handleTogglePlanChapter(planState, item, existingLog)
-            }
-            onUndoAdvance={(undoInfo) => void handleUndoPlanAdvance(undoInfo)}
-            onDismissFeedback={() => setPlanFeedback(null)}
-            onOpenPlanDetail={(planId) =>
-              router.push({ pathname: '/plan/[id]', params: { id: planId } })
-            }
-            onExplorePlans={() => router.push('/(tabs)/plans')}
-            onSwitchToFree={() => {
-              hasUserSelectedModeRef.current = true;
-              setMode('free');
-            }}
-            onUseForSoap={handleUseLogForSoap}
-            onOpenReader={({ bookCode, chapter, planId, planPortionId }) =>
-              openBibleReader({
-                bookCode,
-                chapter,
-                source: 'plan',
-                planId,
-                planPortionId,
-              })
-            }
-          />
-        ) : (
-          <ChapterSelector
-            book={selectedBook}
-            startChapter={startChapter}
-            endChapter={endChapter}
-            startVerse={startVerse}
-            endVerse={endVerse}
-            readChaptersToday={readChaptersForSelectedBook}
-            readSignaturesToday={readSignaturesToday}
-            saving={savingReading}
-            feedback={readingFeedback}
-            onOpenBookPicker={() => setBookPickerTarget('reading')}
-            onApplyChapterRange={handleApplyChapterRange}
-            onApplyVerseRange={handleApplyVerseRange}
-            onSubmit={() => void handleLogReading()}
-            onOpenReader={({ bookCode, chapter, startVerse: sv, endVerse: ev }) =>
-              openBibleReader({
-                bookCode,
-                chapter,
-                startVerse: sv,
-                endVerse: ev,
-                source: 'free',
-              })
-            }
-          />
-        )}
-
-        <TodayReadingsList
-          logs={todayLogs}
-          loading={loadingData}
-          deletingId={deletingLogId}
-          pendingIds={pendingEntityIds}
-          onRemoveLog={(log) => void handleRemoveLog(log)}
-          onUseForSoap={handleUseLogForSoap}
-          onOpenReader={(bookCode, chapter, sv, ev) =>
-            openBibleReader({
-              bookCode,
-              chapter,
-              startVerse: sv,
-              endVerse: ev,
-              source: 'free',
-            })
+        <ScrollView
+          ref={scrollViewRef}
+          style={styles.container}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void loadDailyData(true)}
+              tintColor={colors.primaryText}
+              colors={[colors.primaryText]}
+            />
           }
+        >
+          <OfflineStatusBanner />
+
+          {/* Cabecera personalizada estilo Stitch */}
+          <View style={styles.heroRow}>
+            <View style={styles.heroTextGroup}>
+              <Text style={styles.greeting} numberOfLines={1}>
+                {greetingTitle}
+              </Text>
+              <Text style={styles.dateSubtitle}>{formatLongDateLabel(todayIso)}</Text>
+            </View>
+            <View style={styles.headerBadges}>
+              <ThemeToggleButton />
+              <StreakPill
+                days={streakDays}
+                onPress={() => router.push('/(tabs)/calendar')}
+              />
+              <ProfileHeaderButton compact />
+            </View>
+          </View>
+
+          {/* Tarjeta Hero: Meta diaria + Anillo SVG */}
+          <DailyHeroCard
+            mode={mode}
+            completedCount={planCompletedCount}
+            targetCount={planDayChapters.length}
+            freeChaptersToday={todayLogs.length}
+            ctaLabel={heroCtaLabel}
+            onPressCta={handleHeroCta}
+          />
+
+          {/* Selector de modalidad: Mi Plan vs Lectura Libre */}
+          <View style={styles.segment}>
+            <Pressable
+              style={[styles.segmentBtn, mode === 'plan' && styles.segmentBtnActive]}
+              onPress={() => {
+                hasUserSelectedModeRef.current = true;
+                setMode('plan');
+              }}
+            >
+              <Ionicons
+                name="book"
+                size={15}
+                color={mode === 'plan' ? colors.primaryText : colors.textSecondary}
+              />
+              <Text style={[styles.segmentText, mode === 'plan' && styles.segmentTextActive]}>
+                Mi Plan
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.segmentBtn, mode === 'free' && styles.segmentBtnActive]}
+              onPress={() => {
+                hasUserSelectedModeRef.current = true;
+                setMode('free');
+              }}
+            >
+              <Ionicons
+                name="sparkles"
+                size={15}
+                color={mode === 'free' ? colors.primaryText : colors.textSecondary}
+              />
+              <Text style={[styles.segmentText, mode === 'free' && styles.segmentTextActive]}>
+                Lectura Libre
+              </Text>
+            </Pressable>
+          </View>
+
+          {mode === 'plan' ? (
+            <ActivePlanCard
+              activePlans={activePlans}
+              selectedPlanId={selectedPlanId}
+              loading={loadingData}
+              busyChapterKey={busyPlanChapterKey}
+              undoingAdvance={undoingPlanAdvance}
+              feedback={planFeedback}
+              onSelectPlan={(planId) => {
+                setSelectedPlanId(planId);
+                setPlanFeedback(null);
+              }}
+              onToggleChapter={(planState, item, existingLog) =>
+                void handleTogglePlanChapter(planState, item, existingLog)
+              }
+              onUndoAdvance={(undoInfo) => void handleUndoPlanAdvance(undoInfo)}
+              onDismissFeedback={() => setPlanFeedback(null)}
+              onOpenPlanDetail={(planId) =>
+                router.push({ pathname: '/plan/[id]', params: { id: planId } })
+              }
+              onExplorePlans={() => router.push('/(tabs)/plans')}
+              onSwitchToFree={() => {
+                hasUserSelectedModeRef.current = true;
+                setMode('free');
+              }}
+              onUseForSoap={handleUseLogForSoap}
+              onOpenReader={({ bookCode, chapter, planId, planPortionId }) =>
+                openBibleReader({
+                  bookCode,
+                  chapter,
+                  source: 'plan',
+                  planId,
+                  planPortionId,
+                })
+              }
+            />
+          ) : (
+            <>
+              <ChapterSelector
+                book={selectedBook}
+                startChapter={startChapter}
+                endChapter={endChapter}
+                startVerse={startVerse}
+                endVerse={endVerse}
+                readChaptersToday={readChaptersForSelectedBook}
+                readSignaturesToday={readSignaturesToday}
+                saving={savingReading}
+                feedback={readingFeedback}
+                onOpenBookPicker={() => setBookPickerTarget('reading')}
+                onApplyChapterRange={handleApplyChapterRange}
+                onApplyVerseRange={handleApplyVerseRange}
+                onSubmit={() => void handleLogReading()}
+                onOpenReader={({ bookCode, chapter, startVerse: sv, endVerse: ev }) =>
+                  openBibleReader({
+                    bookCode,
+                    chapter,
+                    startVerse: sv,
+                    endVerse: ev,
+                    source: 'free',
+                  })
+                }
+              />
+
+              <TodayReadingsList
+                logs={todayLogs}
+                loading={loadingData}
+                deletingId={deletingLogId}
+                pendingIds={pendingEntityIds}
+                onRemoveLog={(log) => void handleRemoveLog(log)}
+                onUseForSoap={handleUseLogForSoap}
+                onOpenReader={(bookCode, chapter, sv, ev) =>
+                  openBibleReader({
+                    bookCode,
+                    chapter,
+                    startVerse: sv,
+                    endVerse: ev,
+                    source: 'free',
+                  })
+                }
+              />
+            </>
+          )}
+
+          {/* Tarjeta compacta del Diario Devocional SOAP */}
+          <View
+            onLayout={(event) => {
+              soapSectionYRef.current = event.nativeEvent.layout.y;
+            }}
+          >
+            <SoapSummaryCard
+              hasScripture={
+                scripture.trim().length > 0 || Boolean(todaySavedSoap?.scripture?.trim())
+              }
+              hasObservation={
+                observation.trim().length > 0 || Boolean(todaySavedSoap?.observation?.trim())
+              }
+              hasApplication={
+                application.trim().length > 0 || Boolean(todaySavedSoap?.application?.trim())
+              }
+              hasPrayer={
+                prayer.trim().length > 0 || Boolean(todaySavedSoap?.prayer?.trim())
+              }
+              isEditing={Boolean(editingNote)}
+              passageHint={soapPassageHint}
+              recentNotesCount={recentNotes.length}
+              onOpenEditor={(step = 'S') => {
+                setSoapInitialStep(step);
+                setSoapFeedback(null);
+                setSoapModalVisible(true);
+              }}
+              onOpenRecentNotes={() => setRecentNotesModalVisible(true)}
+            />
+          </View>
+        </ScrollView>
+
+        {/* Bottom Sheet Modal guiado SOAP */}
+        <SoapGuidedModal
+          visible={soapModalVisible}
+          initialStep={soapInitialStep}
+          editingNote={editingNote}
+          linkedBook={linkedBook}
+          linkedChapter={linkedChapter}
+          currentReadingBook={soapSuggestedBook}
+          currentReadingChapter={soapSuggestedChapter}
+          scripture={scripture}
+          observation={observation}
+          application={application}
+          prayer={prayer}
+          tags={tags}
+          isFavorite={isFavorite}
+          saving={savingSoap}
+          feedback={soapFeedback}
+          onClose={() => setSoapModalVisible(false)}
+          onOpenPassageBookPicker={() => setBookPickerTarget('soap')}
+          onChangeLinkedChapter={(value) => {
+            setLinkedChapter(value);
+            if (soapFeedback) setSoapFeedback(null);
+          }}
+          onLinkCurrentReading={() => {
+            setLinkedBook(soapSuggestedBook);
+            setLinkedChapter(String(soapSuggestedChapter));
+            if (soapFeedback) setSoapFeedback(null);
+          }}
+          onClearLinkedPassage={() => {
+            setLinkedBook(null);
+            setLinkedChapter('');
+          }}
+          onChangeScripture={(value) => {
+            setScripture(value);
+            if (soapFeedback) setSoapFeedback(null);
+          }}
+          onChangeObservation={(value) => {
+            setObservation(value);
+            if (soapFeedback) setSoapFeedback(null);
+          }}
+          onChangeApplication={(value) => {
+            setApplication(value);
+            if (soapFeedback) setSoapFeedback(null);
+          }}
+          onChangePrayer={(value) => {
+            setPrayer(value);
+            if (soapFeedback) setSoapFeedback(null);
+          }}
+          onChangeTags={setTags}
+          onToggleFavorite={() => setIsFavorite((prev) => !prev)}
+          onCancelEdit={handleCancelEditNote}
+          onSubmit={() => void handleSaveSoap()}
+          onCreatePrayerFromSoap={() => {
+            setSoapModalVisible(false);
+            handleCreatePrayerFromSoap();
+          }}
         />
 
-        {/* Reflexión Devocional SOAP */}
-        <View
-          onLayout={(event) => {
-            soapSectionYRef.current = event.nativeEvent.layout.y;
-          }}
-        >
-          <SoapJournalCard
-            editingNote={editingNote}
-            linkedBook={linkedBook}
-            linkedChapter={linkedChapter}
-            currentReadingBook={soapSuggestedBook}
-            currentReadingChapter={soapSuggestedChapter}
-            scripture={scripture}
-            observation={observation}
-            application={application}
-            prayer={prayer}
-            tags={tags}
-            isFavorite={isFavorite}
-            saving={savingSoap}
-            feedback={soapFeedback}
-            onOpenPassageBookPicker={() => setBookPickerTarget('soap')}
-            onChangeLinkedChapter={(value) => {
-              setLinkedChapter(value);
-              if (soapFeedback) setSoapFeedback(null);
-            }}
-            onLinkCurrentReading={() => {
-              setLinkedBook(soapSuggestedBook);
-              setLinkedChapter(String(soapSuggestedChapter));
-              if (soapFeedback) setSoapFeedback(null);
-            }}
-            onClearLinkedPassage={() => {
-              setLinkedBook(null);
-              setLinkedChapter('');
-            }}
-            onChangeScripture={(value) => {
-              setScripture(value);
-              if (soapFeedback) setSoapFeedback(null);
-            }}
-            onChangeObservation={(value) => {
-              setObservation(value);
-              if (soapFeedback) setSoapFeedback(null);
-            }}
-            onChangeApplication={(value) => {
-              setApplication(value);
-              if (soapFeedback) setSoapFeedback(null);
-            }}
-            onChangePrayer={(value) => {
-              setPrayer(value);
-              if (soapFeedback) setSoapFeedback(null);
-            }}
-            onChangeTags={setTags}
-            onToggleFavorite={() => setIsFavorite((prev) => !prev)}
-            onCancelEdit={handleCancelEditNote}
-            onSubmit={() => void handleSaveSoap()}
-            onCreatePrayerFromSoap={handleCreatePrayerFromSoap}
-          />
-        </View>
-
-        {/* Historial rápido de notas recientes */}
-        <RecentNotesList
+        {/* Modal de notas recientes */}
+        <RecentNotesModal
+          visible={recentNotesModalVisible}
           notes={recentNotes}
           loading={loadingData}
           editingNoteId={editingNote?.id ?? null}
           busyNoteId={busyNoteId}
           pendingIds={pendingEntityIds}
+          onClose={() => setRecentNotesModalVisible(false)}
           onEditNote={handleStartEditNote}
           onToggleFavorite={(note) => void handleToggleRecentFavorite(note)}
           onDeleteNote={(note) => void handleDeleteRecentNote(note)}
           onOpenExport={() => setExportModalVisible(true)}
         />
-      </ScrollView>
 
-      {/* Modal compartido para seleccionar libro (Lectura Libre o Pasaje SOAP) */}
-      <BookPickerModal
-        visible={bookPickerTarget !== null}
-        selectedBookCode={
-          bookPickerTarget === 'soap' ? linkedBook?.code ?? null : selectedBook.code
-        }
-        highlightedBookCodes={todayReadBookCodes}
-        title={
-          bookPickerTarget === 'soap'
-            ? 'Pasaje para tu reflexión SOAP'
-            : 'Elegir libro para lectura libre'
-        }
-        onSelect={handleSelectBook}
-        onClose={() => setBookPickerTarget(null)}
-      />
+        {/* Modal compartido para seleccionar libro (Lectura Libre o Pasaje SOAP) */}
+        <BookPickerModal
+          visible={bookPickerTarget !== null}
+          selectedBookCode={
+            bookPickerTarget === 'soap' ? linkedBook?.code ?? null : selectedBook.code
+          }
+          highlightedBookCodes={todayReadBookCodes}
+          title={
+            bookPickerTarget === 'soap'
+              ? 'Pasaje para tu reflexión SOAP'
+              : 'Elegir libro para lectura libre'
+          }
+          onSelect={handleSelectBook}
+          onClose={() => setBookPickerTarget(null)}
+        />
 
-      <JournalExportModal
-        visible={exportModalVisible}
-        userId={userId}
-        userName={profile?.full_name || user?.email}
-        onClose={() => setExportModalVisible(false)}
-      />
-    </KeyboardAvoidingView>
+        <JournalExportModal
+          visible={exportModalVisible}
+          userId={userId}
+          userName={profile?.full_name || user?.email}
+          onClose={() => setExportModalVisible(false)}
+        />
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
@@ -1356,9 +1504,10 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
     },
     content: {
-      padding: 16,
+      paddingHorizontal: 16,
+      paddingTop: 10,
       gap: 16,
-      paddingBottom: 36,
+      paddingBottom: 32,
     },
     heroRow: {
       flexDirection: 'row',
@@ -1370,51 +1519,54 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       gap: 2,
     },
-    dateSubtitle: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: colors.textSecondary,
+    headerBadges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
     },
     greeting: {
+      fontFamily: Fonts.headingBold,
       fontSize: 22,
       fontWeight: '700',
       color: colors.textPrimary,
+      letterSpacing: -0.3,
     },
-    todayPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: colors.primaryLight,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 999,
-    },
-    todayPillText: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: colors.primaryText,
+    dateSubtitle: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     segment: {
       flexDirection: 'row',
       backgroundColor: colors.surfaceMuted,
-      borderRadius: 12,
+      borderRadius: 999,
       padding: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     segmentBtn: {
       flex: 1,
-      paddingVertical: 10,
-      borderRadius: 10,
+      flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: 999,
     },
     segmentBtnActive: {
-      backgroundColor: colors.primary,
+      backgroundColor: colors.primaryLight,
     },
     segmentText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 14,
       fontWeight: '600',
       color: colors.textSecondary,
     },
     segmentTextActive: {
-      color: colors.onPrimary,
+      fontFamily: Fonts.bodyBold,
+      fontWeight: '700',
+      color: colors.primaryText,
     },
   });
 }

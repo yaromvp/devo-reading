@@ -1,0 +1,441 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modales Bottom Sheet — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col bg-dark-surface gap-section pb-section" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Showcase Header -->
+    <header class="px-page-margin pt-gutter-xl pb-gutter-xs flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col gap-gutter-xs">
+        <h1 class="font-headline text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">
+          Modales Bottom Sheet
+        </h1>
+        <p class="font-body text-body-sm text-dark-text-secondary" data-design-text-token="body-sm">
+          Flujos rápidos sobre fondo cálido atenuado
+        </p>
+      </div>
+      <span class="px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">
+        3 hojas
+      </span>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- SHEET 1: MODO GRACIA (GRACE CATCH-UP)                     -->
+    <!-- ========================================================= -->
+    <section aria-label="Sheet 1: Modo Gracia" class="flex flex-col gap-gutter-sm">
+      <div class="px-page-margin flex items-center justify-between">
+        <span class="font-label text-label-md text-dark-text-secondary" data-design-text-token="label-md">
+          01 · Modo Gracia (Grace Catch-up)
+        </span>
+      </div>
+
+      <!-- 390px-wide Mobile Sheet Overlay on Dimmed Warm Backdrop -->
+      <div class="w-full bg-dark-surface-muted/70 pt-10 flex flex-col justify-end rounded-lg overflow-hidden border border-dark-outline">
+        <div class="w-full bg-dark-surface-card rounded-t-xl overflow-hidden flex flex-col border-t border-dark-outline">
+          <!-- Drag Handle + Serene Teal Header -->
+          <div class="bg-dark-tertiary-container px-gutter-xl pt-gutter-md pb-gutter-lg flex flex-col gap-gutter-md">
+            <div class="w-10 h-1 rounded-full bg-dark-on-tertiary-container/30 mx-auto" aria-hidden="true"></div>
+
+            <div class="flex items-center gap-gutter-md">
+              <!-- Friendly Olive-Branch Illustration -->
+              <div class="w-12 h-12 rounded-lg bg-dark-surface-card flex items-center justify-center shrink-0 border border-dark-outline">
+                <svg class="w-8 h-8" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                  <path d="M8 28C13 21 20 14 28 8" stroke="#AEFFFD" stroke-width="2.2" stroke-linecap="round"></path>
+                  <path d="M14 21C11 19 10 15 13 13C16 14 17 18 14 21Z" fill="#47C98A" opacity="0.9"></path>
+                  <path d="M19 16C22 18 26 17 27 14C25 11 21 12 19 16Z" fill="#3CBDBB"></path>
+                  <path d="M23 11C21 8 22 5 25 4C27 6 26 9 23 11Z" fill="#F7C45F"></path>
+                </svg>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-md text-dark-on-tertiary-container text-balance" data-design-text-token="headline-md">
+                  Ponte al día sin culpa
+                </h2>
+                <p class="font-label text-label-sm text-dark-on-tertiary-container" data-design-text-token="label-sm">
+                  Modo Gracia · Cero penalización
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div class="p-gutter-xl flex flex-col gap-gutter-md">
+            <p class="font-body text-body-md text-dark-text-secondary text-pretty" data-design-text-token="body-md">
+              Tienes 2 días atrasados en <strong class="text-dark-on-surface">Biblia en un Año</strong>. Elige cómo prefieres continuar:
+            </p>
+
+            <!-- Option A -->
+            <div class="rounded-DEFAULT border border-dark-outline bg-dark-surface p-gutter-md flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">
+                  Leer capítulos pendientes ahora
+                </span>
+                <span class="w-5 h-5 rounded-full border-2 border-dark-outline bg-dark-surface-card shrink-0"></span>
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs pl-gutter-xs">
+                <label class="flex items-center gap-gutter-sm font-body text-body-sm text-dark-text-secondary cursor-pointer">
+                  <input type="checkbox" checked class="w-4 h-4 rounded-sm border-dark-outline bg-dark-surface-card text-dark-tertiary focus:ring-dark-tertiary">
+                  <span data-design-text-token="body-sm">Día 43: Salmos 19–20</span>
+                </label>
+                <label class="flex items-center gap-gutter-sm font-body text-body-sm text-dark-text-secondary cursor-pointer">
+                  <input type="checkbox" checked class="w-4 h-4 rounded-sm border-dark-outline bg-dark-surface-card text-dark-tertiary focus:ring-dark-tertiary">
+                  <span data-design-text-token="body-sm">Día 44: Salmos 21–22</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Option B (Recommended Highlight) -->
+            <div class="rounded-DEFAULT border-2 border-dark-tertiary bg-dark-tertiary-container/60 p-gutter-md flex items-start justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm flex-wrap">
+                  <span class="font-title text-title-md text-dark-on-tertiary-container" data-design-text-token="title-md">
+                    Reprogramar mi plan desde hoy
+                  </span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-card text-dark-tertiary font-label text-label-sm" data-design-text-token="label-sm">
+                    Recomendado
+                  </span>
+                </div>
+                <p class="font-body text-body-sm text-dark-on-tertiary-container text-pretty" data-design-text-token="body-sm">
+                  Ajusta tu calendario suavemente desde hoy, sin perder tu racha.
+                </p>
+              </div>
+              <span class="w-5 h-5 rounded-full bg-dark-tertiary text-dark-on-tertiary flex items-center justify-center shrink-0 mt-0.5">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check</span>
+              </span>
+            </div>
+
+            <!-- Primary Teal CTA -->
+            <button type="button" class="w-full py-gutter-md px-gutter-lg rounded-DEFAULT bg-dark-tertiary text-dark-on-tertiary border-b-2 border-serene-sky-teal-deep font-label text-label-lg flex items-center justify-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">spa</span>
+              <span data-design-text-token="label-lg">Aplicar Modo Gracia</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SHEET 2: NUEVA REFLEXIÓN SOAP (GUIADA)                    -->
+    <!-- ========================================================= -->
+    <section aria-label="Sheet 2: Nueva Reflexión SOAP" class="flex flex-col gap-gutter-sm">
+      <div class="px-page-margin flex items-center justify-between">
+        <span class="font-label text-label-md text-dark-text-secondary" data-design-text-token="label-md">
+          02 · Nueva Reflexión SOAP (Guiada)
+        </span>
+      </div>
+
+      <!-- 390px-wide Mobile Sheet Overlay on Dimmed Warm Backdrop -->
+      <div class="w-full bg-dark-surface-muted/70 pt-10 flex flex-col justify-end rounded-lg overflow-hidden border border-dark-outline">
+        <div class="w-full bg-dark-surface-card rounded-t-xl border-t border-dark-outline p-gutter-xl pt-gutter-md flex flex-col gap-gutter-md">
+          <div class="w-10 h-1 rounded-full bg-dark-outline mx-auto" aria-hidden="true"></div>
+
+          <!-- Header: Diario SOAP + Passage Pill + Star Toggle -->
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <h2 class="font-headline text-headline-md text-dark-on-surface-card" data-design-text-token="headline-md">
+                Diario SOAP
+              </h2>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">menu_book</span>
+                Salmos 23
+              </span>
+            </div>
+
+            <button type="button" aria-label="Marcar reflexión como favorita" class="w-10 h-10 rounded-full bg-dark-secondary-container text-dark-secondary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+            </button>
+          </div>
+
+          <!-- 4-Letter Colored Step Tabs -->
+          <div role="tablist" aria-label="Pasos del método SOAP" class="grid grid-cols-4 gap-gutter-xs">
+            <button role="tab" aria-selected="true" onclick="selectSoap(&#39;S&#39;, &#39;¿Qué versículo tocó tu corazón hoy?&#39;)" data-soap="S" class="soap-tab py-gutter-sm px-gutter-xs rounded-DEFAULT bg-dark-secondary-container border border-dark-secondary text-dark-secondary flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+              <span class="font-headline text-title-md leading-none" data-design-text-token="title-md">S</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Escritura</span>
+            </button>
+
+            <button role="tab" aria-selected="false" onclick="selectSoap(&#39;O&#39;, &#39;¿Qué enseña este pasaje sobre Dios o sobre ti?&#39;)" data-soap="O" class="soap-tab py-gutter-sm px-gutter-xs rounded-DEFAULT bg-dark-surface border border-dark-outline text-dark-text-secondary flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+              <span class="font-headline text-title-md leading-none" data-design-text-token="title-md">O</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Observación</span>
+            </button>
+
+            <button role="tab" aria-selected="false" onclick="selectSoap(&#39;A&#39;, &#39;¿Cómo vivirás esta verdad hoy?&#39;)" data-soap="A" class="soap-tab py-gutter-sm px-gutter-xs rounded-DEFAULT bg-dark-surface border border-dark-outline text-dark-text-secondary flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+              <span class="font-headline text-title-md leading-none" data-design-text-token="title-md">A</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Aplicación</span>
+            </button>
+
+            <button role="tab" aria-selected="false" onclick="selectSoap(&#39;P&#39;, &#39;Escribe una breve oración en respuesta...&#39;)" data-soap="P" class="soap-tab py-gutter-sm px-gutter-xs rounded-DEFAULT bg-dark-surface border border-dark-outline text-dark-text-secondary flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+              <span class="font-headline text-title-md leading-none" data-design-text-token="title-md">P</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Oración</span>
+            </button>
+          </div>
+
+          <!-- Focused Writing Area -->
+          <textarea id="soap-textarea" rows="4" placeholder="¿Qué versículo tocó tu corazón hoy?" aria-label="Escribe tu reflexión SOAP" class="w-full rounded-DEFAULT bg-dark-surface border border-dark-outline p-gutter-md text-dark-on-surface placeholder:text-dark-text-muted font-body text-body-md focus:outline-none focus:ring-2 focus:ring-dark-primary focus:border-dark-primary resize-none"></textarea>
+
+          <!-- Tag Chips -->
+          <div class="flex flex-wrap items-center gap-gutter-xs">
+            <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">
+              + Gratitud
+            </button>
+            <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-dark-surface-muted text-dark-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">
+              + Confianza
+            </button>
+            <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-dark-surface-muted text-dark-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">
+              + Dirección
+            </button>
+          </div>
+
+          <!-- Bottom Bar -->
+          <button type="button" class="w-full py-gutter-md px-gutter-lg rounded-DEFAULT bg-dark-primary text-dark-on-primary border-b-2 border-vibrant-emerald-olive-hover font-label text-label-lg flex items-center justify-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+            <span data-design-text-token="label-lg">Guardar reflexión</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SHEET 3: EXPORTAR MI DIARIO                               -->
+    <!-- ========================================================= -->
+    <section aria-label="Sheet 3: Exportar mi Diario" class="flex flex-col gap-gutter-sm">
+      <div class="px-page-margin flex items-center justify-between">
+        <span class="font-label text-label-md text-dark-text-secondary" data-design-text-token="label-md">
+          03 · Exportar mi Diario
+        </span>
+      </div>
+
+      <!-- 390px-wide Mobile Sheet Overlay on Dimmed Warm Backdrop -->
+      <div class="w-full bg-dark-surface-muted/70 pt-10 flex flex-col justify-end rounded-lg overflow-hidden border border-dark-outline">
+        <div class="w-full bg-dark-surface-card rounded-t-xl border-t border-dark-outline p-gutter-xl pt-gutter-md flex flex-col gap-gutter-md">
+          <div class="w-10 h-1 rounded-full bg-dark-outline mx-auto" aria-hidden="true"></div>
+
+          <!-- Warm Illustration Icon + Title -->
+          <div class="flex items-center gap-gutter-md">
+            <span class="w-12 h-12 rounded-lg bg-dark-secondary-container text-dark-secondary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-headline-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">auto_stories</span>
+            </span>
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-headline text-headline-md text-dark-on-surface-card text-balance" data-design-text-token="headline-md">
+                Respalda tu caminar espiritual
+              </h2>
+              <p class="font-body text-body-sm text-dark-text-secondary" data-design-text-token="body-sm">
+                Elige qué incluir y el formato de descarga
+              </p>
+            </div>
+          </div>
+
+          <!-- Toggle Checkboxes -->
+          <div class="flex flex-col gap-gutter-sm">
+            <label class="rounded-DEFAULT bg-dark-surface border border-dark-outline px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm cursor-pointer">
+              <span class="font-body text-body-md text-dark-on-surface tabular-nums" data-design-text-token="body-md">
+                Incluir Diario SOAP (18 notas)
+              </span>
+              <input type="checkbox" checked class="w-5 h-5 rounded-sm border-dark-outline bg-dark-surface-card text-dark-primary focus:ring-dark-primary">
+            </label>
+
+            <label class="rounded-DEFAULT bg-dark-surface border border-dark-outline px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm cursor-pointer">
+              <span class="font-body text-body-md text-dark-on-surface tabular-nums" data-design-text-token="body-md">
+                Incluir Oraciones (21 peticiones)
+              </span>
+              <input type="checkbox" checked class="w-5 h-5 rounded-sm border-dark-outline bg-dark-surface-card text-dark-primary focus:ring-dark-primary">
+            </label>
+          </div>
+
+          <!-- Format Visual Cards -->
+          <div class="grid grid-cols-2 gap-gutter-sm items-stretch">
+            <button type="button" class="h-full rounded-DEFAULT border-2 border-dark-primary bg-dark-primary-container/60 p-gutter-md flex flex-col items-center justify-center gap-gutter-xs text-center">
+              <span class="material-symbols-outlined text-headline-md text-dark-on-primary-container" aria-hidden="true">description</span>
+              <span class="font-label text-label-md text-dark-on-primary-container" data-design-text-token="label-md">Documento Markdown</span>
+            </button>
+
+            <button type="button" class="h-full rounded-DEFAULT border border-dark-outline bg-dark-surface p-gutter-md flex flex-col items-center justify-center gap-gutter-xs text-center hover:bg-dark-surface-muted transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md text-dark-text-secondary" aria-hidden="true">picture_as_pdf</span>
+              <span class="font-label text-label-md text-dark-on-surface" data-design-text-token="label-md">Imprimir / PDF</span>
+            </button>
+          </div>
+
+          <!-- Primary CTA -->
+          <button type="button" class="w-full py-gutter-md px-gutter-lg rounded-DEFAULT bg-dark-primary text-dark-on-primary border-b-2 border-vibrant-emerald-olive-hover font-label text-label-lg flex items-center justify-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+            <span data-design-text-token="label-lg">Generar exportación</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    function selectSoap(letter, placeholderText) {
+      document.getElementById('soap-textarea').placeholder = placeholderText;
+      document.querySelectorAll('.soap-tab').forEach((tab) => {
+        const active = tab.dataset.soap === letter;
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active) {
+          tab.classList.add('bg-dark-secondary-container', 'border-dark-secondary', 'text-dark-secondary');
+          tab.classList.remove('bg-dark-surface', 'border-dark-outline', 'text-dark-text-secondary');
+        } else {
+          tab.classList.remove('bg-dark-secondary-container', 'border-dark-secondary', 'text-dark-secondary');
+          tab.classList.add('bg-dark-surface', 'border-dark-outline', 'text-dark-text-secondary');
+        }
+      });
+    }
+  </script>
+
+
+</body></html>

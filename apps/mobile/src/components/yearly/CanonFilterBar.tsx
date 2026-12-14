@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { CanonBookFilterStatus } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 export type CanonTestamentFilter = 'ALL' | 'AT' | 'NT';
 
@@ -22,7 +23,7 @@ interface CanonFilterBarProps {
 }
 
 const TESTAMENT_OPTIONS: Array<{ value: CanonTestamentFilter; label: string }> = [
-  { value: 'ALL', label: 'Todos (66)' },
+  { value: 'ALL', label: 'Todos' },
   { value: 'AT', label: 'Antiguo (39)' },
   { value: 'NT', label: 'Nuevo (27)' },
 ];
@@ -31,7 +32,6 @@ export function CanonFilterBar({
   testament,
   statusFilter,
   searchQuery,
-  counts,
   onChangeTestament,
   onChangeStatus,
   onChangeSearch,
@@ -42,16 +42,38 @@ export function CanonFilterBar({
   const statusOptions: Array<{
     value: CanonBookFilterStatus;
     label: string;
-    count: number;
   }> = [
-    { value: 'all', label: 'Todos', count: counts.total },
-    { value: 'in_progress', label: 'En progreso', count: counts.inProgress },
-    { value: 'completed', label: 'Completados', count: counts.completed },
-    { value: 'not_started', label: 'Pendientes', count: counts.notStarted },
+    { value: 'all', label: 'Todos' },
+    { value: 'completed', label: 'Completados' },
+    { value: 'in_progress', label: 'En progreso' },
+    { value: 'not_started', label: 'Pendientes' },
   ];
 
   return (
     <View style={styles.container}>
+      {/* Buscador redondeado */}
+      <View style={styles.searchBox}>
+        <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Buscar libro (ej. Salmos, Juan...)"
+          placeholderTextColor={colors.textMuted}
+          value={searchQuery}
+          onChangeText={onChangeSearch}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {searchQuery.length > 0 ? (
+          <Pressable
+            onPress={() => onChangeSearch('')}
+            hitSlop={8}
+            accessibilityLabel="Limpiar búsqueda"
+          >
+            <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+          </Pressable>
+        ) : null}
+      </View>
+
       {/* Segmento AT / NT */}
       <View style={styles.segment}>
         {TESTAMENT_OPTIONS.map((option) => {
@@ -70,29 +92,6 @@ export function CanonFilterBar({
         })}
       </View>
 
-      {/* Buscador compacto */}
-      <View style={styles.searchBox}>
-        <Ionicons name="search-outline" size={17} color={colors.textSecondary} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Buscar libro o sección (ej. Salmos, Evangelios)..."
-          placeholderTextColor={colors.textSecondary}
-          value={searchQuery}
-          onChangeText={onChangeSearch}
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-        {searchQuery.length > 0 ? (
-          <Pressable
-            onPress={() => onChangeSearch('')}
-            hitSlop={8}
-            accessibilityLabel="Limpiar búsqueda"
-          >
-            <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
-          </Pressable>
-        ) : null}
-      </View>
-
       {/* Chips de estado */}
       <ScrollView
         horizontal
@@ -108,7 +107,7 @@ export function CanonFilterBar({
               onPress={() => onChangeStatus(option.value)}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {option.label} ({option.count})
+                {option.label}
               </Text>
             </Pressable>
           );
@@ -123,45 +122,51 @@ function createStyles(colors: ThemeColors) {
     container: {
       gap: 10,
     },
+    searchBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 9,
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+    },
+    searchInput: {
+      flex: 1,
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 14,
+      color: colors.textPrimary,
+      paddingVertical: 0,
+    },
     segment: {
       flexDirection: 'row',
       backgroundColor: colors.surfaceMuted,
-      borderRadius: 12,
+      borderRadius: 999,
       padding: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
     segmentBtn: {
       flex: 1,
-      paddingVertical: 9,
-      borderRadius: 9,
+      paddingVertical: 8,
+      borderRadius: 999,
       alignItems: 'center',
     },
     segmentBtnActive: {
       backgroundColor: colors.primary,
     },
     segmentText: {
-      fontSize: 13,
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12.5,
       fontWeight: '600',
       color: colors.textSecondary,
     },
     segmentTextActive: {
+      fontFamily: Fonts.bodyBold,
+      fontWeight: '700',
       color: colors.onPrimary,
-    },
-    searchBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
-      paddingHorizontal: 12,
-      paddingVertical: 9,
-    },
-    searchInput: {
-      flex: 1,
-      fontSize: 14,
-      color: colors.textPrimary,
-      paddingVertical: 0,
     },
     chipsRow: {
       flexDirection: 'row',
@@ -169,7 +174,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 2,
     },
     chip: {
-      paddingHorizontal: 12,
+      paddingHorizontal: 13,
       paddingVertical: 7,
       borderRadius: 999,
       backgroundColor: colors.surface,
@@ -178,15 +183,17 @@ function createStyles(colors: ThemeColors) {
     },
     chipActive: {
       backgroundColor: colors.primaryLight,
-      borderColor: colors.primaryText,
+      borderColor: colors.primaryBorder,
     },
     chipText: {
-      fontSize: 12,
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12.5,
       fontWeight: '600',
       color: colors.textSecondary,
     },
     chipTextActive: {
       color: colors.primaryText,
+      fontFamily: Fonts.bodyBold,
       fontWeight: '700',
     },
   });

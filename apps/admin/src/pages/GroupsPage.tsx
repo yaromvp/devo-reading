@@ -13,6 +13,7 @@ import { GroupFormModal } from '../components/GroupFormModal';
 import { MemberDetailModal } from '../components/MemberDetailModal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { CopyButton } from '../components/ui/CopyButton';
+import { MemberSevenDayStrip, getInitials } from '../components/ui/PastoralCharts';
 import { useAdminAuth } from '../context/AuthContext';
 import {
   deleteGroup,
@@ -468,11 +469,11 @@ export function GroupsPage({
                 </div>
               </div>
 
-              {/* Banner del código de invitación */}
-              <div className="invite-banner">
+              {/* Banner ámbar del código de invitación estilo Stitch */}
+              <div className="invite-amber-banner">
                 <div>
-                  <div className="invite-banner-label">Código de invitación del grupo</div>
-                  <div className="invite-banner-code">{selectedGroup.inviteCode}</div>
+                  <div className="invite-banner-label">Código de invitación</div>
+                  <div className="invite-amber-code">{selectedGroup.inviteCode}</div>
                 </div>
                 <div className="row-actions">
                   <CopyButton
@@ -493,52 +494,73 @@ export function GroupsPage({
                     copiedChildren="✓ Invitación copiada"
                     failedChildren="Error al copiar"
                   >
-                    Copiar invitación
+                    Compartir invitación
                   </CopyButton>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
+                    className="btn btn-secondary btn-sm"
                     onClick={() =>
                       setPendingConfirm({ kind: 'regenerate_code', group: selectedGroup })
                     }
                     disabled={regeneratingCode}
+                    title="Regenerar código de invitación"
                   >
-                    {regeneratingCode ? 'Regenerando...' : 'Regenerar código'}
+                    {regeneratingCode ? '...' : '↻'}
                   </button>
                 </div>
               </div>
 
-              {/* Resumen rápido del grupo */}
-              {metrics ? (
-                <div className="mini-kpi-row">
-                  <div className="mini-kpi">
-                    <span className="muted">Activos (7d)</span>
-                    <strong className="tabular-nums">
-                      {metrics.activeMembersLast7Days} / {metrics.totalMembers}
-                    </strong>
+              {/* Barra proporcional de Salud del grupo */}
+              {metrics && metrics.totalMembers > 0 ? (() => {
+                const total = metrics.totalMembers;
+                const activePct = Math.round((statusCounts.active / total) * 100);
+                const moderatePct = Math.round(
+                  ((statusCounts.moderate + statusCounts.new_member) / total) * 100
+                );
+                const inactivePct = Math.max(0, 100 - activePct - moderatePct);
+
+                return (
+                  <div style={{ marginBlockEnd: '1rem' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                        marginBlockEnd: '0.45rem',
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      <strong>
+                        Salud del grupo ({total} {total === 1 ? 'miembro' : 'miembros'})
+                      </strong>
+                      <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+                        <span className="tabular-nums">
+                          <span style={{ color: 'var(--primary)' }}>●</span> Activos {activePct}%
+                        </span>
+                        <span className="tabular-nums">
+                          <span style={{ color: '#f59e0b' }}>●</span> Moderados {moderatePct}%
+                        </span>
+                        <span className="tabular-nums">
+                          <span style={{ color: '#e85d75' }}>●</span> Seguimiento {inactivePct}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="health-stacked-bar" aria-hidden="true">
+                      {activePct > 0 ? (
+                        <div className="health-seg-active" style={{ width: `${activePct}%` }} />
+                      ) : null}
+                      {moderatePct > 0 ? (
+                        <div className="health-seg-moderate" style={{ width: `${moderatePct}%` }} />
+                      ) : null}
+                      {inactivePct > 0 ? (
+                        <div className="health-seg-inactive" style={{ width: `${inactivePct}%` }} />
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="mini-kpi">
-                    <span className="muted">Capítulos (7d)</span>
-                    <strong className="tabular-nums">{metrics.totalChaptersLast7Days}</strong>
-                  </div>
-                  <div className="mini-kpi">
-                    <span className="muted">Capítulos (30d)</span>
-                    <strong className="tabular-nums">{metrics.totalChaptersLast30Days}</strong>
-                  </div>
-                  <div className="mini-kpi">
-                    <span className="muted">Promedio días activos</span>
-                    <strong className="tabular-nums">
-                      {metrics.averageActiveDaysLast7Days} / 7
-                    </strong>
-                  </div>
-                  <div
-                    className={`mini-kpi ${metrics.inactiveMembersCount > 0 ? 'mini-kpi-alert' : ''}`}
-                  >
-                    <span className="muted">Alertas (+5d)</span>
-                    <strong className="tabular-nums">{metrics.inactiveMembersCount}</strong>
-                  </div>
-                </div>
-              ) : null}
+                );
+              })() : null}
 
               {/* Filtros y búsqueda */}
               <search className="toolbar" aria-label="Buscar y filtrar miembros del grupo">
@@ -598,36 +620,27 @@ export function GroupsPage({
                   No se encontraron miembros que coincidan con el filtro seleccionado.
                 </div>
               ) : (
-                <div
-                  className="table-wrap"
-                  tabIndex={0}
-                  role="region"
-                  aria-labelledby={membersTableCaptionId}
-                >
-                  <table className="responsive-table">
-                    <caption id={membersTableCaptionId} className="visually-hidden">
-                      Integrantes y métricas de lectura del grupo {selectedGroup.name}
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Miembro</th>
-                        <th scope="col">Modalidad / Plan</th>
-                        <th scope="col">Capítulos (7d / 30d)</th>
-                        <th scope="col">Días Activos (7d)</th>
-                        <th scope="col">Última Lectura</th>
-                        <th scope="col">Estado</th>
-                        <th scope="col">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredMembers.map((member) => {
-                        const statusMeta = getStatusBadgeMeta(member);
-                        return (
-                          <tr
-                            key={member.userId}
-                            className={member.needsFollowUp ? 'row-alert' : undefined}
-                          >
-                            <th scope="row" data-label="Miembro">
+                <div className="member-cards-stack" aria-labelledby={membersTableCaptionId}>
+                  <span id={membersTableCaptionId} className="visually-hidden">
+                    Integrantes y métricas de lectura del grupo {selectedGroup.name}
+                  </span>
+                  {filteredMembers.map((member) => {
+                    const statusMeta = getStatusBadgeMeta(member);
+                    const avatarTone =
+                      member.status === 'inactive'
+                        ? 'avatar-soft--coral'
+                        : member.status === 'moderate'
+                          ? 'avatar-soft--amber'
+                          : '';
+
+                    return (
+                      <div key={member.userId} className="member-visual-card">
+                        <div className="member-card-top">
+                          <div className="member-ident">
+                            <div className={`avatar-soft ${avatarTone}`} aria-hidden="true">
+                              {getInitials(member.fullName)}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                               <button
                                 type="button"
                                 className="member-link-btn"
@@ -635,97 +648,76 @@ export function GroupsPage({
                               >
                                 {member.fullName}
                               </button>
-                              {member.joinedAt ? (
-                                <div className="table-sub">
-                                  Ingreso:{' '}
-                                  {new Date(member.joinedAt).toLocaleDateString('es-ES', {
-                                    day: '2-digit',
-                                    month: 'short',
-                                    year: 'numeric',
-                                  })}
-                                </div>
-                              ) : null}
-                            </th>
-                            <td data-label="Modalidad / Plan">
-                              <div>{member.activePlanTitle ?? 'Lectura libre (ritmo propio)'}</div>
-                              {member.activePlanTitle && member.usesFreeReading ? (
-                                <span className="table-sub">+ también usa lectura libre</span>
-                              ) : null}
-                            </td>
-                            <td data-label="Capítulos (7d / 30d)" className="tabular-nums">
-                              <strong>{member.chaptersLast7Days}</strong>{' '}
-                              <span className="muted">/ {member.chaptersLast30Days}</span>
-                            </td>
-                            <td data-label="Días Activos (7d)">
-                              <div className="days-meter">
-                                <div className="days-dots" aria-hidden="true">
-                                  {Array.from({ length: 7 }, (_, idx) => (
-                                    <span
-                                      key={idx}
-                                      className={`day-dot ${
-                                        idx < member.activeDaysLast7Days ? 'filled' : ''
-                                      }`}
-                                    />
-                                  ))}
-                                </div>
-                                <span className="days-text tabular-nums">
-                                  {member.activeDaysLast7Days} / 7
-                                </span>
-                              </div>
-                            </td>
-                            <td data-label="Última Lectura">
+                              <span className={`badge ${statusMeta.className}`}>
+                                {statusMeta.label}
+                              </span>
+                              <span className="badge badge-neutral">
+                                {member.activePlanTitle ?? 'Lectura libre'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="row-actions">
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              aria-label={`Ver avance de ${member.fullName}`}
+                              onClick={() => setDetailMember(member)}
+                            >
+                              Ver avance
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-encourage-warm"
+                              aria-label={`Enviar ánimo a ${member.fullName}`}
+                              onClick={() => setEncourageMember(member)}
+                            >
+                              <span aria-hidden="true">💛</span> Animar
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost-danger btn-sm"
+                              aria-label={`Remover a ${member.fullName} del grupo`}
+                              onClick={() =>
+                                setPendingConfirm({
+                                  kind: 'remove_member',
+                                  group: selectedGroup,
+                                  member,
+                                })
+                              }
+                              disabled={removingUserId === member.userId}
+                            >
+                              {removingUserId === member.userId ? '...' : 'Remover'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="member-card-bottom">
+                          <div className="seven-day-wrap">
+                            <span>Últimos 7 días:</span>
+                            <MemberSevenDayStrip
+                              activeDays={member.activeDaysLast7Days}
+                              status={member.status}
+                            />
+                            <strong className="tabular-nums" style={{ color: 'var(--text)' }}>
+                              {member.chaptersLast7Days}{' '}
+                              {member.chaptersLast7Days === 1 ? 'cap' : 'caps'}
+                            </strong>
+                          </div>
+
+                          <span>
+                            Última lectura:{' '}
+                            <strong style={{ color: 'var(--text)' }}>
                               {formatLastReadingLabel(
                                 member.lastReadingDate,
                                 member.daysSinceLastReading
                               )}
-                            </td>
-                            <td data-label="Estado">
-                              <span className={`badge ${statusMeta.className}`}>
-                                {statusMeta.label}
-                              </span>
-                            </td>
-                            <td data-label="Acciones">
-                              <div className="row-actions">
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  aria-label={`Ver calendario de ${member.fullName}`}
-                                  onClick={() => setDetailMember(member)}
-                                >
-                                  Ver calendario
-                                </button>
-                                <button
-                                  type="button"
-                                  className={`btn btn-sm ${
-                                    member.needsFollowUp ? 'btn-accent' : 'btn-secondary'
-                                  }`}
-                                  aria-label={`Enviar ánimo a ${member.fullName}`}
-                                  onClick={() => setEncourageMember(member)}
-                                >
-                                  Enviar ánimo
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost-danger btn-sm"
-                                  aria-label={`Remover a ${member.fullName} del grupo`}
-                                  onClick={() =>
-                                    setPendingConfirm({
-                                      kind: 'remove_member',
-                                      group: selectedGroup,
-                                      member,
-                                    })
-                                  }
-                                  disabled={removingUserId === member.userId}
-                                >
-                                  {removingUserId === member.userId ? '...' : 'Remover'}
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>

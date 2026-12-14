@@ -6,6 +6,7 @@ import {
   type AdminManageableUser,
 } from '@reading-devo/shared';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { getInitials } from '../components/ui/PastoralCharts';
 import {
   fetchLeaderRequests,
   fetchManageableUsers,
@@ -273,30 +274,36 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
               : 'Aún no hay solicitudes revisadas en el historial.'}
           </div>
         ) : (
-          <div className="leader-requests-list">
-            {visibleRequests.map((item) => {
+          <div className="leader-cards-grid mt-md">
+            {visibleRequests.map((item, idx) => {
               const isBusy = busyRequestId === item.id;
               const isRejecting = rejectingRequestId === item.id;
               const statusMeta = REQUEST_STATUS_META[item.status];
+              const tone = idx % 2 === 0 ? 'avatar-soft--coral' : 'avatar-soft--amber';
 
               return (
-                <article key={item.id} className="leader-request-card">
+                <article key={item.id} className="leader-req-card-stitch">
                   <div className="leader-request-head">
-                    <div>
-                      <strong>{item.fullName}</strong>
-                      <div className="table-sub">{item.email}</div>
+                    <div className="member-ident">
+                      <div className={`avatar-soft ${tone}`} aria-hidden="true">
+                        {getInitials(item.fullName, item.email)}
+                      </div>
+                      <div>
+                        <strong>{item.fullName}</strong>
+                        <div className="table-sub">{item.email}</div>
+                      </div>
                     </div>
-                    <div className="leader-request-meta">
-                      <span className="muted tabular-nums">
+                    <div className="leader-request-meta" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: '0.25rem' }}>
+                      <span className={`badge ${statusMeta.badgeClass}`}>{statusMeta.label}</span>
+                      <span className="muted tabular-nums" style={{ fontSize: '0.75rem' }}>
                         {formatRequestDate(item.createdAt)}
                       </span>
-                      <span className={`badge ${statusMeta.badgeClass}`}>{statusMeta.label}</span>
                     </div>
                   </div>
 
                   <div className="leader-request-reason">
                     {item.reason ? (
-                      <p>{item.reason}</p>
+                      <p>“{item.reason}”</p>
                     ) : (
                       <p className="muted">El usuario no escribió un motivo adicional.</p>
                     )}
@@ -340,18 +347,19 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
                           </button>
                         </div>
                       ) : (
-                        <div className="row-actions">
+                        <div className="row-actions" style={{ inlineSize: '100%' }}>
                           <button
                             type="button"
                             className="btn btn-sm btn-primary"
+                            style={{ flex: 1 }}
                             disabled={isBusy}
                             onClick={() => void handleReview(item, 'approved')}
                           >
-                            {isBusy ? 'Aprobando...' : 'Aprobar como líder'}
+                            {isBusy ? 'Aprobando...' : '✓ Aprobar como Líder'}
                           </button>
                           <button
                             type="button"
-                            className="btn btn-sm btn-danger"
+                            className="btn btn-sm btn-secondary"
                             disabled={isBusy}
                             onClick={() => {
                               setRejectingRequestId(item.id);
@@ -431,63 +439,61 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
         ) : filteredUsers.length === 0 ? (
           <div className="empty-state">No se encontraron usuarios con los filtros actuales.</div>
         ) : (
-          <div className="table-wrap mt-sm">
-            <table>
-              <thead>
-                <tr>
-                  <th>Usuario</th>
-                  <th>Rol actual</th>
-                  <th>Grupos liderados</th>
-                  <th>Acción</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((user) => {
-                  const isBusy = busyUserId === user.userId;
-                  const isLeader = user.role === 'leader';
-                  return (
-                    <tr key={user.userId}>
-                      <td>
-                        <strong>{user.fullName}</strong>
-                        <div className="table-sub">{user.email}</div>
-                      </td>
-                      <td>
-                        <div className="leader-request-meta">
-                          <span className={`badge ${isLeader ? 'badge-success' : 'badge-neutral'}`}>
-                            {isLeader ? 'Líder' : 'Miembro'}
-                          </span>
-                          {user.hasPendingRequest ? (
-                            <span className="badge badge-info">Solicitud pendiente</span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className="tabular-nums">{user.groupsLedCount}</td>
-                      <td>
-                        {isLeader ? (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-danger"
-                            disabled={isBusy}
-                            onClick={() => setPendingRoleChange({ user, nextRole: 'user' })}
-                          >
-                            {isBusy ? 'Guardando...' : 'Revocar a miembro'}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary"
-                            disabled={isBusy}
-                            onClick={() => setPendingRoleChange({ user, nextRole: 'leader' })}
-                          >
-                            {isBusy ? 'Guardando...' : 'Promover a líder'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="alert-cards-stack mt-md">
+            {filteredUsers.map((user) => {
+              const isBusy = busyUserId === user.userId;
+              const isLeader = user.role === 'leader';
+
+              return (
+                <div key={user.userId} className="alert-member-card">
+                  <div className="member-ident">
+                    <div
+                      className={`avatar-soft ${isLeader ? 'avatar-soft--amber' : ''}`}
+                      aria-hidden="true"
+                    >
+                      {getInitials(user.fullName, user.email)}
+                    </div>
+                    <div>
+                      <strong>{user.fullName}</strong>
+                      <div className="table-sub">{user.email}</div>
+                    </div>
+                  </div>
+
+                  <div className="row-actions">
+                    <span className={`badge ${isLeader ? 'badge-warning' : 'badge-neutral'}`}>
+                      {isLeader ? 'Líder' : 'Miembro'}
+                    </span>
+                    {user.hasPendingRequest ? (
+                      <span className="badge badge-info">Solicitud pendiente</span>
+                    ) : null}
+                    <span className="muted tabular-nums" style={{ fontSize: '0.82rem' }}>
+                      {user.groupsLedCount}{' '}
+                      {user.groupsLedCount === 1 ? 'grupo' : 'grupos'}
+                    </span>
+
+                    {isLeader ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        disabled={isBusy}
+                        onClick={() => setPendingRoleChange({ user, nextRole: 'user' })}
+                      >
+                        {isBusy ? 'Guardando...' : 'Cambiar a Miembro'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        disabled={isBusy}
+                        onClick={() => setPendingRoleChange({ user, nextRole: 'leader' })}
+                      >
+                        {isBusy ? 'Guardando...' : 'Promover a Líder'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

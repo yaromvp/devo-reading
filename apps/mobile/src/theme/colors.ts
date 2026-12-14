@@ -5,6 +5,7 @@ export interface ThemeColors {
   surface: string;
   surfaceMuted: string;
   primary: string;
+  primaryDark: string;
   primaryText: string;
   primaryLight: string;
   primaryBorder: string;
@@ -12,6 +13,10 @@ export interface ThemeColors {
   accentSoft: string;
   accentText: string;
   accentBorder: string;
+  prayer: string;
+  prayerSoft: string;
+  prayerText: string;
+  prayerBorder: string;
   textPrimary: string;
   textSecondary: string;
   textMuted: string;
@@ -39,77 +44,87 @@ export interface ThemeColors {
 }
 
 export const LightColors: ThemeColors = {
-  background: '#FAF8F5',
+  background: '#FBF9F4',
   surface: '#FFFFFF',
-  surfaceMuted: '#F2EFE9',
-  primary: '#2C4A3E',      // Verde olivo profundo
-  primaryText: '#2C4A3E',
-  primaryLight: '#E6F0EC',
-  primaryBorder: '#B9D3C7',
-  accent: '#C68B59',       // Ámbar cálido / dorado suave
-  accentSoft: '#F7EBD9',
-  accentText: '#8A5A12',
-  accentBorder: '#E5CBA6',
-  textPrimary: '#1E2421',
-  textSecondary: '#5F6B65',
-  textMuted: '#8B9690',
+  surfaceMuted: '#F3EFE6',
+  primary: '#1F8A5B',      // Esmeralda vibrante (Stitch Design System)
+  primaryDark: '#176E48',
+  primaryText: '#1F8A5B',
+  primaryLight: '#E4F5EC',
+  primaryBorder: '#BFE4D1',
+  accent: '#F59E0B',       // Ámbar dorado cálido (rachas y SOAP)
+  accentSoft: '#FEF3C7',
+  accentText: '#92400E',
+  accentBorder: '#F5D88A',
+  prayer: '#E85D75',       // Coral cálido (oración y corazón)
+  prayerSoft: '#FDECEF',
+  prayerText: '#9B2339',
+  prayerBorder: '#F7C6D0',
+  textPrimary: '#1A2420',
+  textSecondary: '#5B6962',
+  textMuted: '#8A9690',
   onPrimary: '#FFFFFF',
-  border: '#E5E0D8',
-  overlay: 'rgba(20, 28, 24, 0.45)',
-  success: '#2E7D5B',
-  successSoft: '#EDF7F2',
-  successBorder: '#CBE6D9',
-  grace: '#2F6F7E',        // Verde azulado sereno para Grace Catch-up
-  graceLight: '#E2F1F4',
-  graceText: '#2F6F7E',
-  graceBorder: '#B8DBE3',
-  warning: '#D99B26',
-  warningSoft: '#FEF5E7',
-  warningText: '#8A5A12',
-  warningBorder: '#EED3A1',
-  danger: '#C04848',
-  dangerSolid: '#C04848',
+  border: '#EAE4D8',
+  overlay: 'rgba(20, 28, 24, 0.48)',
+  success: '#1F8A5B',
+  successSoft: '#E4F5EC',
+  successBorder: '#BFE4D1',
+  grace: '#0EA5A4',        // Teal sereno para Grace Catch-up
+  graceLight: '#E0F7F6',
+  graceText: '#0F5E5E',
+  graceBorder: '#B0E6E4',
+  warning: '#F59E0B',
+  warningSoft: '#FEF3C7',
+  warningText: '#92400E',
+  warningBorder: '#F5D88A',
+  danger: '#D14343',
+  dangerSolid: '#D14343',
   dangerSoft: '#FDF2F2',
-  dangerBorder: '#EBC8C8',
-  switchTrackFalse: '#D8D3CA',
-  switchTrackTrue: '#9FC2B4',
-  switchThumbInactive: '#F4F4F4',
+  dangerBorder: '#F2C6C6',
+  switchTrackFalse: '#DDD7CB',
+  switchTrackTrue: '#8CD1B1',
+  switchThumbInactive: '#F7F5F0',
 };
 
 export const DarkColors: ThemeColors = {
-  background: '#101513',
-  surface: '#171F1C',
-  surfaceMuted: '#202A26',
-  primary: '#2F6552',
-  primaryText: '#8BD3B6',
-  primaryLight: '#1C332B',
-  primaryBorder: '#356150',
-  accent: '#D89B66',
-  accentSoft: '#2E2317',
-  accentText: '#E8B88A',
-  accentBorder: '#63482B',
-  textPrimary: '#EDF2EF',
-  textSecondary: '#A6B4AD',
-  textMuted: '#7D8D85',
-  onPrimary: '#FFFFFF',
-  border: '#2E3B35',
+  background: '#111916',   // Deep Forest Charcoal
+  surface: '#192420',      // Elevated Pine
+  surfaceMuted: '#212F2A',
+  primary: '#47C98A',      // Luminous Emerald
+  primaryDark: '#2FA66D',
+  primaryText: '#93F7BE',
+  primaryLight: '#163829',
+  primaryBorder: '#2A5944',
+  accent: '#F7C45F',       // Warm Sun Gold
+  accentSoft: '#2C2314',
+  accentText: '#FFDDB8',
+  accentBorder: '#5E4924',
+  prayer: '#EE6179',       // Luminous Coral
+  prayerSoft: '#381820',
+  prayerText: '#FFD9DC',
+  prayerBorder: '#692C3A',
+  textPrimary: '#F2F7F4',
+  textSecondary: '#A3AEA8',
+  textMuted: '#88938E',
+  onPrimary: '#002111',
+  border: '#2B3A34',
   overlay: 'rgba(0, 0, 0, 0.72)',
-  success: '#63C99C',
-  successSoft: '#162D23',
-  successBorder: '#2B5B46',
-  grace: '#3E8FA3',
-  graceLight: '#172F36',
-  graceText: '#7ACCE0',
-  graceBorder: '#2A5865',
-  warning: '#E6AE3F',
-  warningSoft: '#302614',
-  warningText: '#F2C66D',
-  warningBorder: '#664E22',
+  success: '#47C98A',
+  successSoft: '#163829',
+  successBorder: '#2A5944',
+  grace: '#3CBDBB',
+  graceLight: '#103232',
+  graceText: '#AEFFFD',
+  graceBorder: '#215B5B',
+  warning: '#F7C45F',
+  warningSoft: '#2C2314',
+  warningText: '#FFDDB8',
+  warningBorder: '#5E4924',
   danger: '#F28B8B',
-  dangerSolid: '#B94141',
-  dangerSoft: '#331B1B',
+  dangerSolid: '#D64545',
+  dangerSoft: '#351A1B',
   dangerBorder: '#693434',
-  switchTrackFalse: '#35443D',
-  switchTrackTrue: '#3F7D66',
+  switchTrackFalse: '#32423B',
+  switchTrackTrue: '#2F855D',
   switchThumbInactive: '#C2CEC8',
 };

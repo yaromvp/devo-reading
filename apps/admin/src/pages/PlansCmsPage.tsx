@@ -10,6 +10,7 @@ import {
 } from '@reading-devo/shared';
 import { PlanEditorView } from '../components/plans/PlanEditorView';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { PlanCoverSvg } from '../components/ui/PastoralCharts';
 import { useAdminAuth } from '../context/AuthContext';
 import { downloadTextFile, slugifyFileName } from '../lib/files';
 import {
@@ -51,6 +52,7 @@ export function PlansCmsPage() {
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [busyActionLabel, setBusyActionLabel] = useState<string | null>(null);
   const [planToDelete, setPlanToDelete] = useState<PlanCmsSummary | null>(null);
+  const [previewPlanId, setPreviewPlanId] = useState<string | null>(null);
 
   const loadRequestIdRef = useRef(0);
 
@@ -324,53 +326,24 @@ export function PlansCmsPage() {
         </div>
       ) : null}
 
-      {/* KPIs del Catálogo */}
-      <div className="grid-4">
-        <div className="card kpi-card">
-          <div className="muted">Planes en Catálogo</div>
-          <div className="stat-value tabular-nums">
-            {loading && plans.length === 0 ? '—' : kpis.total}
-          </div>
-          <div className="kpi-sub">Total registrados en Supabase</div>
-        </div>
-
-        <div className="card kpi-card">
-          <div className="muted">Publicados (Móvil)</div>
-          <div className="stat-value stat-success tabular-nums">
-            {loading && plans.length === 0 ? '—' : kpis.published}
-          </div>
-          <div className="kpi-sub">Visibles en pestaña Planes</div>
-        </div>
-
-        <div className="card kpi-card">
-          <div className="muted">Borradores</div>
-          <div className="stat-value tabular-nums">
-            {loading && plans.length === 0 ? '—' : kpis.drafts}
-          </div>
-          <div className="kpi-sub">En preparación (solo admin)</div>
-        </div>
-
-        <div className="card kpi-card">
-          <div className="muted">Inscripciones Totales</div>
-          <div className="stat-value tabular-nums">
-            {loading && plans.length === 0 ? '—' : kpis.enrollments}
-          </div>
-          <div className="kpi-sub">Lectores inscritos en planes</div>
-        </div>
+      {/* Pills KPI compactas estilo Stitch */}
+      <div className="cms-kpi-pills">
+        <span className="cms-kpi-pill tabular-nums">
+          📚 {loading && plans.length === 0 ? '—' : kpis.total} Planes totales
+        </span>
+        <span className="cms-kpi-pill cms-kpi-pill--emerald tabular-nums">
+          ✓ {loading && plans.length === 0 ? '—' : kpis.published} Publicados
+        </span>
+        <span className="cms-kpi-pill cms-kpi-pill--amber tabular-nums">
+          ✎ {loading && plans.length === 0 ? '—' : kpis.drafts} Borradores
+        </span>
+        <span className="cms-kpi-pill cms-kpi-pill--teal tabular-nums">
+          👥 {loading && plans.length === 0 ? '—' : kpis.enrollments} Inscripciones activas
+        </span>
       </div>
 
-      {/* Tabla principal del CMS */}
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h2>Planes de Lectura</h2>
-            <p className="muted">
-              Activa el interruptor <strong>Publicado</strong> para mostrar un plan al instante en
-              la app móvil.
-            </p>
-          </div>
-        </div>
-
+      {/* Filtros + Catálogo visual con Vista Previa Móvil */}
+      <section className="stitch-panel-card">
         <search className="toolbar" aria-label="Buscar y filtrar planes de lectura">
           <label htmlFor={searchId} className="visually-hidden">
             Buscar plan por título o descripción
@@ -447,157 +420,224 @@ export function PlansCmsPage() {
           <div className="empty-state">
             No se encontraron planes con los filtros seleccionados.
           </div>
-        ) : (
-          <div
-            className="table-wrap"
-            tabIndex={0}
-            role="region"
-            aria-labelledby={plansTableCaptionId}
-          >
-            <table className="responsive-table">
-              <caption id={plansTableCaptionId} className="visually-hidden">
-                Catálogo de planes de lectura bíblica del CMS
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Plan</th>
-                  <th scope="col">Categoría</th>
-                  <th scope="col">Duración</th>
-                  <th scope="col">Inscritos</th>
-                  <th scope="col">Estado (Móvil)</th>
-                  <th scope="col">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
+        ) : (() => {
+          const previewPlan =
+            filteredPlans.find((p) => p.id === previewPlanId) ?? filteredPlans[0];
+
+          return (
+            <div className="cms-split-layout mt-md" aria-labelledby={plansTableCaptionId}>
+              <span id={plansTableCaptionId} className="visually-hidden">
+                Catálogo visual de planes de lectura bíblica del CMS
+              </span>
+
+              <div className="cms-plan-cards-list">
                 {filteredPlans.map((plan) => {
                   const isBusy = busyPlanId === plan.id;
-                  const daysMismatch = plan.configured_days_count !== plan.total_days;
+                  const isSelected = previewPlan?.id === plan.id;
 
                   return (
-                    <tr key={plan.id}>
-                      <th scope="row" data-label="Plan">
-                        <div className="cms-plan-title-cell">
-                          <button
-                            type="button"
-                            className="member-link-btn"
-                            onClick={() => {
-                              setFeedback(null);
-                              setView({ kind: 'editor', planId: plan.id });
-                            }}
-                          >
-                            {plan.title}
-                          </button>
-                          {plan.is_official ? (
-                            <span className="badge badge-info">Oficial</span>
-                          ) : null}
-                        </div>
-                        {plan.description ? (
-                          <div className="table-sub cms-plan-desc-preview">{plan.description}</div>
-                        ) : null}
-                      </th>
+                    <article
+                      key={plan.id}
+                      className={`cms-plan-card ${isSelected ? 'selected' : ''}`}
+                      onClick={() => setPreviewPlanId(plan.id)}
+                    >
+                      <PlanCoverSvg
+                        category={plan.category}
+                        coverImageUrl={plan.cover_image_url}
+                      />
 
-                      <td data-label="Categoría">
-                        <span className="badge">{getPlanCategoryLabel(plan.category)}</span>
-                      </td>
-
-                      <td data-label="Duración" className="tabular-nums">
-                        <strong>
-                          {plan.total_days} {plan.total_days === 1 ? 'día' : 'días'}
-                        </strong>
-                        {daysMismatch ? (
-                          <div className="table-sub text-danger">
-                            {plan.configured_days_count} días configurados
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', minInlineSize: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                            <span className="badge badge-neutral">
+                              {getPlanCategoryLabel(plan.category)}
+                            </span>
+                            <span className="muted tabular-nums" style={{ fontSize: '0.78rem' }}>
+                              · {plan.total_days} {plan.total_days === 1 ? 'día' : 'días'}
+                            </span>
+                            {plan.is_official ? (
+                              <span className="badge badge-info">Oficial</span>
+                            ) : null}
                           </div>
-                        ) : (
-                          <div className="table-sub">
-                            {plan.configured_days_count} configurados
-                          </div>
-                        )}
-                      </td>
 
-                      <td data-label="Inscritos" className="tabular-nums">
-                        <strong>{plan.enrolled_users_count}</strong>{' '}
-                        <span className="muted">
-                          {plan.enrolled_users_count === 1 ? 'usuario' : 'usuarios'}
-                        </span>
-                      </td>
-
-                      <td data-label="Estado (Móvil)">
-                        <label className="cms-publish-toggle">
-                          <input
-                            type="checkbox"
-                            role="switch"
-                            className="native-switch"
-                            checked={plan.is_published}
-                            disabled={isBusy}
-                            aria-label={`Publicar plan ${plan.title}`}
-                            onChange={() => void handleTogglePublished(plan)}
-                            {...({ switch: '' } as Record<string, string>)}
-                          />
-                          <span
-                            className={`badge ${
-                              plan.is_published ? 'badge-success' : 'badge-neutral'
-                            }`}
-                          >
-                            {isBusy && busyActionLabel === 'publish'
-                              ? 'Actualizando...'
-                              : plan.is_published
-                                ? 'Publicado'
-                                : 'Borrador'}
+                          <span className={`badge ${plan.is_published ? 'badge-success' : 'badge-neutral'}`}>
+                            {plan.is_published ? 'Publicado' : 'Borrador'}
                           </span>
-                        </label>
-                      </td>
-
-                      <td data-label="Acciones">
-                        <div className="row-actions">
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            aria-label={`Editar ${plan.title}`}
-                            onClick={() => {
-                              setFeedback(null);
-                              setView({ kind: 'editor', planId: plan.id });
-                            }}
-                            disabled={isBusy}
-                          >
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            aria-label={`Duplicar ${plan.title}`}
-                            onClick={() => void handleDuplicate(plan)}
-                            disabled={isBusy}
-                          >
-                            {isBusy && busyActionLabel === 'duplicate' ? '...' : 'Duplicar'}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            aria-label={`Exportar JSON de ${plan.title}`}
-                            onClick={() => void handleExportJson(plan)}
-                            disabled={isBusy}
-                          >
-                            {isBusy && busyActionLabel === 'export' ? '...' : 'JSON'}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost-danger btn-sm"
-                            aria-label={`Eliminar ${plan.title}`}
-                            onClick={() => setPlanToDelete(plan)}
-                            disabled={isBusy}
-                          >
-                            {isBusy && busyActionLabel === 'delete' ? '...' : 'Eliminar'}
-                          </button>
                         </div>
-                      </td>
-                    </tr>
+
+                        <strong style={{ fontSize: '1.05rem', color: 'var(--text)' }}>
+                          {plan.title}
+                        </strong>
+
+                        {plan.description ? (
+                          <p className="muted" style={{ fontSize: '0.84rem', lineHeight: 1.45 }}>
+                            {plan.description}
+                          </p>
+                        ) : null}
+
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            flexWrap: 'wrap',
+                            marginTop: 'auto',
+                            paddingTop: '0.35rem',
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span className="muted tabular-nums" style={{ fontSize: '0.8rem' }}>
+                            👥 {plan.enrolled_users_count}{' '}
+                            {plan.enrolled_users_count === 1 ? 'inscrito' : 'inscritos'}
+                          </span>
+
+                          <div className="row-actions">
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setFeedback(null);
+                                setView({ kind: 'editor', planId: plan.id });
+                              }}
+                              disabled={isBusy}
+                            >
+                              Editar días
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => void handleDuplicate(plan)}
+                              disabled={isBusy}
+                            >
+                              {isBusy && busyActionLabel === 'duplicate' ? '...' : 'Duplicar'}
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${plan.is_published ? 'btn-secondary' : 'btn-primary'}`}
+                              onClick={() => void handleTogglePublished(plan)}
+                              disabled={isBusy}
+                            >
+                              {isBusy && busyActionLabel === 'publish'
+                                ? '...'
+                                : plan.is_published
+                                  ? 'Ocultar'
+                                  : 'Publicar'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => void handleExportJson(plan)}
+                              disabled={isBusy}
+                            >
+                              JSON
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost-danger btn-sm"
+                              onClick={() => setPlanToDelete(plan)}
+                              disabled={isBusy}
+                            >
+                              Eliminar
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        )}
+              </div>
+
+              {/* Marco de Vista Previa Móvil en vivo */}
+              {previewPlan ? (
+                <aside className="cms-preview-dock" aria-label="Vista previa en app móvil">
+                  <div className="stitch-panel-header" style={{ marginBlockEnd: '0.5rem' }}>
+                    <strong style={{ fontSize: '0.92rem' }}>📱 Vista Previa en App Móvil</strong>
+                    <span className="group-bar-pill group-bar-pill--emerald">En vivo</span>
+                  </div>
+
+                  <div className="phone-frame-mock">
+                    <div className="phone-frame-hero">
+                      <PlanCoverSvg
+                        category={previewPlan.category}
+                        coverImageUrl={previewPlan.cover_image_url}
+                      />
+                      <div className="phone-frame-scrim">
+                        <span
+                          style={{
+                            alignSelf: 'flex-start',
+                            background: '#FEF3C7',
+                            color: '#92400E',
+                            borderRadius: '999px',
+                            padding: '0.12rem 0.55rem',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {getPlanCategoryLabel(previewPlan.category)} · {previewPlan.total_days} días
+                        </span>
+                        <strong style={{ fontSize: '0.98rem', lineHeight: 1.2 }}>
+                          {previewPlan.title}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="phone-frame-body">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
+                        <span className="muted">Avance del plan</span>
+                        <strong style={{ color: 'var(--primary-text)' }}>
+                          Día 1 de {previewPlan.total_days}
+                        </strong>
+                      </div>
+                      <div className="group-bar-track" style={{ blockSize: '6px' }}>
+                        <div className="group-bar-fill group-bar-fill--emerald" style={{ width: '10%' }} />
+                      </div>
+
+                      <div
+                        style={{
+                          background: 'var(--surface)',
+                          border: '1px solid var(--border)',
+                          borderRadius: '14px',
+                          padding: '0.75rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.45rem',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="group-bar-pill group-bar-pill--emerald" style={{ fontSize: '0.68rem' }}>
+                            Día 1
+                          </span>
+                          <span className="muted" style={{ fontSize: '0.68rem' }}>
+                            Lectura de hoy
+                          </span>
+                        </div>
+                        <p className="muted" style={{ fontSize: '0.75rem', lineHeight: 1.4 }}>
+                          {previewPlan.description ||
+                            'Comienza tu recorrido diario con porciones claras y reflexiones SOAP.'}
+                        </p>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm btn-full"
+                          onClick={() => {
+                            setFeedback(null);
+                            setView({ kind: 'editor', planId: previewPlan.id });
+                          }}
+                        >
+                          Editar contenido del plan
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="muted text-center" style={{ fontSize: '0.76rem' }}>
+                    Así verán este plan los miembros en iOS y Android al inscribirse.
+                  </p>
+                </aside>
+              ) : null}
+            </div>
+          );
+        })()}
       </section>
 
       <ConfirmDialog

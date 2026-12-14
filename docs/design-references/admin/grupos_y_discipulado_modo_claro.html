@@ -1,0 +1,616 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grupos y Discipulado — Reading Devo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vibrant-emerald-olive': '#1F8A5B',
+        'vibrant-emerald-olive-hover': '#176E48',
+        'vibrant-emerald-olive-tint': '#E4F5EC',
+        'luminous-emerald': '#47C98A',
+        'warm-amber-gold': '#F59E0B',
+        'warm-amber-gold-tint': '#FEF3C7',
+        'warm-amber-gold-deep': '#92400E',
+        'warm-sun-gold': '#F7C45F',
+        'serene-sky-teal': '#0EA5A4',
+        'serene-sky-teal-tint': '#E0F7F6',
+        'serene-sky-teal-deep': '#0F5E5E',
+        'warm-coral-rose': '#E85D75',
+        'warm-coral-rose-tint': '#FDECEF',
+        'warm-coral-rose-deep': '#9B2339',
+        'light-primary': '#1F8A5B',
+        'light-on-primary': '#0C0C0C',
+        'light-primary-container': '#E4F5EC',
+        'light-on-primary-container': '#003921',
+        'light-secondary': '#F59E0B',
+        'light-on-secondary': '#2A1700',
+        'light-secondary-container': '#FEF3C7',
+        'light-on-secondary-container': '#92400E',
+        'light-tertiary': '#0EA5A4',
+        'light-on-tertiary': '#2D2D2D',
+        'light-tertiary-container': '#E0F7F6',
+        'light-on-tertiary-container': '#0F5E5E',
+        'light-coral': '#E85D75',
+        'light-on-coral': '#262626',
+        'light-coral-container': '#FDECEF',
+        'light-on-coral-container': '#9B2339',
+        'light-surface': '#FBF9F4',
+        'light-on-surface': '#1A2420',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#1A2420',
+        'light-surface-muted': '#F3EFE6',
+        'light-on-surface-muted': '#5B6962',
+        'light-text-secondary': '#5B6962',
+        'light-text-muted': '#8A9690',
+        'light-outline': '#EAE4D8',
+        'light-outline-variant': '#F3EFE6',
+        'dark-primary': '#47C98A',
+        'dark-on-primary': '#002111',
+        'dark-primary-container': '#163829',
+        'dark-on-primary-container': '#93F7BE',
+        'dark-secondary': '#F7C45F',
+        'dark-on-secondary': '#2A1700',
+        'dark-secondary-container': '#2C2314',
+        'dark-on-secondary-container': '#FFDDB8',
+        'dark-tertiary': '#3CBDBB',
+        'dark-on-tertiary': '#002020',
+        'dark-tertiary-container': '#103232',
+        'dark-on-tertiary-container': '#AEFFFD',
+        'dark-coral': '#EE6179',
+        'dark-on-coral': '#400011',
+        'dark-coral-container': '#381820',
+        'dark-on-coral-container': '#FFD9DC',
+        'dark-surface': '#111916',
+        'dark-on-surface': '#F2F7F4',
+        'dark-surface-card': '#192420',
+        'dark-on-surface-card': '#F2F7F4',
+        'dark-surface-muted': '#212F2A',
+        'dark-on-surface-muted': '#A3AEA8',
+        'dark-text-secondary': '#A3AEA8',
+        'dark-text-muted': '#88938E',
+        'dark-outline': '#2B3A34',
+        'dark-outline-variant': '#222E29',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Rubik"', 'sans-serif'],
+        'headline': ['"Rubik"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'serif': ['"Lora"', 'Georgia', 'serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '700' }],
+        'reading-verse': ['17px', { lineHeight: '30px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '160ms',
+        'progress-fill': '450ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '80ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <div class="min-h-[1024px] w-full flex bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- LEFT SIDEBAR (260px) -->
+    <aside class="w-[260px] shrink-0 bg-light-surface-card border-r border-light-outline p-gutter-lg flex flex-col justify-between gap-gutter-xl">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand -->
+        <div class="flex items-center gap-gutter-md px-gutter-xs pt-gutter-xs">
+          <div class="w-10 h-10 rounded-DEFAULT bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">menu_book</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-light-on-surface-card" data-design-text-token="title-md">
+              Reading Devo
+            </span>
+            <span class="font-label text-label-sm text-light-text-secondary" data-design-text-token="label-sm">
+              Panel Pastoral
+            </span>
+          </div>
+        </div>
+
+        <!-- Navigation Items -->
+        <nav aria-label="Menú pastoral" class="flex flex-col gap-gutter-xs">
+          <a href="#resumen" class="px-gutter-md py-gutter-sm rounded-full text-light-text-secondary hover:bg-light-surface-muted hover:text-light-on-surface flex items-center gap-gutter-sm font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-md">Resumen Pastoral</span>
+          </a>
+
+          <a href="#grupos" aria-current="page" class="px-gutter-md py-gutter-sm rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-between gap-gutter-sm font-label text-label-md">
+            <span class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-title-lg shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">groups</span>
+              <span data-design-text-token="label-md">Grupos y Discipulado</span>
+            </span>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">
+              4
+            </span>
+          </a>
+
+          <a href="#planes" class="px-gutter-md py-gutter-sm rounded-full text-light-text-secondary hover:bg-light-surface-muted hover:text-light-on-surface flex items-center gap-gutter-sm font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">auto_stories</span>
+            <span data-design-text-token="label-md">Catálogo de Planes (CMS)</span>
+          </a>
+
+          <a href="#lideres" class="px-gutter-md py-gutter-sm rounded-full text-light-text-secondary hover:bg-light-surface-muted hover:text-light-on-surface flex items-center justify-between gap-gutter-sm font-label text-label-md transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">verified_user</span>
+              <span data-design-text-token="label-md">Líderes y Solicitudes</span>
+            </span>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-coral-container text-light-on-coral-container font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">
+              2
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Sidebar -->
+      <div class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-light-outline">
+        <div class="rounded-DEFAULT bg-light-surface border border-light-outline p-gutter-md flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded-full bg-vibrant-emerald-olive-hover text-light-surface-card flex items-center justify-center shrink-0">
+            <span class="font-label text-label-md" data-design-text-token="label-md">PD</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-md text-light-on-surface truncate" data-design-text-token="label-md">Pastor David</span>
+            <span class="font-label text-label-sm text-light-text-secondary" data-design-text-token="label-sm">Administrador</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-gutter-xs">
+          <button type="button" class="flex-1 py-gutter-xs px-gutter-sm rounded-DEFAULT bg-light-surface-muted text-light-on-surface font-label text-label-sm flex items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-body-md text-warm-amber-gold-deep" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">light_mode</span>
+            <span data-design-text-token="label-sm">Claro</span>
+          </button>
+          <button type="button" class="py-gutter-xs px-gutter-sm rounded-DEFAULT text-light-on-coral-container hover:bg-light-coral-container font-label text-label-sm flex items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">logout</span>
+            <span data-design-text-token="label-sm">Salir</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 min-w-0 bg-light-surface p-section lg:p-8 flex flex-col gap-gutter-lg">
+
+      <!-- 1. Top Header -->
+      <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 class="font-headline text-display-lg text-light-on-surface" data-design-text-token="display-lg">
+            Grupos y Discipulado
+          </h1>
+          <p class="font-body text-body-md text-light-text-secondary" data-design-text-token="body-md">
+            Administra tus células, códigos de invitación y acompañamiento semanal
+          </p>
+        </div>
+
+        <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-md rounded-DEFAULT bg-vibrant-emerald-olive-hover text-light-surface-card border-b-2 border-light-on-primary-container font-label text-label-lg hover:opacity-95 transition-transform duration-state-change active:translate-y-0.5">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">Nuevo grupo</span>
+        </button>
+      </header>
+
+      <!-- Master-Detail Split View -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- 2. Left Column (32% / 4 cols): Group Selector List -->
+        <section aria-label="Lista de grupos" class="lg:col-span-4 flex flex-col gap-gutter-md">
+          <!-- Scope Pill -->
+          <div role="tablist" aria-label="Filtrar grupos" class="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-card border border-light-outline">
+            <button role="tab" aria-selected="true" class="py-gutter-xs rounded-full bg-vibrant-emerald-olive-hover text-light-surface-card font-label text-label-sm">
+              <span data-design-text-token="label-sm">Todos</span>
+            </button>
+            <button role="tab" aria-selected="false" class="py-gutter-xs rounded-full text-light-text-secondary font-label text-label-sm hover:text-light-on-surface">
+              <span data-design-text-token="label-sm">Mis grupos</span>
+            </button>
+          </div>
+
+          <!-- Group Cards -->
+          <div class="flex flex-col gap-gutter-sm">
+            <!-- Selected Card -->
+            <button type="button" class="w-full text-left rounded-lg border-2 border-vibrant-emerald-olive-hover bg-light-primary-container/35 p-gutter-lg flex flex-col gap-gutter-sm shadow-sm">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">
+                  Célula Jóvenes Norte
+                </h2>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-card text-light-on-primary-container font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">
+                  18 miembros
+                </span>
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between font-label text-label-sm tabular-nums">
+                  <span class="text-vibrant-emerald-olive-hover" data-design-text-token="label-sm">83% activos</span>
+                  <span class="text-light-text-secondary" data-design-text-token="label-sm">Plan: Biblia en un Año</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-card overflow-hidden">
+                  <div class="h-full w-[83%] rounded-full bg-vibrant-emerald-olive-hover"></div>
+                </div>
+              </div>
+            </button>
+
+            <!-- Card 2 -->
+            <button type="button" class="w-full text-left rounded-lg border border-light-outline bg-light-surface-card p-gutter-lg flex flex-col gap-gutter-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <h2 class="font-headline text-title-md text-light-on-surface-card" data-design-text-token="title-md">
+                  Matrimonios Sur
+                </h2>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-muted text-light-on-surface-muted font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">
+                  24 miembros
+                </span>
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between font-label text-label-sm tabular-nums">
+                  <span class="text-vibrant-emerald-olive-hover" data-design-text-token="label-sm">75% activos</span>
+                  <span class="text-light-text-secondary" data-design-text-token="label-sm">Plan: Proverbios</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-muted overflow-hidden">
+                  <div class="h-full w-[75%] rounded-full bg-vibrant-emerald-olive"></div>
+                </div>
+              </div>
+            </button>
+
+            <!-- Card 3 -->
+            <button type="button" class="w-full text-left rounded-lg border border-light-outline bg-light-surface-card p-gutter-lg flex flex-col gap-gutter-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <h2 class="font-headline text-title-md text-light-on-surface-card" data-design-text-token="title-md">
+                  Nuevos Creyentes
+                </h2>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-muted text-light-on-surface-muted font-label text-label-sm tabular-nums shrink-0" data-design-text-token="label-sm">
+                  14 miembros
+                </span>
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between font-label text-label-sm tabular-nums">
+                  <span class="text-light-on-secondary-container" data-design-text-token="label-sm">64% activos</span>
+                  <span class="text-light-text-secondary" data-design-text-token="label-sm">Plan: Evangelio de Juan</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-muted overflow-hidden">
+                  <div class="h-full w-[64%] rounded-full bg-warm-amber-gold"></div>
+                </div>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- 3. Right Column (68% / 8 cols): Selected Group Detail Panel -->
+        <section aria-label="Detalle del grupo seleccionado" class="lg:col-span-8 flex flex-col gap-gutter-lg">
+
+          <!-- Group Hero Banner Card -->
+          <article class="rounded-lg bg-light-surface-card border border-light-outline shadow-sm p-gutter-xl flex flex-col gap-gutter-lg">
+            <div class="flex flex-wrap items-start justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-lg text-light-on-surface-card" data-design-text-token="headline-lg">
+                  Célula Jóvenes Norte
+                </h2>
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                  <span class="font-body text-body-md text-light-text-secondary" data-design-text-token="body-md">
+                    Líder: <strong class="text-light-on-surface">Pastor David</strong>
+                  </span>
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">menu_book</span>
+                    Biblia en un Año
+                  </span>
+                </div>
+              </div>
+
+              <!-- Invite Code Card (Warm Amber-Sand Tint) -->
+              <div class="rounded-DEFAULT bg-light-secondary-container border border-warm-amber-gold/40 px-gutter-lg py-gutter-md flex flex-wrap items-center gap-gutter-md">
+                <div class="flex flex-col">
+                  <span class="font-label text-label-sm text-light-on-secondary-container" data-design-text-token="label-sm">
+                    Código de invitación
+                  </span>
+                  <span class="font-headline text-headline-md text-light-on-secondary-container tracking-wider tabular-nums" data-design-text-token="headline-md">
+                    JOVEN26
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-gutter-xs">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-light-surface-card border border-light-outline text-light-on-surface font-label text-label-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar código</span>
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-vibrant-emerald-olive-hover text-light-surface-card font-label text-label-sm hover:opacity-95 transition-opacity duration-state-change">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">share</span>
+                    <span data-design-text-token="label-sm">Compartir invitación</span>
+                  </button>
+                  <button type="button" aria-label="Regenerar código" class="w-8 h-8 rounded-full bg-light-surface-card border border-light-outline text-light-on-secondary-container flex items-center justify-center hover:bg-light-surface-muted transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">refresh</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visual Group Health Bar -->
+            <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant">
+              <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">
+                  Salud del grupo (18 miembros)
+                </span>
+                <div class="flex items-center gap-gutter-md font-label text-label-sm tabular-nums">
+                  <span class="flex items-center gap-gutter-xs text-light-on-surface">
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    Activos 68%
+                  </span>
+                  <span class="flex items-center gap-gutter-xs text-light-on-surface">
+                    <span class="w-2.5 h-2.5 rounded-full bg-warm-amber-gold"></span>
+                    Moderados 22%
+                  </span>
+                  <span class="flex items-center gap-gutter-xs text-light-on-surface">
+                    <span class="w-2.5 h-2.5 rounded-full bg-warm-coral-rose"></span>
+                    Seguimiento 10%
+                  </span>
+                </div>
+              </div>
+              <div class="w-full h-3 rounded-full bg-light-surface-muted overflow-hidden flex">
+                <div class="h-full w-[68%] bg-vibrant-emerald-olive"></div>
+                <div class="h-full w-[22%] bg-warm-amber-gold"></div>
+                <div class="h-full w-[10%] bg-warm-coral-rose"></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Filter & Search Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="relative flex items-center flex-1 min-w-[220px]">
+              <span class="material-symbols-outlined text-title-lg text-light-text-secondary absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
+              <input type="search" placeholder="Buscar miembro..." aria-label="Buscar miembro" class="w-full pl-11 pr-gutter-lg py-gutter-sm rounded-DEFAULT bg-light-surface-card border border-light-outline text-light-on-surface placeholder:text-light-text-muted font-body text-body-md focus:outline-none focus:ring-2 focus:ring-vibrant-emerald-olive-hover">
+            </div>
+
+            <div role="tablist" aria-label="Filtrar miembros por estado" class="flex flex-wrap items-center gap-gutter-xs">
+              <button role="tab" aria-selected="true" class="px-gutter-md py-gutter-xs rounded-full bg-vibrant-emerald-olive-hover text-light-surface-card font-label text-label-sm">
+                <span data-design-text-token="label-sm">Todos</span>
+              </button>
+              <button role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-card border border-light-outline text-light-text-secondary font-label text-label-sm hover:text-light-on-surface">
+                <span data-design-text-token="label-sm">Activos</span>
+              </button>
+              <button role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-card border border-light-outline text-light-text-secondary font-label text-label-sm hover:text-light-on-surface">
+                <span data-design-text-token="label-sm">Moderados</span>
+              </button>
+              <button role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-card border border-light-outline text-light-text-secondary font-label text-label-sm hover:text-light-on-surface">
+                <span data-design-text-token="label-sm">Nuevos</span>
+              </button>
+              <button role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded-full bg-light-surface-card border border-light-outline text-light-text-secondary font-label text-label-sm hover:text-light-on-surface">
+                <span data-design-text-token="label-sm">Seguimiento +5d</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Clean Member Card Rows -->
+          <section aria-label="Miembros del grupo" class="flex flex-col gap-gutter-sm">
+            <!-- Row 1: Carlos Mendoza -->
+            <article class="rounded-lg bg-light-surface-card border border-light-outline shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-9 h-9 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm flex items-center justify-center shrink-0" data-design-text-token="label-sm">CM</span>
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Carlos Mendoza</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Activo</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-muted text-light-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">Plan</span>
+                </div>
+
+                <div class="flex items-center gap-gutter-xs shrink-0">
+                  <button type="button" class="px-gutter-md py-gutter-xs rounded-DEFAULT border border-light-outline bg-light-surface-card text-light-on-surface font-label text-label-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+                    <span data-design-text-token="label-sm">Ver avance</span>
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change">
+                    <span class="material-symbols-outlined text-body-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+                    <span data-design-text-token="label-sm">Animar</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-label text-label-sm text-light-text-secondary" data-design-text-token="label-sm">Últimos 7 días:</span>
+                  <div class="flex items-center gap-gutter-xs" aria-label="7 de 7 días">
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                  </div>
+                  <span class="font-label text-label-sm text-light-on-surface tabular-nums" data-design-text-token="label-sm">14 caps</span>
+                </div>
+                <span class="font-body text-body-sm text-light-text-secondary tabular-nums" data-design-text-token="body-sm">Última lectura: Hoy, 07:15</span>
+              </div>
+            </article>
+
+            <!-- Row 2: Sofía Gómez -->
+            <article class="rounded-lg bg-light-surface-card border border-light-outline shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-9 h-9 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm flex items-center justify-center shrink-0" data-design-text-token="label-sm">SG</span>
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Sofía Gómez</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">Activo</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-muted text-light-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">Plan</span>
+                </div>
+
+                <div class="flex items-center gap-gutter-xs shrink-0">
+                  <button type="button" class="px-gutter-md py-gutter-xs rounded-DEFAULT border border-light-outline bg-light-surface-card text-light-on-surface font-label text-label-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+                    <span data-design-text-token="label-sm">Ver avance</span>
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change">
+                    <span class="material-symbols-outlined text-body-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+                    <span data-design-text-token="label-sm">Animar</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-label text-label-sm text-light-text-secondary" data-design-text-token="label-sm">Últimos 7 días:</span>
+                  <div class="flex items-center gap-gutter-xs" aria-label="6 de 7 días">
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-vibrant-emerald-olive"></span>
+                  </div>
+                  <span class="font-label text-label-sm text-light-on-surface tabular-nums" data-design-text-token="label-sm">11 caps</span>
+                </div>
+                <span class="font-body text-body-sm text-light-text-secondary tabular-nums" data-design-text-token="body-sm">Última lectura: Ayer, 21:40</span>
+              </div>
+            </article>
+
+            <!-- Row 3: Daniel Rojas -->
+            <article class="rounded-lg bg-light-surface-card border border-light-outline shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-9 h-9 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm flex items-center justify-center shrink-0" data-design-text-token="label-sm">DR</span>
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Daniel Rojas</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Moderado</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-sm" data-design-text-token="label-sm">Lectura libre</span>
+                </div>
+
+                <div class="flex items-center gap-gutter-xs shrink-0">
+                  <button type="button" class="px-gutter-md py-gutter-xs rounded-DEFAULT border border-light-outline bg-light-surface-card text-light-on-surface font-label text-label-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+                    <span data-design-text-token="label-sm">Ver avance</span>
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change">
+                    <span class="material-symbols-outlined text-body-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+                    <span data-design-text-token="label-sm">Animar</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-label text-label-sm text-light-text-secondary" data-design-text-token="label-sm">Últimos 7 días:</span>
+                  <div class="flex items-center gap-gutter-xs" aria-label="3 de 7 días">
+                    <span class="w-2.5 h-2.5 rounded-full bg-warm-amber-gold"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-warm-amber-gold"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-warm-amber-gold"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                  </div>
+                  <span class="font-label text-label-sm text-light-on-surface tabular-nums" data-design-text-token="label-sm">4 caps</span>
+                </div>
+                <span class="font-body text-body-sm text-light-text-secondary tabular-nums" data-design-text-token="body-sm">Última lectura: Hace 2 días</span>
+              </div>
+            </article>
+
+            <!-- Row 4: Lucía Castillo -->
+            <article class="rounded-lg bg-light-surface-card border border-light-outline shadow-sm p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-9 h-9 rounded-full bg-light-coral-container text-light-on-coral-container font-label text-label-sm flex items-center justify-center shrink-0" data-design-text-token="label-sm">LC</span>
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Lucía Castillo</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-coral-container text-light-on-coral-container font-label text-label-sm" data-design-text-token="label-sm">Seguimiento</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-muted text-light-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">Plan</span>
+                </div>
+
+                <div class="flex items-center gap-gutter-xs shrink-0">
+                  <button type="button" class="px-gutter-md py-gutter-xs rounded-DEFAULT border border-light-outline bg-light-surface-card text-light-on-surface font-label text-label-sm hover:bg-light-surface-muted transition-colors duration-state-change">
+                    <span data-design-text-token="label-sm">Ver avance</span>
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change">
+                    <span class="material-symbols-outlined text-body-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+                    <span data-design-text-token="label-sm">Animar</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-label text-label-sm text-light-text-secondary" data-design-text-token="label-sm">Últimos 7 días:</span>
+                  <div class="flex items-center gap-gutter-xs" aria-label="1 de 7 días">
+                    <span class="w-2.5 h-2.5 rounded-full bg-warm-coral-rose"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-light-outline"></span>
+                  </div>
+                  <span class="font-label text-label-sm text-light-on-surface tabular-nums" data-design-text-token="label-sm">1 cap</span>
+                </div>
+                <span class="font-body text-body-sm text-light-text-secondary tabular-nums" data-design-text-token="body-sm">Última lectura: Hace 6 días</span>
+              </div>
+            </article>
+          </section>
+
+        </section>
+
+      </div>
+
+    </main>
+
+  </div>
+
+
+
+</body></html>
