@@ -25,6 +25,8 @@ import { DiscipleshipGroupsSection } from '@/components/groups/DiscipleshipGroup
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { OfflineSyncCard } from '@/components/offline/OfflineSyncCard';
 import { DailyReminderCard } from '@/components/profile/DailyReminderCard';
+import { DonationCard } from '@/components/profile/DonationCard';
+import { DonationModal } from '@/components/profile/DonationModal';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -61,6 +63,7 @@ export default function ProfileScreen() {
   const [groupsRefreshSignal, setGroupsRefreshSignal] = useState(0);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [exportModalVisible, setExportModalVisible] = useState(false);
+  const [donationModalVisible, setDonationModalVisible] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -291,6 +294,9 @@ export default function ProfileScreen() {
         </Pressable>
       ) : null}
 
+      {/* Apoya este ministerio (Donación manual por Yape) */}
+      <DonationCard onPress={() => setDonationModalVisible(true)} />
+
       {/* Cerrar Sesión */}
       <Pressable
         style={({ pressed }) => [
@@ -439,6 +445,10 @@ export default function ProfileScreen() {
         userId={user?.id ?? null}
         userName={profile?.full_name || displayEmail}
         onClose={() => setExportModalVisible(false)}
+      />
+      <DonationModal
+        visible={donationModalVisible}
+        onClose={() => setDonationModalVisible(false)}
       />
     </ScrollView>
   );

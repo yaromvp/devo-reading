@@ -8,7 +8,12 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.readingdevo.app"
+      "bundleIdentifier": "com.readingdevo.app",
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": [
+          "yape"
+        ]
+      }
     },
     "android": {
       "package": "com.readingdevo.app"
@@ -21,7 +26,19 @@
           "color": "#2C4A3E"
         }
       ],
-      "expo-sharing"
-    ]
+      "expo-sharing",
+      "./plugins/withYapeAndroidQueries"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6fac56fb-80de-404a-bfbe-5d625c2415a9"
+      }
+    },
+    "owner": "yaromvp"
   }
 }

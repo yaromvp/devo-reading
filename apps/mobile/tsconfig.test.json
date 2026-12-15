@@ -23,6 +23,7 @@
     "src/services/planService.ts",
     "src/services/profileService.ts",
     "src/context/AuthContext.tsx",
+    "src/utils/yapeDonationConfig.ts",
     "src/__tests__/**/*.ts"
   ]
 }
