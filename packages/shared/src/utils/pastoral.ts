@@ -2,6 +2,8 @@ import { BIBLE_BOOK_MAP } from '../data/bibleCanon';
 import type { DailyLog } from '../types/database';
 import type {
   CalendarDaySummary,
+  GroupEncouragementItem,
+  GroupFriendActivity,
   GroupWithMeta,
   MemberBookReadingBreakdown,
   MemberPastoralSummary,
@@ -18,6 +20,28 @@ import {
 } from './calendar';
 
 export const PASTORAL_INACTIVE_THRESHOLD_DAYS = 5;
+export const ENCOURAGEMENT_MAX_LENGTH = 280;
+
+export interface RawGroupFriendActivityRow {
+  user_id: string;
+  full_name: string | null;
+  is_leader: boolean | null;
+  is_me: boolean | null;
+  has_read_today: boolean | null;
+  current_streak: number | string | null;
+  encouraged_by_me_today: boolean | null;
+}
+
+export interface RawGroupEncouragementRow {
+  id: string;
+  group_id: string;
+  group_name: string | null;
+  sender_id: string;
+  sender_name: string | null;
+  message: string;
+  sent_date: string;
+  created_at: string;
+}
 
 const MEMBER_STATUS_PRIORITY: Record<PastoralMemberStatus, number> = {
   inactive: 4,
@@ -37,6 +61,8 @@ export interface RawPastoralSummaryRow {
   last_reading_date: string | null;
   active_plan_title?: string | null;
   uses_free_reading: boolean | null;
+  current_streak?: number | string | null;
+  has_read_today?: boolean | null;
 }
 
 export interface RawMyGroupRow {
@@ -152,6 +178,10 @@ export function mapPastoralSummaryRow(
     needsFollowUp = false;
   }
 
+  const currentStreak = Math.max(0, toSafeNumber(row.current_streak));
+  const hasReadToday =
+    typeof row.has_read_today === 'boolean' ? row.has_read_today : daysSinceLastReading === 0;
+
   return {
     userId: row.user_id,
     fullName: row.full_name?.trim() || 'Miembro sin nombre',
@@ -166,7 +196,125 @@ export function mapPastoralSummaryRow(
     usesFreeReading: Boolean(row.uses_free_reading),
     needsFollowUp,
     status,
+    currentStreak,
+    hasReadToday,
   };
+}
+
+/**
+ * Mapea una fila de la RPC `get_group_friends_activity` a `GroupFriendActivity`.
+ */
+export function mapGroupFriendActivityRow(row: RawGroupFriendActivityRow): GroupFriendActivity {
+  return {
+    userId: row.user_id,
+    fullName: row.full_name?.trim() || 'Miembro del grupo',
+    isLeader: Boolean(row.is_leader),
+    isMe: Boolean(row.is_me),
+    hasReadToday: Boolean(row.has_read_today),
+    currentStreak: Math.max(0, toSafeNumber(row.current_streak)),
+    encouragedByMeToday: Boolean(row.encouraged_by_me_today),
+  };
+}
+
+/**
+ * Mapea una fila de la RPC `get_my_unread_encouragements` a `GroupEncouragementItem`.
+ */
+export function mapGroupEncouragementRow(row: RawGroupEncouragementRow): GroupEncouragementItem {
+  return {
+    id: row.id,
+    groupId: row.group_id,
+    groupName: row.group_name?.trim() || 'Tu grupo',
+    senderId: row.sender_id,
+    senderName: row.sender_name?.trim() || 'Un compañero del grupo',
+    message: row.message.trim(),
+    sentDate: row.sent_date.slice(0, 10),
+    createdAt: row.created_at,
+  };
+}
+
+/**
+ * Frases cálidas de 1 toque (tono de gracia, sin culpa) para animar a un compañero de grupo.
+ */
+export function getPeerEncouragementPresets(params: {
+  friendName: string;
+  hasReadToday: boolean;
+  currentStreak: number;
+}): Array<{ label: string; text: string }> {
+  const firstName = params.friendName.trim().split(/\s+/)[0] || 'amigo';
+
+  if (params.hasReadToday && params.currentStreak >= 2) {
+    return [
+      {
+        label: '🔥 ¡Gran racha!',
+        text: `¡Qué bendición tu racha de ${params.currentStreak} días, ${firstName}! Sigue adelante en la Palabra.`,
+      },
+      {
+        label: '🙌 ¡Me inspiras!',
+        text: `¡Hola ${firstName}! Me alegra mucho ver que ya leíste hoy. ¡Seguimos caminando juntos!`,
+      },
+      {
+        label: '🙏 Orando por ti',
+        text: `¡Hola ${firstName}! Doy gracias a Dios por tu constancia. Hoy oro por ti y tu semana.`,
+      },
+    ];
+  }
+
+  if (params.hasReadToday) {
+    return [
+      {
+        label: '✨ ¡Qué bien!',
+        text: `¡Hola ${firstName}! Qué alegría ver que ya tuviste tu tiempo en la Palabra hoy. ¡Ánimo!`,
+      },
+      {
+        label: '🙏 Orando por ti',
+        text: `¡Hola ${firstName}! Oro para que lo que leíste hoy fortalezca tu corazón toda la semana.`,
+      },
+      {
+        label: '💛 Un abrazo',
+        text: `¡Sigue así, ${firstName}! Qué bendición caminar juntos en nuestro grupo.`,
+      },
+    ];
+  }
+
+  if (params.currentStreak >= 2) {
+    return [
+      {
+        label: '🔥 ¡Sigue tu racha!',
+        text: `¡Ánimo ${firstName}! Llevas ${params.currentStreak} días seguidos. Cuando puedas hoy, tómate unos minutos en la Palabra.`,
+      },
+      {
+        label: '🙏 Orando por ti',
+        text: `¡Hola ${firstName}! Pensaba en ti hoy; oro por tu día y te envío un abrazo desde el grupo.`,
+      },
+      {
+        label: '💛 Sin presión',
+        text: `¡Hola ${firstName}! Un saludo con cariño; cuando tengas un respiro hoy, disfrutemos juntos de la Palabra.`,
+      },
+    ];
+  }
+
+  return [
+    {
+      label: '💛 Te mando ánimo',
+      text: `¡Hola ${firstName}! Paso a saludarte con cariño y animarte hoy. Cuando puedas, un capítulo a tu ritmo es suficiente.`,
+    },
+    {
+      label: '🙏 Orando por ti',
+      text: `¡Hola ${firstName}! Hoy estuve orando por ti. ¡Cuentas conmigo en el grupo!`,
+    },
+    {
+      label: '📖 ¡Caminamos juntos!',
+      text: `¡Hola ${firstName}! Un abrazo grande; qué bendición compartir este grupo contigo. ¡Ánimo hoy!`,
+    },
+  ];
+}
+
+export function buildPeerEncouragementMessage(params: {
+  friendName: string;
+  hasReadToday: boolean;
+  currentStreak: number;
+}): string {
+  return getPeerEncouragementPresets(params)[0].text;
 }
 
 /**

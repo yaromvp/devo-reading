@@ -200,6 +200,29 @@ export interface MemberPastoralSummary {
   usesFreeReading: boolean;
   needsFollowUp: boolean;
   status: PastoralMemberStatus;
+  currentStreak: number;
+  hasReadToday: boolean;
+}
+
+export interface GroupFriendActivity {
+  userId: string;
+  fullName: string;
+  isLeader: boolean;
+  isMe: boolean;
+  hasReadToday: boolean;
+  currentStreak: number;
+  encouragedByMeToday: boolean;
+}
+
+export interface GroupEncouragementItem {
+  id: string;
+  groupId: string;
+  groupName: string;
+  senderId: string;
+  senderName: string;
+  message: string;
+  sentDate: string;
+  createdAt: string;
 }
 
 export interface GroupWithMeta {

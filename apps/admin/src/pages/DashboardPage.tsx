@@ -36,10 +36,12 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [detailTarget, setDetailTarget] = useState<{
     member: MemberPastoralSummary;
+    groupId: string;
     groupName: string;
   } | null>(null);
   const [encourageTarget, setEncourageTarget] = useState<{
     member: MemberPastoralSummary;
+    groupId: string;
     groupName: string;
   } | null>(null);
 
@@ -345,6 +347,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
                     onClick={() =>
                       setDetailTarget({
                         member: alert.member,
+                        groupId: alert.groupId,
                         groupName: alert.groupName,
                       })
                     }
@@ -357,6 +360,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
                     onClick={() =>
                       setEncourageTarget({
                         member: alert.member,
+                        groupId: alert.groupId,
                         groupName: alert.groupName,
                       })
                     }
@@ -375,14 +379,16 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
         groupName={detailTarget?.groupName ?? ''}
         onClose={() => setDetailTarget(null)}
         onEncourage={(member) => {
+          const groupId = detailTarget?.groupId ?? '';
           const groupName = detailTarget?.groupName ?? '';
           setDetailTarget(null);
-          setEncourageTarget({ member, groupName });
+          setEncourageTarget({ member, groupId, groupName });
         }}
       />
 
       <EncouragementModal
         member={encourageTarget?.member ?? null}
+        groupId={encourageTarget?.groupId ?? null}
         groupName={encourageTarget?.groupName ?? ''}
         onClose={() => setEncourageTarget(null)}
       />

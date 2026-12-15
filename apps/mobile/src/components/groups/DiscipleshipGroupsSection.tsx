@@ -31,6 +31,7 @@ import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 import { confirmAction, shareOrCopyMessage, showAlertMessage } from '@/utils/confirmDialog';
 import { CreateGroupModal } from './CreateGroupModal';
+import { GroupFriendsModal } from './GroupFriendsModal';
 import { GroupSummaryModal } from './GroupSummaryModal';
 
 interface DiscipleshipGroupsSectionProps {
@@ -66,6 +67,7 @@ export function DiscipleshipGroupsSection({
 
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const [summaryGroup, setSummaryGroup] = useState<GroupWithMeta | null>(null);
+  const [friendsGroup, setFriendsGroup] = useState<GroupWithMeta | null>(null);
 
   // Solicitud de rol de líder (solo para usuarios con role = 'user')
   const [leaderRequest, setLeaderRequest] = useState<LeaderRequest | null>(null);
@@ -284,7 +286,7 @@ export function DiscipleshipGroupsSection({
       <View style={styles.privacyBanner}>
         <Ionicons name="lock-closed-outline" size={15} color={colors.primaryText} />
         <Text style={styles.privacyText}>
-          Tus reflexiones SOAP y peticiones de oración son 100% privadas. Los líderes solo ven tu avance cuantitativo de lectura.
+          Tus reflexiones SOAP y oraciones son 100% privadas. Tus amigos del grupo solo ven si leíste hoy y tu racha activa; los líderes ven tu avance cuantitativo.
         </Text>
       </View>
 
@@ -583,7 +585,14 @@ export function DiscipleshipGroupsSection({
                         onPress={() => setSummaryGroup(group)}
                       >
                         <Ionicons name="stats-chart-outline" size={15} color={colors.onPrimary} />
-                        <Text style={styles.summaryBtnText}>Ver resumen pastoral</Text>
+                        <Text style={styles.summaryBtnText}>Resumen pastoral</Text>
+                      </Pressable>
+                      <Pressable
+                        style={styles.friendsInlineBtn}
+                        onPress={() => setFriendsGroup(group)}
+                      >
+                        <Ionicons name="heart-outline" size={15} color={colors.primaryText} />
+                        <Text style={styles.friendsInlineBtnText}>Amigos</Text>
                       </Pressable>
                       <Pressable
                         style={styles.trashBtn}
@@ -647,20 +656,30 @@ export function DiscipleshipGroupsSection({
                     </View>
                   ) : null}
 
-                  <Pressable
-                    style={styles.leaveBtn}
-                    onPress={() => handleConfirmLeave(group)}
-                    disabled={leavingGroupId === group.id}
-                  >
-                    {leavingGroupId === group.id ? (
-                      <ActivityIndicator size="small" color={colors.danger} />
-                    ) : (
-                      <>
-                        <Ionicons name="exit-outline" size={15} color={colors.danger} />
-                        <Text style={styles.leaveBtnText}>Salir del grupo</Text>
-                      </>
-                    )}
-                  </Pressable>
+                  <View style={styles.memberActionsRow}>
+                    <Pressable
+                      style={styles.friendsBtn}
+                      onPress={() => setFriendsGroup(group)}
+                    >
+                      <Ionicons name="people-outline" size={15} color={colors.onPrimary} />
+                      <Text style={styles.friendsBtnText}>Ver amigos y animar</Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={styles.leaveBtn}
+                      onPress={() => handleConfirmLeave(group)}
+                      disabled={leavingGroupId === group.id}
+                    >
+                      {leavingGroupId === group.id ? (
+                        <ActivityIndicator size="small" color={colors.danger} />
+                      ) : (
+                        <>
+                          <Ionicons name="exit-outline" size={15} color={colors.danger} />
+                          <Text style={styles.leaveBtnText}>Salir</Text>
+                        </>
+                      )}
+                    </Pressable>
+                  </View>
                 </View>
               ))}
             </View>
@@ -685,6 +704,12 @@ export function DiscipleshipGroupsSection({
         onGroupUpdated={() => {
           void loadGroups();
         }}
+      />
+
+      <GroupFriendsModal
+        visible={Boolean(friendsGroup)}
+        group={friendsGroup}
+        onClose={() => setFriendsGroup(null)}
       />
     </View>
   );
@@ -1066,6 +1091,45 @@ function createStyles(colors: ThemeColors) {
       fontSize: 12,
       fontWeight: '600',
       color: colors.danger,
+    },
+    friendsInlineBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      paddingHorizontal: 11,
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: colors.primaryLight,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+    },
+    friendsInlineBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    memberActionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 4,
+    },
+    friendsBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+    },
+    friendsBtnText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onPrimary,
     },
   });
 }

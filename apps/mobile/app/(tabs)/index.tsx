@@ -30,6 +30,7 @@ import {
   type BibleBook,
   type DailyLog,
   type DevotionalNote,
+  type GroupEncouragementItem,
   type PlanPortionChapterItem,
 } from '@reading-devo/shared';
 import {
@@ -43,6 +44,7 @@ import {
   type ReadingFeedback,
 } from '@/components/daily/ChapterSelector';
 import { DailyHeroCard } from '@/components/daily/DailyHeroCard';
+import { ReceivedEncouragementsBanner } from '@/components/daily/ReceivedEncouragementsBanner';
 import { RecentNotesModal } from '@/components/daily/RecentNotesModal';
 import {
   SoapGuidedModal,
@@ -60,6 +62,10 @@ import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { fetchUserReadingDatesForStreak } from '@/services/calendarService';
+import {
+  fetchMyUnreadEncouragements,
+  markGroupEncouragementsRead,
+} from '@/services/groupService';
 import {
   completePlanChapter,
   fetchActivePlansWithCurrentDay,
@@ -160,6 +166,7 @@ export default function DailyScreen() {
   const [savingSoap, setSavingSoap] = useState(false);
   const [soapFeedback, setSoapFeedback] = useState<SoapFeedback | null>(null);
   const [busyNoteId, setBusyNoteId] = useState<string | null>(null);
+  const [unreadEncouragements, setUnreadEncouragements] = useState<GroupEncouragementItem[]>([]);
 
   const userId = user?.id ?? null;
 
@@ -245,14 +252,19 @@ export default function DailyScreen() {
 
       try {
         const todayDate = getLocalDateString();
-        const [logsRes, notesRes, plansRes, streakDatesRes] = await Promise.all([
+        const [logsRes, notesRes, plansRes, streakDatesRes, encouragementsRes] = await Promise.all([
           fetchDailyLogsByDate(userId, todayDate),
           fetchRecentDevotionalNotes(userId, 15),
           fetchActivePlansWithCurrentDay(userId),
           fetchUserReadingDatesForStreak(userId),
+          fetchMyUnreadEncouragements(10),
         ]);
 
         if (seq !== requestSeqRef.current) return;
+
+        if (!encouragementsRes.error) {
+          setUnreadEncouragements(encouragementsRes.data);
+        }
 
         if (!streakDatesRes.error) {
           const streakStatus = calculateActiveStreakStatus(streakDatesRes.dates, todayDate);
@@ -1240,6 +1252,19 @@ export default function DailyScreen() {
             freeChaptersToday={todayLogs.length}
             ctaLabel={heroCtaLabel}
             onPressCta={handleHeroCta}
+          />
+
+          <ReceivedEncouragementsBanner
+            items={unreadEncouragements}
+            onDismissOne={(id) => {
+              setUnreadEncouragements((prev) => prev.filter((item) => item.id !== id));
+              void markGroupEncouragementsRead([id]);
+            }}
+            onDismissAll={() => {
+              const ids = unreadEncouragements.map((item) => item.id);
+              setUnreadEncouragements([]);
+              void markGroupEncouragementsRead(ids);
+            }}
           />
 
           {/* Selector de modalidad: Mi Plan vs Lectura Libre */}

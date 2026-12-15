@@ -11,6 +11,7 @@ import {
   buildJournalHtml,
   buildJournalMarkdown,
   buildMemberBookBreakdowns,
+  buildPeerEncouragementMessage,
   calculateActiveStreakStatus,
   calculateCanonOverview,
   calculateCanonPaceProjection,
@@ -28,9 +29,12 @@ import {
   generatePlanDaysFromSelection,
   getAdjacentChapter,
   getMonthGrid,
+  getPeerEncouragementPresets,
   groupBooksByTestamentAndSection,
   groupConsecutiveVerseRanges,
   isGraceCatchUpLog,
+  mapGroupEncouragementRow,
+  mapGroupFriendActivityRow,
   mapPastoralSummaryRow,
   mergeGeneratedDays,
   parseBiblePassageString,
@@ -838,4 +842,66 @@ test('calendar, canon, prayer & pastoral: deduplication, 99% cap, re-read pace, 
   assert.equal(graceFreeSummaries['2026-03-08'].graceCatchUpChaptersRead, 1);
   assert.equal(graceFreeSummaries['2026-03-09'].status, 'free_only');
   assert.equal(graceFreeSummaries['2026-03-09'].graceCatchUpChaptersRead, 0);
+});
+
+test('pastoral: group friends activity, encouragement mapping, streak fallback & warm presets', () => {
+  const friend = mapGroupFriendActivityRow({
+    user_id: 'u-2',
+    full_name: '  María López ',
+    is_leader: true,
+    is_me: false,
+    has_read_today: true,
+    current_streak: '5',
+    encouraged_by_me_today: false,
+  });
+  assert.equal(friend.fullName, 'María López');
+  assert.equal(friend.isLeader, true);
+  assert.equal(friend.hasReadToday, true);
+  assert.equal(friend.currentStreak, 5);
+  assert.equal(friend.encouragedByMeToday, false);
+
+  const enc = mapGroupEncouragementRow({
+    id: 'e-1',
+    group_id: 'g-1',
+    group_name: 'Grupo Tingo',
+    sender_id: 'u-3',
+    sender_name: '  ',
+    message: '  ¡Ánimo hoy!  ',
+    sent_date: '2026-12-14T00:00:00Z',
+    created_at: '2026-12-14T10:00:00Z',
+  });
+  assert.equal(enc.senderName, 'Un compañero del grupo');
+  assert.equal(enc.message, '¡Ánimo hoy!');
+  assert.equal(enc.sentDate, '2026-12-14');
+
+  // Backward-compatible fallback when RPC omits current_streak / has_read_today
+  const legacySummary = mapPastoralSummaryRow(
+    {
+      user_id: 'u-4',
+      full_name: 'Carlos',
+      chapters_last_7_days: 3,
+      chapters_last_30_days: 10,
+      active_days_last_7_days: 3,
+      last_reading_date: '2026-12-14',
+      uses_free_reading: false,
+    },
+    '2026-12-14'
+  );
+  assert.equal(legacySummary.hasReadToday, true);
+  assert.equal(legacySummary.currentStreak, 0);
+
+  const streakPresets = getPeerEncouragementPresets({
+    friendName: 'María López',
+    hasReadToday: true,
+    currentStreak: 5,
+  });
+  assert.equal(streakPresets.length, 3);
+  assert.ok(streakPresets[0].text.includes('5 días'));
+  assert.ok(
+    buildPeerEncouragementMessage({
+      friendName: 'Carlos',
+      hasReadToday: false,
+      currentStreak: 0,
+    }).includes('Carlos')
+  );
 });

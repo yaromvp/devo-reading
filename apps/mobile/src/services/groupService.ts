@@ -1,15 +1,22 @@
 import {
   cleanOptionalText,
+  ENCOURAGEMENT_MAX_LENGTH,
   getLocalDateString,
   isValidInviteCodeFormat,
+  mapGroupEncouragementRow,
+  mapGroupFriendActivityRow,
   mapMyGroupRow,
   mapPastoralSummaryRow,
   normalizeInviteCode,
   type DailyLog,
   type Group,
+  type GroupEncouragementItem,
+  type GroupFriendActivity,
   type GroupWithMeta,
   type LeaderRequest,
   type MemberPastoralSummary,
+  type RawGroupEncouragementRow,
+  type RawGroupFriendActivityRow,
   type RawMyGroupRow,
   type RawPastoralSummaryRow,
   type ReadingPlan,
@@ -46,6 +53,14 @@ function mapGroupErrorMessage(rawMessage: string): string {
   }
   if (lower.includes('get_my_groups') || lower.includes('regenerate_group_invite_code')) {
     return 'Falta aplicar la migración SQL 0004 en Supabase para habilitar las funciones de grupos.';
+  }
+  if (
+    lower.includes('get_group_friends_activity') ||
+    lower.includes('send_group_encouragement') ||
+    lower.includes('get_my_unread_encouragements') ||
+    lower.includes('mark_group_encouragements_read')
+  ) {
+    return 'Falta aplicar la migración SQL 0009 en Supabase para activar amigos del grupo y ánimos in-app.';
   }
 
   return rawMessage;
@@ -464,6 +479,130 @@ export async function cancelMyLeaderRequest(requestId?: string | null): Promise<
     return {
       error: mapGroupErrorMessage(
         err instanceof Error ? err.message : 'No se pudo cancelar tu solicitud.'
+      ),
+    };
+  }
+}
+
+/**
+ * Consulta la actividad básica de amigos del grupo (solo si leyeron hoy y su racha activa).
+ * Privacidad: nunca expone correos, días ausentes, notas SOAP ni peticiones de oración.
+ */
+export async function fetchGroupFriendsActivity(groupId: string): Promise<{
+  data: GroupFriendActivity[];
+  error: string | null;
+}> {
+  const todayIso = getLocalDateString();
+  try {
+    const { data, error } = await supabase.rpc('get_group_friends_activity', {
+      p_group_id: groupId,
+      p_reference_date: todayIso,
+    });
+
+    if (error) {
+      return { data: [], error: mapGroupErrorMessage(error.message) };
+    }
+
+    const rows = (data ?? []) as RawGroupFriendActivityRow[];
+    return {
+      data: rows.map(mapGroupFriendActivityRow),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      data: [],
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo cargar la actividad de tus amigos.'
+      ),
+    };
+  }
+}
+
+export async function sendGroupEncouragement(params: {
+  groupId: string;
+  recipientId: string;
+  message: string;
+}): Promise<{ error: string | null }> {
+  const trimmed = params.message.trim();
+  if (!trimmed) {
+    return { error: 'Escribe un breve mensaje de ánimo antes de enviar.' };
+  }
+  if (trimmed.length > ENCOURAGEMENT_MAX_LENGTH) {
+    return {
+      error: `El mensaje de ánimo debe tener máximo ${ENCOURAGEMENT_MAX_LENGTH} caracteres.`,
+    };
+  }
+
+  try {
+    const { error } = await supabase.rpc('send_group_encouragement', {
+      p_group_id: params.groupId,
+      p_recipient_id: params.recipientId,
+      p_message: trimmed,
+      p_reference_date: getLocalDateString(),
+    });
+
+    if (error) {
+      return { error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { error: null };
+  } catch (err) {
+    return {
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudo enviar el ánimo.'
+      ),
+    };
+  }
+}
+
+export async function fetchMyUnreadEncouragements(limit = 10): Promise<{
+  data: GroupEncouragementItem[];
+  error: string | null;
+}> {
+  try {
+    const { data, error } = await supabase.rpc('get_my_unread_encouragements', {
+      p_limit: limit,
+    });
+
+    if (error) {
+      if (error.code === 'PGRST202' || error.message.toLowerCase().includes('get_my_unread_encouragements')) {
+        return { data: [], error: null };
+      }
+      return { data: [], error: mapGroupErrorMessage(error.message) };
+    }
+
+    const rows = (data ?? []) as RawGroupEncouragementRow[];
+    return {
+      data: rows.map(mapGroupEncouragementRow),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      data: [],
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudieron cargar tus ánimos recibidos.'
+      ),
+    };
+  }
+}
+
+export async function markGroupEncouragementsRead(ids?: string[]): Promise<{
+  error: string | null;
+}> {
+  try {
+    const { error } = await supabase.rpc('mark_group_encouragements_read', {
+      p_ids: ids && ids.length > 0 ? ids : null,
+    });
+
+    if (error) {
+      return { error: mapGroupErrorMessage(error.message) };
+    }
+
+    return { error: null };
+  } catch (err) {
+    return {
+      error: mapGroupErrorMessage(
+        err instanceof Error ? err.message : 'No se pudieron marcar los ánimos como leídos.'
       ),
     };
   }

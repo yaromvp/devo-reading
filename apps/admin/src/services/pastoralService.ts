@@ -2,6 +2,7 @@ import {
   calculateGroupPastoralMetrics,
   calculatePastoralDashboardOverview,
   cleanOptionalText,
+  ENCOURAGEMENT_MAX_LENGTH,
   getLocalDateString,
   mapPastoralSummaryRow,
   type DailyLog,
@@ -554,6 +555,46 @@ export async function fetchMemberReadingDetail(memberUserId: string): Promise<{
     return {
       data: { logs: [], enrollments: [], planTitlesById: {} },
       error: getUnknownErrorMessage(err, 'No se pudo cargar el detalle de lectura del miembro.'),
+    };
+  }
+}
+
+export async function sendGroupEncouragement(params: {
+  groupId: string;
+  recipientId: string;
+  message: string;
+}): Promise<{ error: string | null }> {
+  const trimmed = params.message.trim();
+  if (!trimmed) {
+    return { error: 'Escribe un breve mensaje de ánimo antes de enviar.' };
+  }
+  if (trimmed.length > ENCOURAGEMENT_MAX_LENGTH) {
+    return {
+      error: `El mensaje de ánimo debe tener máximo ${ENCOURAGEMENT_MAX_LENGTH} caracteres.`,
+    };
+  }
+
+  try {
+    const { error } = await supabase.rpc('send_group_encouragement', {
+      p_group_id: params.groupId,
+      p_recipient_id: params.recipientId,
+      p_message: trimmed,
+      p_reference_date: getLocalDateString(),
+    });
+
+    if (error) {
+      if (error.code === 'PGRST202' || error.message.toLowerCase().includes('send_group_encouragement')) {
+        return {
+          error: 'Falta aplicar la migración SQL 0009 en Supabase para enviar ánimos dentro de la app.',
+        };
+      }
+      return { error: mapAdminError(error.message) };
+    }
+
+    return { error: null };
+  } catch (err) {
+    return {
+      error: getUnknownErrorMessage(err, 'No se pudo enviar el ánimo en la app.'),
     };
   }
 }

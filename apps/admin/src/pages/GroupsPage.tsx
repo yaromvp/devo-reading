@@ -651,6 +651,17 @@ export function GroupsPage({
                               <span className={`badge ${statusMeta.className}`}>
                                 {statusMeta.label}
                               </span>
+                              {member.hasReadToday ? (
+                                <span className="badge badge-success">
+                                  <span aria-hidden="true">✓</span> Leyó hoy
+                                </span>
+                              ) : null}
+                              {member.currentStreak >= 1 ? (
+                                <span className="badge badge-streak tabular-nums">
+                                  <span aria-hidden="true">🔥</span> {member.currentStreak}{' '}
+                                  {member.currentStreak === 1 ? 'día' : 'días'}
+                                </span>
+                              ) : null}
                               <span className="badge badge-neutral">
                                 {member.activePlanTitle ?? 'Lectura libre'}
                               </span>
@@ -749,6 +760,7 @@ export function GroupsPage({
 
       <EncouragementModal
         member={encourageMember}
+        groupId={selectedGroup?.id ?? null}
         groupName={selectedGroup?.name ?? ''}
         onClose={() => setEncourageMember(null)}
       />
