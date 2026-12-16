@@ -684,7 +684,7 @@ test('exportJournal: HTML XSS escaping, invalid todayIso fallback, filename sani
   assert.equal(janPrev.startDate, '2025-12-01');
   assert.equal(janPrev.endDate, '2025-12-31');
 
-  assert.equal(buildExportFilename('../../etc/passwd', 'pdf'), 'reading-devo-diario-etc-passwd.pdf');
+  assert.equal(buildExportFilename('../../etc/passwd', 'pdf'), 'lumbrera-diario-etc-passwd.pdf');
 
   const dataset = filterExportDataset({
     notes: [

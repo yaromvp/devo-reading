@@ -13,6 +13,7 @@ import {
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { LumbreraLogo } from '@/components/ui/LumbreraLogo';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { OfflineProvider } from '@/context/OfflineContext';
@@ -126,7 +127,8 @@ function RootNavigator() {
 
       {(loading || isRedirecting || !hydrated) && (
         <View style={[StyleSheet.absoluteFill, styles.loadingOverlay]}>
-          <Text style={styles.brand}>Reading Devo</Text>
+          <LumbreraLogo size={72} />
+          <Text style={styles.brand}>Lumbrera</Text>
           <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       )}

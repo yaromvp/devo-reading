@@ -485,7 +485,7 @@ export function buildInviteShareMessage(params: {
   groupName: string;
   inviteCode: string;
 }): string {
-  return `Te invito a unirte a nuestro grupo de discipulado "${params.groupName}" en Reading Devo.\n\nCódigo de invitación: ${params.inviteCode}\n\nIngresa a la app → pestaña Perfil → Grupos de Discipulado y escribe este código. (Tus notas devocionales y oraciones siempre serán 100% privadas).`;
+  return `Te invito a unirte a nuestro grupo de discipulado "${params.groupName}" en Lumbrera.\n\nCódigo de invitación: ${params.inviteCode}\n\nIngresa a la app → pestaña Perfil → Grupos de Discipulado y escribe este código. (Tus notas devocionales y oraciones siempre serán 100% privadas).`;
 }
 
 /**

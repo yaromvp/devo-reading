@@ -519,6 +519,11 @@
   }
 
   .sidebar {
+    position: sticky;
+    inset-block-start: 0;
+    block-size: 100vh;
+    block-size: 100dvh;
+    overflow-y: auto;
     inline-size: 16.5rem;
     flex-shrink: 0;
     background: var(--sidebar-bg);
@@ -533,6 +538,7 @@
   .sidebar-top {
     display: flex;
     flex-direction: column;
+    min-block-size: 0;
   }
 
   .brand {
@@ -591,6 +597,7 @@
   }
 
   .sidebar-footer {
+    flex-shrink: 0;
     border-block-start: 1px solid rgb(255 255 255 / 0.18);
     padding-block-start: 1rem;
     display: flex;
@@ -716,6 +723,9 @@
     }
 
     .sidebar {
+      position: static;
+      block-size: auto;
+      overflow-y: visible;
       inline-size: 100%;
       padding: 1rem;
     }
@@ -3243,6 +3253,8 @@
   /* Split-screen Login Pastoral */
   .auth-split {
     min-block-size: 100dvh;
+    block-size: 100dvh;
+    overflow: hidden;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     background: var(--bg);
@@ -3251,11 +3263,12 @@
   .auth-hero-pane {
     background: linear-gradient(155deg, #0d5438 0%, #0a3c28 100%);
     color: #f4fbf7;
-    padding: clamp(2rem, 4vw, 3.5rem);
+    padding: clamp(1.1rem, 2.6dvh, 2.5rem) clamp(1.5rem, 3.5vw, 3rem);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 2rem;
+    gap: clamp(0.75rem, 2dvh, 1.5rem);
+    min-block-size: 0;
   }
 
   .auth-hero-brand {
@@ -3279,7 +3292,7 @@
   .auth-hero-illustration {
     display: grid;
     place-items: center;
-    padding-block: 1rem;
+    padding-block: clamp(0.25rem, 1dvh, 0.75rem);
     inline-size: 100%;
   }
 
@@ -3287,26 +3300,56 @@
     display: block;
   }
 
+  .auth-hero-emblem {
+    position: relative;
+    inline-size: clamp(138px, 22dvh, 182px);
+    block-size: clamp(138px, 22dvh, 182px);
+    display: grid;
+    place-items: center;
+  }
+
+  .auth-hero-orbit {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .auth-hero-emblem-icon {
+    position: relative;
+    z-index: 1;
+    inline-size: 68%;
+    block-size: 68%;
+    display: grid;
+    place-items: center;
+  }
+
+  .auth-hero-emblem-icon svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
   .auth-hero-headline {
-    font-size: clamp(1.75rem, 2.8vw, 2.45rem);
+    font-size: clamp(1.35rem, min(2.4vw, 3.6dvh), 2.2rem);
     line-height: 1.15;
-    max-inline-size: 18ch;
+    max-inline-size: 19ch;
     color: #ffffff;
+    margin-block-start: clamp(0.6rem, 1.6dvh, 1.25rem);
   }
 
   .auth-feature-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-block-start: 1.25rem;
+    gap: 0.5rem;
+    margin-block-start: clamp(0.7rem, 1.6dvh, 1.15rem);
   }
 
   .auth-feature-pill {
     background: rgb(255 255 255 / 0.11);
     border: 1px solid rgb(255 255 255 / 0.16);
     border-radius: 999px;
-    padding: 0.42rem 0.9rem;
-    font-size: 0.82rem;
+    padding: 0.36rem 0.82rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: #eef9f3;
   }
@@ -3315,8 +3358,9 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: clamp(1.5rem, 3vw, 2.5rem);
+    padding: clamp(1.1rem, 2.4dvh, 2rem) clamp(1.25rem, 3vw, 2.5rem);
     background: var(--bg);
+    min-block-size: 0;
   }
 
   .auth-form-top {
@@ -3327,14 +3371,21 @@
   .auth-form-center {
     display: grid;
     place-items: center;
-    padding-block: 1.5rem;
+    padding-block: clamp(0.35rem, 1.2dvh, 1rem);
   }
 
   .auth-form-pane .auth-card {
-    inline-size: min(100%, 27rem);
+    inline-size: min(100%, 26.5rem);
     border-radius: 22px;
-    padding: 2rem;
+    padding: clamp(1.25rem, 2.6dvh, 1.85rem);
     box-shadow: var(--shadow-card);
+  }
+
+  @media (max-width: 860px), (max-height: 560px) {
+    .auth-split {
+      block-size: auto;
+      overflow: visible;
+    }
   }
 
   .auth-privacy-note {

@@ -113,13 +113,13 @@ export function PlanImportModal({
   function handleDownloadTemplate() {
     if (format === 'csv') {
       downloadTextFile(
-        'plantilla-plan-reading-devo.csv',
+        'plantilla-plan-lumbrera.csv',
         SAMPLE_PLAN_CSV,
         'text/csv;charset=utf-8'
       );
     } else {
       downloadTextFile(
-        'plantilla-plan-reading-devo.json',
+        'plantilla-plan-lumbrera.json',
         SAMPLE_PLAN_JSON,
         'application/json;charset=utf-8'
       );

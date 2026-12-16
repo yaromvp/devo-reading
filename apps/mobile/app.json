@@ -1,11 +1,17 @@
 {
   "expo": {
-    "name": "Reading Devo",
+    "name": "Lumbrera",
     "slug": "reading-devo",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
     "scheme": "readingdevo",
     "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/images/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FBF9F4"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.readingdevo.app",
@@ -17,7 +23,14 @@
     },
     "android": {
       "package": "com.readingdevo.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#FBF9F4"
+      },
       "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -31,7 +44,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Reading Devo necesita acceso a tu galería para elegir tu foto de perfil."
+          "photosPermission": "Lumbrera necesita acceso a tu galería para elegir tu foto de perfil."
         }
       ],
       "./plugins/withYapeAndroidQueries"

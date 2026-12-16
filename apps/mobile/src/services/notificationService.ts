@@ -243,7 +243,7 @@ export async function sendTestReadingNotification(): Promise<ReminderScheduleRes
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Reading Devo — Recordatorio activo',
+        title: 'Lumbrera — Recordatorio activo',
         body: '¡Listo! Así llegará tu recordatorio diario para tu tiempo devocional.',
         sound: true,
         data: {

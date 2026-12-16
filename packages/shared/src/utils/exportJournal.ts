@@ -219,7 +219,7 @@ export function buildExportFilename(
     .replace(/[^a-z0-9-_]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
-  return `reading-devo-diario-${safeSlug || 'respaldo'}.${ext}`;
+  return `lumbrera-diario-${safeSlug || 'respaldo'}.${ext}`;
 }
 
 /**
@@ -233,7 +233,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
 
   const generatedDateIso = extractLocalDateIso(dataset.generatedAtIso) ?? dataset.generatedAtIso;
 
-  lines.push('# Diario Espiritual — Reading Devo');
+  lines.push('# Diario Espiritual — Lumbrera');
   lines.push('');
   lines.push(`- **Usuario:** ${dataset.userName}`);
   lines.push(`- **Período:** ${dataset.periodLabel}`);
@@ -368,7 +368,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
     }
   }
 
-  lines.push('_Documento privado generado desde Reading Devo._');
+  lines.push('_Documento privado generado desde Lumbrera._');
   return lines.join('\n').replace(/\r\n?/g, '\n');
 }
 
@@ -682,7 +682,7 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
 </head>
 <body>
   <header class="cover">
-    <div class="brand">Reading Devo · Respaldo Personal Privado</div>
+    <div class="brand">Lumbrera · Respaldo Personal Privado</div>
     <h1>Diario Espiritual</h1>
     <p class="subtitle">${escapeHtml(dataset.userName)} · ${escapeHtml(dataset.periodLabel)}</p>
     <div class="meta-grid">
@@ -719,7 +719,7 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
   }
 
   <footer class="footer">
-    Documento estrictamente privado generado localmente desde Reading Devo.
+    Documento estrictamente privado generado localmente desde Lumbrera.
   </footer>
 </body>
 </html>`;

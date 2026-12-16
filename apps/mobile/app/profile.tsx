@@ -202,7 +202,7 @@ export default function ProfileScreen() {
 
     confirmAction({
       title: 'Cerrar sesión',
-      message: `¿Deseas cerrar tu sesión en Reading Devo?${pendingWarning}`,
+      message: `¿Deseas cerrar tu sesión en Lumbrera?${pendingWarning}`,
       confirmLabel: 'Cerrar sesión',
       destructive: true,
       onConfirm: async () => {

@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { LumbreraIcon } from '../components/ui/LumbreraIcon';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { useAdminAuth } from '../context/AuthContext';
 
@@ -39,25 +40,34 @@ export function LoginPage() {
     <main className="auth-split">
       <section className="auth-hero-pane" aria-label="Presentación del Panel Pastoral">
         <div className="auth-hero-brand">
-          <span aria-hidden="true">📖</span>
-          <span>Reading Devo</span>
+          <LumbreraIcon size={30} />
+          <span>Lumbrera</span>
           <span className="auth-hero-pill">Panel Pastoral</span>
         </div>
 
         <div>
           <div className="auth-hero-illustration" aria-hidden="true">
-            <svg width="210" height="150" viewBox="0 0 210 150" fill="none">
-              <circle cx="105" cy="75" r="56" stroke="#F7C45F" strokeWidth="2.5" strokeDasharray="70 16" />
-              <circle cx="105" cy="75" r="38" fill="rgba(255,255,255,0.08)" />
-              <circle cx="105" cy="19" r="5" fill="#F7C45F" />
-              <circle cx="152" cy="48" r="4.5" fill="#FFFFFF" />
-              <circle cx="58" cy="48" r="4.5" fill="#FFFFFF" />
-              <circle cx="152" cy="102" r="4.5" fill="#FFFFFF" />
-              <circle cx="58" cy="102" r="4.5" fill="#F7C45F" />
-              <path d="M72 60 Q88 55 105 64 V98 Q88 90 72 95 Z" fill="#FFFDF8" stroke="#F7C45F" strokeWidth="2" />
-              <path d="M138 60 Q122 55 105 64 V98 Q122 90 138 95 Z" fill="#FFFDF8" stroke="#F7C45F" strokeWidth="2" />
-              <path d="M90 52 A15 15 0 0 1 120 52" stroke="#F7C45F" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <div className="auth-hero-emblem">
+              <svg className="auth-hero-orbit" viewBox="0 0 190 190" fill="none">
+                <circle
+                  cx="95"
+                  cy="95"
+                  r="82"
+                  stroke="#F7C45F"
+                  strokeWidth="2.4"
+                  strokeDasharray="96 22"
+                  opacity="0.88"
+                />
+                <circle cx="95" cy="13" r="5.5" fill="#F7C45F" />
+                <circle cx="166" cy="54" r="4.5" fill="#FFFFFF" />
+                <circle cx="24" cy="54" r="4.5" fill="#FFFFFF" />
+                <circle cx="166" cy="136" r="4.5" fill="#FFFFFF" />
+                <circle cx="24" cy="136" r="5" fill="#F7C45F" />
+              </svg>
+              <div className="auth-hero-emblem-icon">
+                <LumbreraIcon size={126} variant="bare" tone="dark" />
+              </div>
+            </div>
           </div>
 
           <h1 className="auth-hero-headline mt-lg">
@@ -72,7 +82,7 @@ export function LoginPage() {
         </div>
 
         <p style={{ fontSize: '0.8rem', opacity: 0.78 }}>
-          Reading Devo · Acompañamiento espiritual devocional
+          Lumbrera · Caminamos juntos en la Palabra, cada día.
         </p>
       </section>
 
@@ -169,7 +179,7 @@ export function LoginPage() {
         </div>
 
         <p className="muted text-center" style={{ fontSize: '0.8rem' }}>
-          ¿Necesitas acceso de líder? Solicítalo desde tu perfil en la app móvil de Reading Devo.
+          ¿Necesitas acceso de líder? Solicítalo desde tu perfil en la app móvil de Lumbrera.
         </p>
       </section>
     </main>
@@ -192,8 +202,9 @@ export function UnauthorizedAccessView() {
   return (
     <main className="auth-shell">
       <div className="auth-card">
-        <div className="auth-brand">
-          <span aria-hidden="true">📖</span> Reading Devo
+        <div className="auth-brand" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <LumbreraIcon size={26} />
+          <span>Lumbrera</span>
         </div>
         <h1 className="auth-title">Acceso restringido</h1>
         <p className="muted">

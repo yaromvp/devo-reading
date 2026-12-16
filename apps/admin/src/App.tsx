@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { LumbreraIcon } from './components/ui/LumbreraIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { getInitials } from './components/ui/PastoralCharts';
 import { useAdminAuth } from './context/AuthContext';
@@ -27,10 +28,10 @@ const ROLE_LABELS = {
 } as const;
 
 const TAB_TITLES: Record<Tab, string> = {
-  dashboard: 'Resumen Pastoral | Reading Devo',
-  groups: 'Grupos y Discipulado | Reading Devo',
-  plans: 'Catálogo de Planes (CMS) | Reading Devo',
-  leaders: 'Líderes y Solicitudes | Reading Devo',
+  dashboard: 'Resumen Pastoral | Lumbrera',
+  groups: 'Grupos y Discipulado | Lumbrera',
+  plans: 'Catálogo de Planes (CMS) | Lumbrera',
+  leaders: 'Líderes y Solicitudes | Lumbrera',
 };
 
 export function App() {
@@ -74,19 +75,19 @@ export function App() {
 
   useEffect(() => {
     if (loading || (session && !profileResolved)) {
-      document.title = 'Cargando sesión | Reading Devo';
+      document.title = 'Cargando sesión | Lumbrera';
       return;
     }
     if (!session) {
-      document.title = 'Iniciar sesión — Panel Pastoral | Reading Devo';
+      document.title = 'Iniciar sesión — Panel Pastoral | Lumbrera';
       return;
     }
     if (profileError) {
-      document.title = 'Error de conexión | Reading Devo';
+      document.title = 'Error de conexión | Lumbrera';
       return;
     }
     if (!isAuthorized) {
-      document.title = 'Acceso restringido | Reading Devo';
+      document.title = 'Acceso restringido | Lumbrera';
       return;
     }
     document.title = TAB_TITLES[effectiveTab];
@@ -117,8 +118,9 @@ export function App() {
     return (
       <main className="auth-shell">
         <div className="auth-card text-center" role="status">
-          <div className="auth-brand">
-            <span aria-hidden="true">📖</span> Reading Devo
+          <div className="auth-brand" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <LumbreraIcon size={26} />
+            <span>Lumbrera</span>
           </div>
           <p className="muted">Cargando sesión pastoral...</p>
         </div>
@@ -134,8 +136,9 @@ export function App() {
     return (
       <main className="auth-shell">
         <div className="auth-card">
-          <div className="auth-brand">
-            <span aria-hidden="true">📖</span> Reading Devo
+          <div className="auth-brand" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <LumbreraIcon size={26} />
+            <span>Lumbrera</span>
           </div>
           <h1 className="auth-title">No se pudo verificar tu perfil</h1>
           <p className="muted">
@@ -181,14 +184,9 @@ export function App() {
         <div className="sidebar-top">
           <div className="brand-row">
             <div className="brand-left">
-              <div className="brand-icon-box" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
-                  <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
-                </svg>
-              </div>
+              <LumbreraIcon size={36} />
               <div>
-                <div className="brand">Reading Devo</div>
+                <div className="brand">Lumbrera</div>
                 <div className="brand-sub">Panel Pastoral</div>
               </div>
             </div>

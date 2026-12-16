@@ -25,7 +25,7 @@ export function DonationCard({ onPress }: DonationCardProps) {
       </View>
 
       <Text style={styles.hint}>
-        Reading Devo es gratuito para toda la comunidad. Si esta app bendice tu lectura diaria,
+        Lumbrera es gratuito para toda la comunidad. Si esta app bendice tu lectura diaria,
         puedes hacer una donación voluntaria por Yape para ayudarnos a seguir mejorándola.
       </Text>
 
