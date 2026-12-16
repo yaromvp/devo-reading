@@ -8,12 +8,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
+  ACTIVE_BIBLE_TRANSLATIONS,
   BIBLE_BOOK_MAP,
   BIBLE_BOOKS,
   buildDailyLogSignature,
@@ -50,6 +51,7 @@ import {
   saveBibleReaderPreferences,
   type BibleReaderPreferences,
 } from '@/services/bibleReaderService';
+import { getOfflineBibleStatuses } from '@/services/offlineBibleService';
 import {
   completePlanChapter,
   fetchActivePlansWithCurrentDay,
@@ -85,9 +87,10 @@ interface ReaderBanner {
  * - Permite marcar el capítulo como leído (plan o lectura libre) alimentando `daily_logs`, Calendario y Biblia.
  */
 export default function BibleReaderScreen() {
-  const { user, profile } = useAuth();
+  const { user, profile, updateProfile } = useAuth();
   const { syncVersion } = useOffline();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -214,6 +217,10 @@ export default function BibleReaderScreen() {
 
   // Modales del lector
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [translationMenuVisible, setTranslationMenuVisible] = useState(false);
+  const [offlineTranslationCodes, setOfflineTranslationCodes] = useState<Set<string>>(
+    () => new Set(['RVR1960'])
+  );
   const [bookPickerVisible, setBookPickerVisible] = useState(false);
   const [chapterPickerVisible, setChapterPickerVisible] = useState(false);
 
@@ -557,16 +564,37 @@ export default function BibleReaderScreen() {
     };
   }, [initialPlanContext?.planId, syncVersion, userId]);
 
-  function handleApplyReaderSettings(
-    nextPrefs: BibleReaderPreferences,
-    nextTranslation: ActiveBibleTranslationCode
-  ) {
+  useEffect(() => {
+    if (!translationMenuVisible) return;
+    let active = true;
+    void getOfflineBibleStatuses().then((statuses) => {
+      if (!active) return;
+      const ready = new Set<string>();
+      for (const s of statuses) {
+        if (s.availability !== 'not_downloaded') {
+          ready.add(s.translation.code);
+        }
+      }
+      setOfflineTranslationCodes(ready);
+    });
+    return () => {
+      active = false;
+    };
+  }, [translationMenuVisible]);
+
+  function handleSelectTranslation(nextTranslation: ActiveBibleTranslationCode) {
+    setTranslationMenuVisible(false);
+    if (nextTranslation === translationCode) return;
+    setFallbackNotice(null);
+    setTranslationCode(nextTranslation);
+    if (profile && profile.preferred_translation !== nextTranslation) {
+      void updateProfile({ preferred_translation: nextTranslation });
+    }
+  }
+
+  function handleApplyReaderSettings(nextPrefs: BibleReaderPreferences) {
     setPreferences(nextPrefs);
     void saveBibleReaderPreferences(nextPrefs);
-    if (nextTranslation !== translationCode) {
-      setFallbackNotice(null);
-      setTranslationCode(nextTranslation);
-    }
   }
 
   async function handleClearCache() {
@@ -984,11 +1012,14 @@ export default function BibleReaderScreen() {
                 backgroundColor: palette.background,
               },
             ]}
-            onPress={() => setSettingsVisible(true)}
+            onPress={() => setTranslationMenuVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Cambiar versión bíblica, actual ${translationCode}`}
           >
             <Text style={[styles.translationPillText, { color: palette.accent }]}>
               {translationCode}
             </Text>
+            <Ionicons name="chevron-down" size={12} color={palette.accent} />
           </Pressable>
 
           <Pressable
@@ -1089,7 +1120,7 @@ export default function BibleReaderScreen() {
                 styles.altTranslationBtn,
                 { borderColor: palette.border, backgroundColor: palette.surface },
               ]}
-              onPress={() => setSettingsVisible(true)}
+              onPress={() => setTranslationMenuVisible(true)}
             >
               <Text style={[styles.altTranslationBtnText, { color: palette.textPrimary }]}>
                 Cambiar traducción
@@ -1375,6 +1406,88 @@ export default function BibleReaderScreen() {
         </Pressable>
       </View>
 
+      {/* Dropdown rápido de versión bíblica */}
+      <Modal
+        visible={translationMenuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTranslationMenuVisible(false)}
+      >
+        <Pressable
+          style={styles.dropdownBackdrop}
+          onPress={() => setTranslationMenuVisible(false)}
+        >
+          <View
+            style={[
+              styles.dropdownMenu,
+              {
+                top: insets.top + 54,
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+              },
+            ]}
+          >
+            {ACTIVE_BIBLE_TRANSLATIONS.map((item, idx) => {
+              const selected = item.code === translationCode;
+              const isOffline = offlineTranslationCodes.has(item.code);
+              return (
+                <Pressable
+                  key={item.code}
+                  style={({ pressed }) => [
+                    styles.dropdownItem,
+                    idx > 0 && { borderTopWidth: 1, borderTopColor: palette.border },
+                    selected && { backgroundColor: palette.surfaceMuted },
+                    pressed && { opacity: 0.75 },
+                  ]}
+                  onPress={() => handleSelectTranslation(item.code)}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ selected }}
+                >
+                  <View style={styles.dropdownItemCopy}>
+                    <View style={styles.dropdownItemTopRow}>
+                      <Text
+                        style={[
+                          styles.dropdownItemCode,
+                          { color: selected ? palette.accent : palette.textPrimary },
+                        ]}
+                      >
+                        {item.shortName}
+                      </Text>
+                      {isOffline ? (
+                        <View
+                          style={[
+                            styles.dropdownOfflineBadge,
+                            { backgroundColor: palette.surfaceMuted },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.dropdownOfflineText,
+                              { color: palette.accent },
+                            ]}
+                          >
+                            Offline
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[styles.dropdownItemName, { color: palette.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {item.fullName}
+                    </Text>
+                  </View>
+                  {selected ? (
+                    <Ionicons name="checkmark" size={18} color={palette.accent} />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </Pressable>
+      </Modal>
+
       {/* Modal Ajustes del Lector */}
       <ReaderSettingsSheet
         visible={settingsVisible}
@@ -1509,6 +1622,9 @@ function createStyles(colors: ThemeColors) {
       gap: 6,
     },
     translationPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
       borderWidth: 1,
       borderRadius: 10,
       paddingHorizontal: 9,
@@ -1517,6 +1633,59 @@ function createStyles(colors: ThemeColors) {
     translationPillText: {
       fontSize: 12,
       fontWeight: '800',
+    },
+    dropdownBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.22)',
+    },
+    dropdownMenu: {
+      position: 'absolute',
+      right: 12,
+      width: 248,
+      borderRadius: 14,
+      borderWidth: 1,
+      overflow: 'hidden',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.16,
+      shadowRadius: 14,
+      elevation: 8,
+    },
+    dropdownItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      paddingHorizontal: 13,
+      paddingVertical: 10,
+    },
+    dropdownItemCopy: {
+      flex: 1,
+      gap: 1,
+    },
+    dropdownItemTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    dropdownItemCode: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    dropdownOfflineBadge: {
+      borderRadius: 999,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+    },
+    dropdownOfflineText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 9.5,
+      fontWeight: '700',
+    },
+    dropdownItemName: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 11.5,
     },
     aaBtn: {
       width: 36,

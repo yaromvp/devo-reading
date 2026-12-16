@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -13,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import {
   ACTIVE_BIBLE_TRANSLATIONS,
@@ -22,7 +22,10 @@ import {
 } from '@reading-devo/shared';
 import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { DiscipleshipGroupsSection } from '@/components/groups/DiscipleshipGroupsSection';
+import { OfflineBiblesCard } from '@/components/offline/OfflineBiblesCard';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { OfflineSyncCard } from '@/components/offline/OfflineSyncCard';
 import { DailyReminderCard } from '@/components/profile/DailyReminderCard';
 import { DonationCard } from '@/components/profile/DonationCard';
@@ -30,6 +33,7 @@ import { DonationModal } from '@/components/profile/DonationModal';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { removeUserAvatar, uploadUserAvatar } from '@/services/profileService';
 import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
 import { confirmAction, showAlertMessage } from '@/utils/confirmDialog';
@@ -58,6 +62,7 @@ export default function ProfileScreen() {
   const [fullName, setFullName] = useState('');
   const [preferredTranslation, setPreferredTranslation] = useState<string>('RVR1960');
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [groupsRefreshSignal, setGroupsRefreshSignal] = useState(0);
@@ -95,6 +100,71 @@ export default function ProfileScreen() {
       preferredTranslation !== (profile.preferred_translation || 'RVR1960')
     );
   }, [fullName, preferredTranslation, profile]);
+
+  async function handlePickAvatar() {
+    if (!user?.id || uploadingAvatar) return;
+
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setFeedback({
+        type: 'error',
+        text: 'Permite el acceso a tu galería para poder elegir una foto de perfil.',
+      });
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.75,
+      base64: true,
+    });
+
+    if (result.canceled || !result.assets?.[0]?.uri) {
+      return;
+    }
+
+    const asset = result.assets[0];
+    setFeedback(null);
+    setUploadingAvatar(true);
+    try {
+      const { error } = await uploadUserAvatar(
+        user.id,
+        asset.uri,
+        asset.mimeType,
+        asset.base64
+      );
+      if (error) {
+        setFeedback({ type: 'error', text: error });
+      } else {
+        await refreshProfile();
+        setGroupsRefreshSignal((prev) => prev + 1);
+        setFeedback({ type: 'success', text: 'Foto de perfil actualizada.' });
+      }
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    if (!user?.id || uploadingAvatar) return;
+
+    setFeedback(null);
+    setUploadingAvatar(true);
+    try {
+      const { error } = await removeUserAvatar(user.id);
+      if (error) {
+        setFeedback({ type: 'error', text: error });
+      } else {
+        await refreshProfile();
+        setGroupsRefreshSignal((prev) => prev + 1);
+        setFeedback({ type: 'success', text: 'Se quitó tu foto de perfil.' });
+      }
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
 
   async function handleSaveProfile() {
     const trimmedName = fullName.trim();
@@ -182,9 +252,17 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="Editar perfil y traducción"
           >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{getInitials(profile?.full_name, displayEmail)}</Text>
-            </View>
+            <UserAvatar
+              uri={profile?.avatar_url}
+              name={profile?.full_name}
+              fallbackText={displayEmail}
+              size={72}
+              backgroundColor={colors.primary}
+              textColor={colors.onPrimary}
+              borderColor={colors.surface}
+              borderWidth={4}
+              fontSize={24}
+            />
             <View style={styles.editBadge}>
               <Ionicons name="pencil" size={12} color={colors.textPrimary} />
             </View>
@@ -274,6 +352,9 @@ export default function ProfileScreen() {
       {/* Sincronización offline */}
       <OfflineSyncCard />
 
+      {/* Biblias disponibles sin conexión */}
+      <OfflineBiblesCard />
+
       {/* Exportar mi diario */}
       {user ? (
         <Pressable
@@ -324,10 +405,7 @@ export default function ProfileScreen() {
         animationType="slide"
         onRequestClose={() => setEditModalVisible(false)}
       >
-        <KeyboardAvoidingView
-          style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <ModalKeyboardView style={styles.modalBackdrop}>
           <Pressable
             style={styles.modalDismiss}
             onPress={() => !saving && setEditModalVisible(false)}
@@ -343,6 +421,53 @@ export default function ProfileScreen() {
               >
                 <Ionicons name="close" size={20} color={colors.textSecondary} />
               </Pressable>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.modalScrollBody}
+            >
+            <View style={styles.avatarEditorRow}>
+              <UserAvatar
+                uri={profile?.avatar_url}
+                name={fullName || profile?.full_name}
+                fallbackText={displayEmail}
+                size={64}
+                backgroundColor={colors.primary}
+                textColor={colors.onPrimary}
+                borderColor={colors.border}
+                borderWidth={2}
+                fontSize={22}
+              />
+              <View style={styles.avatarEditorActions}>
+                <Pressable
+                  style={[styles.avatarPickBtn, uploadingAvatar && styles.btnDisabled]}
+                  onPress={() => void handlePickAvatar()}
+                  disabled={uploadingAvatar || saving}
+                >
+                  {uploadingAvatar ? (
+                    <ActivityIndicator size="small" color={colors.primaryText} />
+                  ) : (
+                    <>
+                      <Ionicons name="image-outline" size={16} color={colors.primaryText} />
+                      <Text style={styles.avatarPickBtnText}>
+                        {profile?.avatar_url ? 'Cambiar foto' : 'Subir foto'}
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+                {profile?.avatar_url ? (
+                  <Pressable
+                    style={[styles.avatarRemoveBtn, uploadingAvatar && styles.btnDisabled]}
+                    onPress={() => void handleRemoveAvatar()}
+                    disabled={uploadingAvatar || saving}
+                  >
+                    <Ionicons name="trash-outline" size={15} color={colors.danger} />
+                    <Text style={styles.avatarRemoveBtnText}>Quitar</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
 
             <View style={styles.fieldGroup}>
@@ -436,8 +561,9 @@ export default function ProfileScreen() {
                 <Text style={styles.saveBtnText}>Guardar cambios</Text>
               )}
             </Pressable>
+            </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </ModalKeyboardView>
       </Modal>
 
       <JournalExportModal
@@ -690,6 +816,62 @@ function createStyles(colors: ThemeColors) {
       paddingTop: 10,
       paddingBottom: Platform.OS === 'ios' ? 30 : 20,
       gap: 14,
+      maxHeight: '90%',
+    },
+    modalScrollBody: {
+      gap: 14,
+      paddingBottom: 8,
+    },
+    avatarEditorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      backgroundColor: colors.background,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 12,
+    },
+    avatarEditorActions: {
+      flex: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: 8,
+    },
+    avatarPickBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primaryLight,
+      borderWidth: 1,
+      borderColor: colors.primaryBorder,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    avatarPickBtnText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryText,
+    },
+    avatarRemoveBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      borderRadius: 999,
+      paddingHorizontal: 11,
+      paddingVertical: 8,
+    },
+    avatarRemoveBtnText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: colors.danger,
     },
     handleBar: {
       alignSelf: 'center',

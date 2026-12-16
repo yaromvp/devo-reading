@@ -279,6 +279,18 @@ export function formatShortDateLabel(dateIso: string): string {
   return `${parts.day} ${month}`;
 }
 
+export function formatCompactDateLabel(dateIso: string): string {
+  const parts = parseIsoDateParts(dateIso);
+  if (!parts) return dateIso;
+  const jsDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+  const weekday = WEEKDAYS_FULL_ES[jsDay] ?? '';
+  const rawMonth = MONTHS_SHORT_ES[parts.month - 1] ?? '';
+  const month = rawMonth ? rawMonth.charAt(0).toUpperCase() + rawMonth.slice(1) : '';
+  const day = String(parts.day).padStart(2, '0');
+  const shortYear = String(parts.year).slice(-2);
+  return `${weekday} ${day}/${month}/${shortYear}`;
+}
+
 /**
  * Determina si un registro de lectura (de plan o libre) fue ingresado retroactivamente
  * mediante Modo Gracia (`created_at` posterior al cierre del día local `log_date`).

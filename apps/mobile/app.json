@@ -16,7 +16,8 @@
       }
     },
     "android": {
-      "package": "com.readingdevo.app"
+      "package": "com.readingdevo.app",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
       "expo-router",
@@ -27,6 +28,12 @@
         }
       ],
       "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Reading Devo necesita acceso a tu galería para elegir tu foto de perfil."
+        }
+      ],
       "./plugins/withYapeAndroidQueries"
     ],
     "extra": {

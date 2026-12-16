@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -22,6 +21,8 @@ import {
   fetchGroupFriendsActivity,
   sendGroupEncouragement,
 } from '@/services/groupService';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
@@ -163,10 +164,7 @@ export function GroupFriendsModal({ visible, group, onClose }: GroupFriendsModal
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <ModalKeyboardView style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
             {selectedFriend ? (
@@ -221,9 +219,16 @@ export function GroupFriendsModal({ visible, group, onClose }: GroupFriendsModal
             {selectedFriend ? (
               <View style={styles.composerWrap}>
                 <View style={styles.friendSummaryBar}>
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>{getInitials(selectedFriend.fullName)}</Text>
-                  </View>
+                  <UserAvatar
+                    uri={selectedFriend.avatarUrl}
+                    name={selectedFriend.fullName}
+                    size={42}
+                    backgroundColor={colors.surfaceMuted}
+                    textColor={colors.textPrimary}
+                    borderColor={colors.border}
+                    borderWidth={1}
+                    fontSize={14}
+                  />
                   <View style={styles.friendInfo}>
                     <Text style={styles.friendName}>{selectedFriend.fullName}</Text>
                     <View style={styles.pillsRow}>
@@ -417,21 +422,22 @@ export function GroupFriendsModal({ visible, group, onClose }: GroupFriendsModal
                   {friends.map((friend) => (
                     <View key={friend.userId} style={styles.friendCard}>
                       <View style={styles.friendTopRow}>
-                        <View
-                          style={[
-                            styles.avatar,
-                            friend.hasReadToday && styles.avatarActive,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.avatarText,
-                              friend.hasReadToday && styles.avatarTextActive,
-                            ]}
-                          >
-                            {getInitials(friend.fullName)}
-                          </Text>
-                        </View>
+                        <UserAvatar
+                          uri={friend.avatarUrl}
+                          name={friend.fullName}
+                          size={42}
+                          backgroundColor={
+                            friend.hasReadToday ? colors.primaryLight : colors.surfaceMuted
+                          }
+                          textColor={
+                            friend.hasReadToday ? colors.primaryText : colors.textPrimary
+                          }
+                          borderColor={
+                            friend.hasReadToday ? colors.primaryBorder : colors.border
+                          }
+                          borderWidth={friend.hasReadToday ? 1.5 : 1}
+                          fontSize={14}
+                        />
 
                         <View style={styles.friendInfo}>
                           <View style={styles.nameRow}>
@@ -527,7 +533,7 @@ export function GroupFriendsModal({ visible, group, onClose }: GroupFriendsModal
             )}
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </ModalKeyboardView>
     </Modal>
   );
 }

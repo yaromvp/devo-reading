@@ -13,3 +13,5 @@ export * from './utils/prayer';
 export * from './utils/offline';
 export * from './utils/bibleReader';
 export * from './utils/exportJournal';
+export * from './utils/freeReadingTarget';
+export * from './utils/offlineBiblePack';

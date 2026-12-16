@@ -2,10 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  ACTIVE_BIBLE_TRANSLATIONS,
-  type ActiveBibleTranslationCode,
-} from '@reading-devo/shared';
+import type { ActiveBibleTranslationCode } from '@reading-devo/shared';
 import {
   READER_FONT_FAMILIES,
   READER_FONT_METRICS,
@@ -24,10 +21,7 @@ interface ReaderSettingsSheetProps {
   currentTranslation: ActiveBibleTranslationCode;
   cachedChaptersCount: number;
   onClose: () => void;
-  onApply: (
-    nextPreferences: BibleReaderPreferences,
-    nextTranslation: ActiveBibleTranslationCode
-  ) => void;
+  onApply: (nextPreferences: BibleReaderPreferences) => void;
   onClearCache: () => void;
 }
 
@@ -48,24 +42,20 @@ export function ReaderSettingsSheet({
   const styles = useThemedStyles(createStyles);
 
   const [draftPreferences, setDraftPreferences] = useState<BibleReaderPreferences>(preferences);
-  const [draftTranslation, setDraftTranslation] =
-    useState<ActiveBibleTranslationCode>(currentTranslation);
 
   // Reiniciar el borrador cada vez que se abre el panel
   useEffect(() => {
     if (!visible) return;
     setDraftPreferences(preferences);
-    setDraftTranslation(currentTranslation);
-  }, [currentTranslation, preferences, visible]);
+  }, [preferences, visible]);
 
   const hasChanges = useMemo(
     () =>
-      draftTranslation !== currentTranslation ||
       draftPreferences.fontSize !== preferences.fontSize ||
       draftPreferences.fontFamily !== preferences.fontFamily ||
       draftPreferences.theme !== preferences.theme ||
       draftPreferences.showVerseNumbers !== preferences.showVerseNumbers,
-    [currentTranslation, draftPreferences, draftTranslation, preferences]
+    [draftPreferences, preferences]
   );
 
   const previewTheme = READER_THEMES[draftPreferences.theme];
@@ -73,7 +63,7 @@ export function ReaderSettingsSheet({
   const previewFontFamily = READER_FONT_FAMILIES[draftPreferences.fontFamily].fontFamily;
 
   function handleConfirmApply() {
-    onApply(draftPreferences, draftTranslation);
+    onApply(draftPreferences);
     onClose();
   }
 
@@ -115,7 +105,7 @@ export function ReaderSettingsSheet({
           >
             <View style={styles.previewHeaderRow}>
               <Text style={[styles.previewBadge, { color: previewTheme.textSecondary }]}>
-                Vista previa · Salmos 23:1 ({draftTranslation})
+                Vista previa · Salmos 23:1 ({currentTranslation})
               </Text>
               <Text style={[styles.previewBadge, { color: previewTheme.accent }]}>
                 {READER_FONT_FAMILIES[draftPreferences.fontFamily].label} ·{' '}
@@ -287,50 +277,6 @@ export function ReaderSettingsSheet({
                   draftPreferences.showVerseNumbers ? colors.primary : colors.switchThumbInactive
                 }
               />
-            </View>
-          </View>
-
-          {/* Traducciones activas */}
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Traducción bíblica</Text>
-            <View style={styles.translationsList}>
-              {ACTIVE_BIBLE_TRANSLATIONS.map((item) => {
-                const selected = item.code === draftTranslation;
-                return (
-                  <Pressable
-                    key={item.code}
-                    style={[
-                      styles.translationRow,
-                      selected && styles.translationRowSelected,
-                    ]}
-                    onPress={() => setDraftTranslation(item.code)}
-                  >
-                    <View style={styles.translationLeft}>
-                      <View style={styles.translationTopLine}>
-                        <Text
-                          style={[
-                            styles.translationCode,
-                            selected && styles.translationCodeSelected,
-                          ]}
-                        >
-                          {item.shortName}
-                        </Text>
-                        {item.isOpenLicense ? (
-                          <View style={styles.openBadge}>
-                            <Text style={styles.openBadgeText}>Licencia abierta</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      <Text style={styles.translationName}>{item.fullName}</Text>
-                    </View>
-                    {selected ? (
-                      <Ionicons name="checkmark-circle" size={20} color={colors.primaryText} />
-                    ) : (
-                      <Ionicons name="ellipse-outline" size={19} color={colors.border} />
-                    )}
-                  </Pressable>
-                );
-              })}
             </View>
           </View>
 

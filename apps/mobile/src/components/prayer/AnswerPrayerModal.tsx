@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -12,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import {
   addDaysToDateString,
   formatLongDateLabel,
@@ -138,10 +138,7 @@ export function AnswerPrayerModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <ModalKeyboardView style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.headerRow}>
             <View style={styles.titleRow}>
@@ -338,7 +335,7 @@ export function AnswerPrayerModal({
             </Pressable>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </ModalKeyboardView>
     </Modal>
   );
 }

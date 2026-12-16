@@ -25,6 +25,7 @@ export const ENCOURAGEMENT_MAX_LENGTH = 280;
 export interface RawGroupFriendActivityRow {
   user_id: string;
   full_name: string | null;
+  avatar_url?: string | null;
   is_leader: boolean | null;
   is_me: boolean | null;
   has_read_today: boolean | null;
@@ -54,6 +55,7 @@ export interface RawPastoralSummaryRow {
   user_id: string;
   full_name: string | null;
   email?: string | null;
+  avatar_url?: string | null;
   joined_at?: string | null;
   chapters_last_7_days: number | string | null;
   chapters_last_30_days: number | string | null;
@@ -186,6 +188,7 @@ export function mapPastoralSummaryRow(
     userId: row.user_id,
     fullName: row.full_name?.trim() || 'Miembro sin nombre',
     email: row.email ?? null,
+    avatarUrl: row.avatar_url?.trim() || null,
     joinedAt: row.joined_at ?? null,
     chaptersLast7Days,
     chaptersLast30Days,
@@ -208,6 +211,7 @@ export function mapGroupFriendActivityRow(row: RawGroupFriendActivityRow): Group
   return {
     userId: row.user_id,
     fullName: row.full_name?.trim() || 'Miembro del grupo',
+    avatarUrl: row.avatar_url?.trim() || null,
     isLeader: Boolean(row.is_leader),
     isMe: Boolean(row.is_me),
     hasReadToday: Boolean(row.has_read_today),

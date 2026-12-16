@@ -12,6 +12,7 @@ import {
   type HelloAoChapterPayload,
 } from '@reading-devo/shared';
 import { getGlobalOnlineState } from '@/offline/networkErrors';
+import { readChapterFromOfflineBible } from '@/services/offlineBibleService';
 
 const CACHE_INDEX_KEY = 'rd:v1:bible_reader:index';
 const CACHE_ITEM_PREFIX = 'rd:v1:bible_reader:ch:';
@@ -447,6 +448,34 @@ export async function fetchBibleChapter(
   const cacheKey = buildChapterCacheKey(translation.code, book.code, params.chapter);
 
   if (!params.forceRefresh) {
+    const inMemory = memoryCache.get(cacheKey);
+    if (inMemory) {
+      return {
+        data: inMemory,
+        resolvedTranslation: translation,
+        fallbackNotice,
+        fromCache: true,
+        error: null,
+      };
+    }
+
+    // Prioridad 1: Biblia empaquetada (RVR1960) o versión descargada en disco
+    const offlinePackChapter = await readChapterFromOfflineBible(
+      translation,
+      book.code,
+      params.chapter
+    );
+    if (offlinePackChapter) {
+      memoryCache.set(cacheKey, offlinePackChapter);
+      return {
+        data: offlinePackChapter,
+        resolvedTranslation: translation,
+        fallbackNotice,
+        fromCache: true,
+        error: null,
+      };
+    }
+
     const cached = await readChapterFromCache(cacheKey);
     if (cached) {
       void touchCacheIndex(cacheKey);

@@ -20,8 +20,8 @@ import {
   calculateActiveStreakStatus,
   expandPlanPortionChapters,
   formatChapterNumbersSummary,
+  formatCompactDateLabel,
   formatDailyLogLabel,
-  formatLongDateLabel,
   formatVerseRangeSuffix,
   getChapterVerseCount,
   getLocalDateString,
@@ -74,10 +74,12 @@ import {
   uncompletePlanChapter,
 } from '@/services/planService';
 import {
+  computeNextFreeReadingTarget,
   deleteDailyLog,
   deleteDevotionalNote,
   fetchChapterVerseCoverage,
   fetchDailyLogsByDate,
+  fetchLatestFreeReadingLog,
   fetchRecentDevotionalNotes,
   logFreeReadingRange,
   saveDevotionalNote,
@@ -118,6 +120,7 @@ export default function DailyScreen() {
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const soapSectionYRef = useRef<number>(0);
   const hasUserSelectedModeRef = useRef(false);
+  const hasUserPickedFreePassageRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
   const requestSeqRef = useRef(0);
   const consumedSoapPrefillRef = useRef<string | null>(null);
@@ -252,15 +255,26 @@ export default function DailyScreen() {
 
       try {
         const todayDate = getLocalDateString();
-        const [logsRes, notesRes, plansRes, streakDatesRes, encouragementsRes] = await Promise.all([
-          fetchDailyLogsByDate(userId, todayDate),
-          fetchRecentDevotionalNotes(userId, 15),
-          fetchActivePlansWithCurrentDay(userId),
-          fetchUserReadingDatesForStreak(userId),
-          fetchMyUnreadEncouragements(10),
-        ]);
+        const [logsRes, notesRes, plansRes, streakDatesRes, encouragementsRes, latestFreeRes] =
+          await Promise.all([
+            fetchDailyLogsByDate(userId, todayDate),
+            fetchRecentDevotionalNotes(userId, 15),
+            fetchActivePlansWithCurrentDay(userId),
+            fetchUserReadingDatesForStreak(userId),
+            fetchMyUnreadEncouragements(10),
+            fetchLatestFreeReadingLog(userId),
+          ]);
 
         if (seq !== requestSeqRef.current) return;
+
+        if (!latestFreeRes.error && !hasUserPickedFreePassageRef.current) {
+          const nextTarget = computeNextFreeReadingTarget(latestFreeRes.data);
+          setSelectedBook(nextTarget.book);
+          setStartChapter(nextTarget.chapter);
+          setEndChapter(null);
+          setStartVerse(null);
+          setEndVerse(null);
+        }
 
         if (!encouragementsRes.error) {
           setUnreadEncouragements(encouragementsRes.data);
@@ -570,6 +584,7 @@ export default function DailyScreen() {
 
   function handleSelectBook(book: BibleBook) {
     if (bookPickerTarget === 'reading') {
+      hasUserPickedFreePassageRef.current = true;
       setSelectedBook(book);
       setReadingFeedback(null);
       setStartVerse(null);
@@ -600,6 +615,7 @@ export default function DailyScreen() {
   }
 
   function handleApplyChapterRange(nextStart: number, nextEnd: number | null) {
+    hasUserPickedFreePassageRef.current = true;
     const clampedStart = Math.min(selectedBook.chapters, Math.max(1, nextStart));
     const clampedEnd =
       nextEnd !== null && nextEnd > clampedStart
@@ -782,6 +798,19 @@ export default function DailyScreen() {
       setLinkedBook(selectedBook);
       setLinkedChapter(String(firstAdded));
     }
+
+    // Avanzar automáticamente Lectura Libre al siguiente capítulo del libro
+    const maxAddedChapter = Math.max(...addedChapters);
+    const nextTarget = computeNextFreeReadingTarget({
+      book_code: selectedBook.code,
+      chapter: maxAddedChapter,
+    });
+    hasUserPickedFreePassageRef.current = false;
+    setSelectedBook(nextTarget.book);
+    setStartChapter(nextTarget.chapter);
+    setEndChapter(null);
+    setStartVerse(null);
+    setEndVerse(null);
   }
 
   async function handleRemoveLog(log: DailyLog) {
@@ -1123,12 +1152,6 @@ export default function DailyScreen() {
     });
   }
 
-  const firstName = profile?.full_name?.trim().split(/\s+/)[0] ?? '';
-  const hourNow = new Date().getHours();
-  const timeGreeting =
-    hourNow < 12 ? 'Buenos días' : hourNow < 19 ? 'Buenas tardes' : 'Buenas noches';
-  const greetingTitle = firstName ? `${timeGreeting}, ${firstName}` : timeGreeting;
-
   const selectedPlanState = useMemo(() => {
     if (activePlans.length === 0) return null;
     if (selectedPlanId) {
@@ -1226,13 +1249,12 @@ export default function DailyScreen() {
         >
           <OfflineStatusBanner />
 
-          {/* Cabecera personalizada estilo Stitch */}
+          {/* Cabecera compacta: Fecha resumida + Tema, Racha y Perfil con iniciales */}
           <View style={styles.heroRow}>
             <View style={styles.heroTextGroup}>
-              <Text style={styles.greeting} numberOfLines={1}>
-                {greetingTitle}
+              <Text style={styles.dateHeader} numberOfLines={1}>
+                {formatCompactDateLabel(todayIso)}
               </Text>
-              <Text style={styles.dateSubtitle}>{formatLongDateLabel(todayIso)}</Text>
             </View>
             <View style={styles.headerBadges}>
               <ThemeToggleButton />
@@ -1538,29 +1560,24 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 10,
+      gap: 8,
     },
     heroTextGroup: {
       flex: 1,
-      gap: 2,
+      minWidth: 0,
     },
     headerBadges: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 6,
+      flexShrink: 0,
     },
-    greeting: {
+    dateHeader: {
       fontFamily: Fonts.headingBold,
-      fontSize: 22,
+      fontSize: 15,
       fontWeight: '700',
       color: colors.textPrimary,
-      letterSpacing: -0.3,
-    },
-    dateSubtitle: {
-      fontFamily: Fonts.bodyMedium,
-      fontSize: 13,
-      fontWeight: '500',
-      color: colors.textSecondary,
+      letterSpacing: -0.2,
     },
     segment: {
       flexDirection: 'row',

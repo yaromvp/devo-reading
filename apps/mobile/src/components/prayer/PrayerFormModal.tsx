@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -22,6 +21,7 @@ import {
   type BibleBook,
   type PrayerRequest,
 } from '@reading-devo/shared';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 
@@ -296,10 +296,7 @@ export function PrayerFormModal({
       transparent
       onRequestClose={handleRequestClose}
     >
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <ModalKeyboardView style={styles.overlay}>
         <View style={styles.sheet}>
           {/* VISTA 1: Selector de libros */}
           {step === 'book_picker' ? (
@@ -787,7 +784,7 @@ export function PrayerFormModal({
             </>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </ModalKeyboardView>
     </Modal>
   );
 }

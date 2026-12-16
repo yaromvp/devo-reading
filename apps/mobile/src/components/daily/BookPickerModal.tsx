@@ -13,12 +13,28 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   BIBLE_BOOK_MAP,
   BIBLE_BOOKS,
+  calculateCanonOverview,
+  getLocalDateString,
   normalizeSearchText,
   type BibleBook,
+  type BookProgress,
 } from '@reading-devo/shared';
+import { ProgressRing } from '@/components/ui/ProgressRing';
+import { useAuth } from '@/context/AuthContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { fetchAllUserCanonLogs } from '@/services/canonService';
 import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
+
+function getSectionIcon(sectionName: string): keyof typeof Ionicons.glyphMap {
+  const lower = sectionName.toLowerCase();
+  if (lower.includes('pentateuco')) return 'document-text-outline';
+  if (lower.includes('histór') || lower.includes('hechos')) return 'compass-outline';
+  if (lower.includes('poét') || lower.includes('sabidur')) return 'musical-notes-outline';
+  if (lower.includes('profet') || lower.includes('apocalipsis')) return 'flame-outline';
+  if (lower.includes('evangel')) return 'book-outline';
+  return 'mail-outline';
+}
 
 type TestamentFilter = 'ALL' | 'AT' | 'NT';
 
@@ -50,17 +66,38 @@ export function BookPickerModal({
   onSelect,
   onClose,
 }: BookPickerModalProps) {
+  const { user } = useAuth();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
   const [query, setQuery] = useState('');
   const [testament, setTestament] = useState<TestamentFilter>('ALL');
+  const [progressByCode, setProgressByCode] = useState<Map<string, BookProgress>>(() => new Map());
 
   useEffect(() => {
     if (!visible) {
       setQuery('');
+      return;
     }
-  }, [visible]);
+
+    const userId = user?.id;
+    if (!userId) return;
+
+    let cancelled = false;
+    void fetchAllUserCanonLogs(userId).then(({ logs, error }) => {
+      if (cancelled || error) return;
+      const overview = calculateCanonOverview(logs, getLocalDateString());
+      const map = new Map<string, BookProgress>();
+      for (const bp of overview.books) {
+        map.set(bp.code, bp);
+      }
+      setProgressByCode(map);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, visible]);
 
   const highlightedSet = useMemo(
     () => new Set(highlightedBookCodes ?? []),
@@ -236,72 +273,177 @@ export function BookPickerModal({
               </Text>
             </View>
           ) : (
-            sections.map((section) => (
-              <View key={`${section.testament}-${section.title}`} style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle} numberOfLines={1}>
-                    {section.title}
-                  </Text>
-                  <View style={styles.testamentTag}>
-                    <Text style={styles.testamentTagText}>{section.testament}</Text>
-                  </View>
-                </View>
+            sections.map((section) => {
+              const totalBooks = section.data.length;
+              let completedBooks = 0;
+              let completedChapters = 0;
+              let totalChapters = 0;
 
-                <View style={styles.grid}>
-                  {section.data.map((item) => {
-                    const isSelected = item.code === selectedBookCode;
-                    const isHighlighted = !isSelected && highlightedSet.has(item.code);
-                    return (
-                      <Pressable
-                        key={item.code}
-                        style={({ pressed }) => [
-                          styles.bookTile,
-                          isSelected && styles.bookTileSelected,
-                          isHighlighted && styles.bookTileHighlighted,
-                          pressed && styles.bookTilePressed,
+              for (const b of section.data) {
+                const bp = progressByCode.get(b.code);
+                const done = bp?.completedChapters ?? 0;
+                const total = bp?.totalChapters ?? b.chapters;
+                completedChapters += done;
+                totalChapters += total;
+                if (total > 0 && done >= total) {
+                  completedBooks += 1;
+                }
+              }
+
+              const isSectionComplete = totalChapters > 0 && completedChapters >= totalChapters;
+              const isSectionStarted = completedChapters > 0 && !isSectionComplete;
+              const iconName = getSectionIcon(section.title);
+              const iconColor = isSectionComplete
+                ? colors.primaryText
+                : isSectionStarted
+                  ? colors.accentText
+                  : colors.textSecondary;
+
+              return (
+                <View key={`${section.testament}-${section.title}`} style={styles.sectionCard}>
+                  <View style={styles.sectionHeader}>
+                    <View style={styles.sectionHeaderLeft}>
+                      <Ionicons name={iconName} size={17} color={iconColor} />
+                      <Text style={styles.sectionTitle} numberOfLines={1}>
+                        {section.title}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.sectionPill,
+                        isSectionComplete
+                          ? styles.sectionPillComplete
+                          : isSectionStarted
+                            ? styles.sectionPillStarted
+                            : styles.sectionPillNeutral,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.sectionPillText,
+                          isSectionComplete
+                            ? styles.sectionPillTextComplete
+                            : isSectionStarted
+                              ? styles.sectionPillTextStarted
+                              : styles.sectionPillTextNeutral,
                         ]}
-                        onPress={() => handleSelect(item)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        accessibilityLabel={`${item.name}, ${item.chapters} ${
-                          item.chapters === 1 ? 'capítulo' : 'capítulos'
-                        }`}
                       >
-                        <View style={styles.tileTopRow}>
+                        {completedBooks} / {totalBooks} libros
+                        {isSectionComplete ? ' · 100%' : ''}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.grid}>
+                    {section.data.map((item) => {
+                      const isSelected = item.code === selectedBookCode;
+                      const isHighlighted = !isSelected && highlightedSet.has(item.code);
+                      const bp = progressByCode.get(item.code);
+                      const completedCh = bp?.completedChapters ?? 0;
+                      const totalCh = bp?.totalChapters ?? item.chapters;
+                      const isComplete = totalCh > 0 && completedCh >= totalCh;
+                      const isInProgress = completedCh > 0 && !isComplete;
+                      const fillPct = bp ? Math.min(100, Math.max(0, bp.percentage)) : 0;
+
+                      return (
+                        <Pressable
+                          key={item.code}
+                          style={({ pressed }) => [
+                            styles.bookTile,
+                            isComplete
+                              ? styles.tileComplete
+                              : isInProgress
+                                ? styles.tileInProgress
+                                : styles.tileEmpty,
+                            isHighlighted && !isComplete && !isInProgress && styles.bookTileHighlighted,
+                            isSelected && styles.bookTileSelected,
+                            pressed && styles.bookTilePressed,
+                          ]}
+                          onPress={() => handleSelect(item)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isSelected }}
+                          accessibilityLabel={`${item.name}, ${completedCh} de ${totalCh} capítulos completados`}
+                        >
+                          <View style={styles.tileTopRow}>
+                            <Text
+                              style={[
+                                styles.fractionText,
+                                isComplete
+                                  ? styles.fractionComplete
+                                  : isInProgress
+                                    ? styles.fractionInProgress
+                                    : styles.fractionEmpty,
+                                isSelected && !isInProgress && styles.tileMetaSelected,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {completedCh}/{totalCh}
+                            </Text>
+                            {isComplete ? (
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={16}
+                                color={colors.primary}
+                              />
+                            ) : isInProgress ? (
+                              <ProgressRing
+                                percentage={fillPct}
+                                size={16}
+                                strokeWidth={2.5}
+                                progressColor={colors.accent}
+                                trackColor={colors.accentSoft}
+                                centerLabel=""
+                              />
+                            ) : isSelected ? (
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={15}
+                                color={colors.primaryText}
+                              />
+                            ) : isHighlighted ? (
+                              <View style={styles.tileReadDot} />
+                            ) : null}
+                          </View>
+
                           <Text
                             style={[
-                              styles.tileMeta,
-                              isSelected && styles.tileMetaSelected,
+                              styles.tileName,
+                              isSelected && styles.tileNameSelected,
                             ]}
                             numberOfLines={1}
                           >
-                            {item.chapters} {item.chapters === 1 ? 'cap.' : 'caps.'}
+                            {item.name}
                           </Text>
-                          {isSelected ? (
-                            <Ionicons
-                              name="checkmark-circle"
-                              size={15}
-                              color={colors.primaryText}
-                            />
-                          ) : isHighlighted ? (
-                            <View style={styles.tileReadDot} />
+
+                          {isComplete || isInProgress ? (
+                            <View
+                              style={[
+                                styles.miniTrack,
+                                {
+                                  backgroundColor: isComplete
+                                    ? colors.surface
+                                    : colors.accentSoft,
+                                },
+                              ]}
+                            >
+                              <View
+                                style={[
+                                  styles.miniFill,
+                                  {
+                                    width: `${Math.max(8, fillPct)}%`,
+                                    backgroundColor: isComplete ? colors.primary : colors.accent,
+                                  },
+                                ]}
+                              />
+                            </View>
                           ) : null}
-                        </View>
-                        <Text
-                          style={[
-                            styles.tileName,
-                            isSelected && styles.tileNameSelected,
-                          ]}
-                          numberOfLines={2}
-                        >
-                          {item.name}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
         </ScrollView>
       </SafeAreaView>
@@ -439,22 +581,46 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       gap: 8,
     },
+    sectionHeaderLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      flex: 1,
+    },
     sectionTitle: {
       fontFamily: Fonts.headingBold,
-      fontSize: 13.5,
+      fontSize: 15,
       fontWeight: '700',
       color: colors.textPrimary,
       flexShrink: 1,
     },
-    testamentTag: {
-      paddingHorizontal: 8,
-      paddingVertical: 2,
+    sectionPill: {
       borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    sectionPillComplete: {
+      backgroundColor: colors.primaryLight,
+    },
+    sectionPillStarted: {
+      backgroundColor: colors.accentSoft,
+    },
+    sectionPillNeutral: {
       backgroundColor: colors.surfaceMuted,
     },
-    testamentTagText: {
-      fontSize: 11,
+    sectionPillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 11.5,
       fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+    },
+    sectionPillTextComplete: {
+      color: colors.primaryText,
+    },
+    sectionPillTextStarted: {
+      color: colors.accentText,
+    },
+    sectionPillTextNeutral: {
       color: colors.textSecondary,
     },
     grid: {
@@ -464,19 +630,29 @@ function createStyles(colors: ThemeColors) {
     },
     bookTile: {
       width: '31.4%',
-      minHeight: 68,
+      minHeight: 74,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceMuted,
       padding: 9,
       justifyContent: 'space-between',
-      gap: 6,
+      gap: 5,
+    },
+    tileComplete: {
+      backgroundColor: colors.primaryLight,
+      borderColor: colors.primaryBorder,
+    },
+    tileInProgress: {
+      backgroundColor: colors.surface,
+      borderColor: colors.accent,
+      borderWidth: 1.5,
+    },
+    tileEmpty: {
+      backgroundColor: colors.surfaceMuted,
+      borderColor: colors.border,
     },
     bookTileSelected: {
-      borderColor: colors.primaryText,
-      borderWidth: 1.5,
-      backgroundColor: colors.primaryLight,
+      borderColor: colors.primary,
+      borderWidth: 2,
     },
     bookTileHighlighted: {
       borderColor: colors.accent,
@@ -491,11 +667,20 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       gap: 4,
     },
-    tileMeta: {
-      fontSize: 11,
+    fractionText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 11.5,
       fontWeight: '600',
-      color: colors.textSecondary,
       fontVariant: ['tabular-nums'],
+    },
+    fractionComplete: {
+      color: colors.primaryText,
+    },
+    fractionInProgress: {
+      color: colors.accentText,
+    },
+    fractionEmpty: {
+      color: colors.textSecondary,
     },
     tileMetaSelected: {
       color: colors.primaryText,
@@ -507,15 +692,22 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.accent,
     },
     tileName: {
-      fontFamily: Fonts.bodySemiBold,
-      fontSize: 12.5,
-      fontWeight: '600',
+      fontFamily: Fonts.bodyBold,
+      fontSize: 13,
+      fontWeight: '700',
       color: colors.textPrimary,
-      lineHeight: 16,
     },
     tileNameSelected: {
       color: colors.primaryText,
-      fontWeight: '700',
+    },
+    miniTrack: {
+      height: 4,
+      borderRadius: 999,
+      overflow: 'hidden',
+    },
+    miniFill: {
+      height: '100%',
+      borderRadius: 999,
     },
     emptyBox: {
       alignItems: 'center',

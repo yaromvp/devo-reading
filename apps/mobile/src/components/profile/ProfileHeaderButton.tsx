@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
+import { Fonts } from '@/theme/typography';
 
 function getInitials(name?: string | null, email?: string | null): string {
   const source = name?.trim() || email?.trim() || 'U';
@@ -14,21 +16,33 @@ function getInitials(name?: string | null, email?: string | null): string {
   return source.slice(0, 2).toUpperCase();
 }
 
+function getFirstName(name?: string | null): string | null {
+  const trimmed = name?.trim();
+  if (!trimmed) return null;
+  const first = trimmed.split(/\s+/)[0];
+  return first || null;
+}
+
 interface ProfileHeaderButtonProps {
   compact?: boolean;
+  showFirstName?: boolean;
 }
 
 /**
  * Botón persistente de Perfil en la esquina superior derecha de las pestañas principales.
- * Muestra las iniciales del usuario y un pequeño indicador de estado/sincronización.
+ * Muestra las iniciales (o el primer nombre cuando `showFirstName` está activo)
+ * y un pequeño indicador de estado/sincronización.
  */
-export function ProfileHeaderButton({ compact = false }: ProfileHeaderButtonProps) {
+export function ProfileHeaderButton({
+  compact = false,
+  showFirstName = false,
+}: ProfileHeaderButtonProps) {
   const router = useRouter();
   const { user, profile } = useAuth();
   const { isOnline, pendingCount, failedCount } = useOffline();
   const styles = useThemedStyles(createStyles);
 
-  const initials = getInitials(profile?.full_name, profile?.email || user?.email);
+  const firstName = showFirstName ? getFirstName(profile?.full_name) : null;
   const hasError = failedCount > 0;
   const hasPending = !isOnline || pendingCount > 0;
 
@@ -44,9 +58,22 @@ export function ProfileHeaderButton({ compact = false }: ProfileHeaderButtonProp
         pressed && styles.buttonPressed,
       ]}
     >
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{initials}</Text>
-      </View>
+      {firstName ? (
+        <View style={[styles.avatar, styles.namePill]}>
+          <Text style={[styles.avatarText, styles.namePillText]} numberOfLines={1}>
+            {firstName}
+          </Text>
+        </View>
+      ) : (
+        <UserAvatar
+          uri={profile?.avatar_url}
+          name={profile?.full_name}
+          fallbackText={profile?.email || user?.email}
+          size={38}
+          borderWidth={1.5}
+          fontSize={13}
+        />
+      )}
       <View
         style={[
           styles.dot,
@@ -79,11 +106,25 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1.5,
       borderColor: colors.primaryBorder,
     },
+    namePill: {
+      width: undefined,
+      minWidth: 44,
+      maxWidth: 108,
+      height: 36,
+      borderRadius: 999,
+      paddingHorizontal: 12,
+    },
     avatarText: {
       color: colors.primaryText,
       fontSize: 13,
       fontWeight: '800',
       letterSpacing: 0.3,
+    },
+    namePillText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 13,
+      fontWeight: '700',
+      letterSpacing: 0,
     },
     dot: {
       position: 'absolute',

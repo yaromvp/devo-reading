@@ -190,6 +190,7 @@ export interface MemberPastoralSummary {
   userId: string;
   fullName: string;
   email?: string | null;
+  avatarUrl?: string | null;
   joinedAt?: string | null;
   chaptersLast7Days: number;
   chaptersLast30Days: number;
@@ -207,6 +208,7 @@ export interface MemberPastoralSummary {
 export interface GroupFriendActivity {
   userId: string;
   fullName: string;
+  avatarUrl?: string | null;
   isLeader: boolean;
   isMe: boolean;
   hasReadToday: boolean;

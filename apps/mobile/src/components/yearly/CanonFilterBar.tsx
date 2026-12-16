@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CanonBookFilterStatus } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -93,11 +93,7 @@ export function CanonFilterBar({
       </View>
 
       {/* Chips de estado */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipsRow}
-      >
+      <View style={styles.chipsRow}>
         {statusOptions.map((option) => {
           const active = statusFilter === option.value;
           return (
@@ -106,13 +102,18 @@ export function CanonFilterBar({
               style={[styles.chip, active && styles.chipActive]}
               onPress={() => onChangeStatus(option.value)}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+              <Text
+                style={[styles.chipText, active && styles.chipTextActive]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
+              >
                 {option.label}
               </Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -170,16 +171,20 @@ function createStyles(colors: ThemeColors) {
     },
     chipsRow: {
       flexDirection: 'row',
-      gap: 8,
+      alignItems: 'center',
+      gap: 6,
       paddingVertical: 2,
     },
     chip: {
-      paddingHorizontal: 13,
+      flexShrink: 1,
+      paddingHorizontal: 9,
       paddingVertical: 7,
       borderRadius: 999,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     chipActive: {
       backgroundColor: colors.primaryLight,
@@ -187,7 +192,7 @@ function createStyles(colors: ThemeColors) {
     },
     chipText: {
       fontFamily: Fonts.bodySemiBold,
-      fontSize: 12.5,
+      fontSize: 11.5,
       fontWeight: '600',
       color: colors.textSecondary,
     },

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import { buildInviteShareMessage, type Group } from '@reading-devo/shared';
 import {
   createGroup,
@@ -125,7 +126,7 @@ export function CreateGroupModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <ModalKeyboardView style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title}>
@@ -271,7 +272,7 @@ export function CreateGroupModal({
             </ScrollView>
           )}
         </View>
-      </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

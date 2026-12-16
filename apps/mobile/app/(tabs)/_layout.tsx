@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileHeaderButton } from '@/components/profile/ProfileHeaderButton';
 import { useTheme } from '@/context/ThemeContext';
 import { Fonts } from '@/theme/typography';
@@ -29,6 +30,8 @@ function TabIcon({
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(8, insets.bottom);
 
   return (
     <Tabs
@@ -57,9 +60,9 @@ export default function TabsLayout() {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 66,
+          height: 58 + bottomInset,
           paddingTop: 6,
-          paddingBottom: 8,
+          paddingBottom: bottomInset,
         },
         sceneStyle: {
           backgroundColor: colors.background,

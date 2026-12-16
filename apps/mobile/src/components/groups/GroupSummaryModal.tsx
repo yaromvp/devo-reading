@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import {
   buildEncouragementMessage,
   buildInviteShareMessage,
@@ -404,6 +405,17 @@ export function GroupSummaryModal({
                             style={styles.memberTop}
                             onPress={() => setSelectedMember(member)}
                           >
+                            <UserAvatar
+                              uri={member.avatarUrl}
+                              name={member.fullName}
+                              fallbackText={member.email}
+                              size={38}
+                              backgroundColor={colors.surfaceMuted}
+                              textColor={colors.textPrimary}
+                              borderColor={colors.border}
+                              borderWidth={1}
+                              fontSize={13}
+                            />
                             <View style={styles.memberNameWrap}>
                               <Text style={styles.memberName}>{member.fullName}</Text>
                               <Text style={styles.memberPlan} numberOfLines={1}>

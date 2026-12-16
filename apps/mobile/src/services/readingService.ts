@@ -14,6 +14,7 @@ import {
   type DevotionalNote,
   type VerseRange,
 } from '@reading-devo/shared';
+export { computeNextFreeReadingTarget } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
 import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
 import {
@@ -151,6 +152,78 @@ export async function fetchDailyLogsByDate(
     return {
       data: [],
       error: { message: err instanceof Error ? err.message : 'Error al cargar lecturas.' },
+    };
+  }
+}
+
+function compareLogsNewestFirst(a: DailyLog, b: DailyLog): number {
+  if (a.log_date !== b.log_date) return a.log_date < b.log_date ? 1 : -1;
+  if (a.created_at !== b.created_at) return a.created_at < b.created_at ? 1 : -1;
+  if (a.chapter !== b.chapter) return b.chapter - a.chapter;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+/**
+ * Obtiene el registro más reciente de Lectura Libre (`is_free_reading = true`) del usuario,
+ * combinando datos remotos y mutaciones offline pendientes.
+ */
+export async function fetchLatestFreeReadingLog(
+  userId: string
+): Promise<{ data: DailyLog | null; error: { message: string } | null; fromCache?: boolean }> {
+  const readFromCache = async () => {
+    const [cached, queue] = await Promise.all([
+      readCachedDailyLogs(userId),
+      readOfflineQueue(userId),
+    ]);
+    const overlaid = applyPendingDailyLogMutations(cached, queue, userId)
+      .filter((item) => item.is_free_reading)
+      .sort(compareLogsNewestFirst);
+    return {
+      data: overlaid[0] ?? null,
+      error: null,
+      fromCache: true,
+    };
+  };
+
+  if (!getGlobalOnlineState()) {
+    return readFromCache();
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('daily_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('is_free_reading', true)
+      .order('log_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1)
+      .returns<DailyLog[]>();
+
+    if (error) {
+      if (isLikelyNetworkError(error)) {
+        return readFromCache();
+      }
+      return { data: null, error };
+    }
+
+    const remoteLogs = data ?? [];
+    const latestQueue = await readOfflineQueue(userId);
+    const overlaid = applyPendingDailyLogMutations(remoteLogs, latestQueue, userId)
+      .filter((item) => item.is_free_reading)
+      .sort(compareLogsNewestFirst);
+
+    return { data: overlaid[0] ?? null, error: null, fromCache: false };
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return readFromCache();
+    }
+    return {
+      data: null,
+      error: {
+        message: err instanceof Error ? err.message : 'Error al obtener tu última lectura libre.',
+      },
     };
   }
 }

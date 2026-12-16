@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -17,6 +16,7 @@ import {
   type BibleBook,
   type DevotionalNote,
 } from '@reading-devo/shared';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { SUGGESTED_SOAP_TAGS } from '@/services/readingService';
 import type { ThemeColors } from '@/theme/colors';
@@ -181,10 +181,7 @@ export function SoapGuidedModal({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <ModalKeyboardView style={styles.backdrop}>
         <Pressable style={styles.dismissArea} onPress={onClose} />
 
         <View style={styles.sheet}>
@@ -433,7 +430,7 @@ export function SoapGuidedModal({
             </View>
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </ModalKeyboardView>
     </Modal>
   );
 }

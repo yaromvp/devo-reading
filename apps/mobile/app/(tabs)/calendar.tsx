@@ -672,18 +672,6 @@ export default function CalendarScreen() {
         {/* Tarjetas Racha activa + Dona Constancia del mes */}
         <MonthlyStatsCard streak={streakStatus} summary={monthlySummary} />
 
-        {/* Banner Modo Gracia (si hay atrasos o días recientes sin lectura, o en vista semanal) */}
-        {view === 'weekly' || behindPlans.length > 0 || recentMissedDates.length > 0 ? (
-          <GraceCatchUpBanner
-            activePlansCount={activePlansCount}
-            behindPlans={behindPlans}
-            recentMissedDates={recentMissedDates}
-            onOpenCatchUp={handleOpenCatchUp}
-            onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
-            onExplorePlans={handleExplorePlans}
-          />
-        ) : null}
-
         {/* Gráfico de barras semanal */}
         <WeeklyBarChart
           days={weeklyBarDays}
@@ -720,6 +708,18 @@ export default function CalendarScreen() {
             onJumpToToday={handleJumpToToday}
           />
         )}
+
+        {/* Banner Modo Gracia (si hay atrasos o días recientes sin lectura, o en vista semanal) */}
+        {view === 'weekly' || behindPlans.length > 0 || recentMissedDates.length > 0 ? (
+          <GraceCatchUpBanner
+            activePlansCount={activePlansCount}
+            behindPlans={behindPlans}
+            recentMissedDates={recentMissedDates}
+            onOpenCatchUp={handleOpenCatchUp}
+            onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
+            onExplorePlans={handleExplorePlans}
+          />
+        ) : null}
 
         <DayDetailCard
           selectedDate={selectedDate}
