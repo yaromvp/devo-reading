@@ -566,8 +566,8 @@ export function PlansCmsPage() {
                         <span
                           style={{
                             alignSelf: 'flex-start',
-                            background: '#FEF3C7',
-                            color: '#92400E',
+                            background: 'var(--warning-bg)',
+                            color: 'var(--warning-text)',
                             borderRadius: '999px',
                             padding: '0.12rem 0.55rem',
                             fontSize: '0.68rem',

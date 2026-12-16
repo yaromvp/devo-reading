@@ -64,6 +64,8 @@
 
     --primary-light-val: #1f8a5b;
     --primary-dark-val: #47c98a;
+    --on-primary-light: #ffffff;
+    --on-primary-dark: #062115;
     --primary-hover-light: #176e48;
     --primary-hover-dark: #38b578;
     --primary-text-light: #1f8a5b;
@@ -76,6 +78,8 @@
     /* Acento cálido ámbar (Stitch) */
     --accent-btn-light: #92400e;
     --accent-btn-dark: #d98c2b;
+    --on-accent-light: #ffffff;
+    --on-accent-dark: #1c1204;
     --accent-btn-hover-light: #78350f;
     --accent-btn-hover-dark: #f59e0b;
     --accent-text-light: #92400e;
@@ -180,11 +184,13 @@
     --auth-grad-end: var(--auth-grad-end-light);
     --sidebar-bg: var(--sidebar-bg-light);
     --primary: var(--primary-light-val);
+    --on-primary: var(--on-primary-light);
     --primary-hover: var(--primary-hover-light);
     --primary-text: var(--primary-text-light);
     --primary-light: var(--primary-soft-light);
     --primary-soft-border: var(--primary-soft-border-light);
     --accent: var(--accent-btn-light);
+    --on-accent: var(--on-accent-light);
     --accent-hover: var(--accent-btn-hover-light);
     --accent-text: var(--accent-text-light);
     --accent-decor: var(--accent-decor-light);
@@ -236,11 +242,13 @@
       --auth-grad-end: var(--auth-grad-end-dark);
       --sidebar-bg: var(--sidebar-bg-dark);
       --primary: var(--primary-dark-val);
+      --on-primary: var(--on-primary-dark);
       --primary-hover: var(--primary-hover-dark);
       --primary-text: var(--primary-text-dark);
       --primary-light: var(--primary-soft-dark);
       --primary-soft-border: var(--primary-soft-border-dark);
       --accent: var(--accent-btn-dark);
+      --on-accent: var(--on-accent-dark);
       --accent-hover: var(--accent-btn-hover-dark);
       --accent-text: var(--accent-text-dark);
       --accent-decor: var(--accent-decor-dark);
@@ -293,6 +301,7 @@
       --auth-grad-end: light-dark(var(--auth-grad-end-light), var(--auth-grad-end-dark));
       --sidebar-bg: light-dark(var(--sidebar-bg-light), var(--sidebar-bg-dark));
       --primary: light-dark(var(--primary-light-val), var(--primary-dark-val));
+      --on-primary: light-dark(var(--on-primary-light), var(--on-primary-dark));
       --primary-hover: light-dark(var(--primary-hover-light), var(--primary-hover-dark));
       --primary-text: light-dark(var(--primary-text-light), var(--primary-text-dark));
       --primary-light: light-dark(var(--primary-soft-light), var(--primary-soft-dark));
@@ -301,6 +310,7 @@
         var(--primary-soft-border-dark)
       );
       --accent: light-dark(var(--accent-btn-light), var(--accent-btn-dark));
+      --on-accent: light-dark(var(--on-accent-light), var(--on-accent-dark));
       --accent-hover: light-dark(var(--accent-btn-hover-light), var(--accent-btn-hover-dark));
       --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
       --accent-decor: light-dark(var(--accent-decor-light), var(--accent-decor-dark));
@@ -940,7 +950,7 @@
 
   .btn-primary {
     background: var(--primary);
-    color: #ffffff;
+    color: var(--on-primary);
   }
 
   .btn-primary:hover:not(:disabled) {
@@ -959,7 +969,7 @@
 
   .btn-accent {
     background: var(--accent);
-    color: #ffffff;
+    color: var(--on-accent);
   }
 
   .btn-accent:hover:not(:disabled) {
@@ -1459,7 +1469,7 @@
   .pill-btn.active {
     background: var(--primary);
     border-color: var(--primary);
-    color: #ffffff;
+    color: var(--on-primary);
   }
 
   .pill-btn.pill-alert.active {
@@ -2386,7 +2396,7 @@
     padding: 0.2rem 0.625rem;
     border-radius: 999px;
     background: var(--primary);
-    color: #ffffff;
+    color: var(--on-primary);
     font-size: 0.75rem;
     font-weight: 700;
     white-space: nowrap;
@@ -2699,7 +2709,7 @@
 
   .cms-phone-cta {
     background: var(--primary);
-    color: #ffffff;
+    color: var(--on-primary);
     font-size: 0.75rem;
     font-weight: 700;
     padding: 0.45rem 0.75rem;
@@ -3120,7 +3130,7 @@
     block-size: 2.25rem;
     border-radius: 999px;
     background: var(--primary);
-    color: #ffffff;
+    color: var(--on-primary);
     font-weight: 700;
     font-size: 0.8rem;
     display: grid;
@@ -3973,7 +3983,7 @@
   }
 
   .phone-frame-mock {
-    border: 6px solid #1a2420;
+    border: 6px solid var(--input-border);
     border-radius: 28px;
     background: var(--bg);
     overflow: hidden;
@@ -4030,13 +4040,9 @@
   }
 
   .badge-streak {
-    background: color-mix(in srgb, #f59e0b 16%, transparent);
-    color: #92400e;
-    border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
-  }
-
-  :root[data-theme='dark'] .badge-streak {
-    color: #fcd34d;
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    border: 1px solid var(--warning-border);
   }
 
   .encourage-presets {
@@ -4068,8 +4074,8 @@
     padding: 0.65rem 0.85rem;
     border-radius: 10px;
     font-size: 0.85rem;
-    background: color-mix(in srgb, var(--primary) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+    background: color-mix(in oklab, var(--primary) 12%, transparent);
+    border: 1px solid color-mix(in oklab, var(--primary) 32%, transparent);
     color: var(--text);
   }
 
