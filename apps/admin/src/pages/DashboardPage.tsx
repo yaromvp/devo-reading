@@ -12,10 +12,10 @@ import {
   GroupActivityBars,
   KpiMiniRing,
   KpiSparkline,
-  getInitials,
   type CommunityHealthSegment,
   type GroupActivityBarItem,
 } from '../components/ui/PastoralCharts';
+import { UserAvatar } from '../components/ui/UserAvatar';
 import { useAdminAuth } from '../context/AuthContext';
 import { fetchPastoralOverview, type AdminGroupScope } from '../services/pastoralService';
 
@@ -319,12 +319,12 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
                 className="alert-member-card"
               >
                 <div className="member-ident">
-                  <div
+                  <UserAvatar
+                    avatarUrl={alert.member.avatarUrl}
+                    name={alert.member.fullName}
+                    email={alert.member.email}
                     className={`avatar-soft ${avatarTones[idx % avatarTones.length]}`}
-                    aria-hidden="true"
-                  >
-                    {getInitials(alert.member.fullName)}
-                  </div>
+                  />
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <strong>{alert.member.fullName}</strong>

@@ -3126,6 +3126,15 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .user-avatar-img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: inherit;
   }
 
   .user-box-meta {
@@ -3757,6 +3766,7 @@
     flex-shrink: 0;
     background: var(--primary-light);
     color: var(--primary-text);
+    overflow: hidden;
   }
 
   .avatar-soft--amber {

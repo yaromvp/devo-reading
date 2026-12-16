@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { LumbreraIcon } from './components/ui/LumbreraIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
-import { getInitials } from './components/ui/PastoralCharts';
+import { UserAvatar } from './components/ui/UserAvatar';
 import { useAdminAuth } from './context/AuthContext';
 import { LoginPage, UnauthorizedAccessView } from './pages/LoginPage';
 import { fetchPendingLeaderRequestsCount } from './services/leaderRequestsService';
@@ -281,9 +281,12 @@ export function App() {
 
         <div className="sidebar-footer">
           <div className="user-box">
-            <div className="user-avatar-circle" aria-hidden="true">
-              {getInitials(profile?.full_name, profile?.email)}
-            </div>
+            <UserAvatar
+              avatarUrl={profile?.avatar_url}
+              name={profile?.full_name}
+              email={profile?.email}
+              className="user-avatar-circle"
+            />
             <div className="user-box-meta">
               <div className="user-box-name">{profile?.full_name || 'Líder Pastoral'}</div>
               <div className="user-box-role">

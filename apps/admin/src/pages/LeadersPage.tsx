@@ -6,7 +6,7 @@ import {
   type AdminManageableUser,
 } from '@reading-devo/shared';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { getInitials } from '../components/ui/PastoralCharts';
+import { UserAvatar } from '../components/ui/UserAvatar';
 import {
   fetchLeaderRequests,
   fetchManageableUsers,
@@ -285,9 +285,12 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
                 <article key={item.id} className="leader-req-card-stitch">
                   <div className="leader-request-head">
                     <div className="member-ident">
-                      <div className={`avatar-soft ${tone}`} aria-hidden="true">
-                        {getInitials(item.fullName, item.email)}
-                      </div>
+                      <UserAvatar
+                        avatarUrl={item.avatarUrl}
+                        name={item.fullName}
+                        email={item.email}
+                        className={`avatar-soft ${tone}`}
+                      />
                       <div>
                         <strong>{item.fullName}</strong>
                         <div className="table-sub">{item.email}</div>
@@ -447,12 +450,12 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
               return (
                 <div key={user.userId} className="alert-member-card">
                   <div className="member-ident">
-                    <div
+                    <UserAvatar
+                      avatarUrl={user.avatarUrl}
+                      name={user.fullName}
+                      email={user.email}
                       className={`avatar-soft ${isLeader ? 'avatar-soft--amber' : ''}`}
-                      aria-hidden="true"
-                    >
-                      {getInitials(user.fullName, user.email)}
-                    </div>
+                    />
                     <div>
                       <strong>{user.fullName}</strong>
                       <div className="table-sub">{user.email}</div>

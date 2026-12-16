@@ -397,6 +397,7 @@ export interface AdminLeaderRequestItem {
   userId: string;
   fullName: string;
   email: string;
+  avatarUrl?: string | null;
   currentRole: UserRole;
   status: LeaderRequestStatus;
   reason: string | null;
@@ -411,6 +412,7 @@ export interface AdminManageableUser {
   userId: string;
   fullName: string;
   email: string;
+  avatarUrl?: string | null;
   role: 'user' | 'leader';
   groupsLedCount: number;
   hasPendingRequest: boolean;

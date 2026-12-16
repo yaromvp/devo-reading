@@ -17,6 +17,7 @@ import {
   type UserRole,
 } from '@reading-devo/shared';
 import { supabase, unwrapSingle } from '../lib/supabase';
+import { fetchProfileAvatarsByIds } from './avatarService';
 
 export interface MemberReadingDetailData {
   logs: DailyLog[];
@@ -179,8 +180,19 @@ export async function fetchGroupPastoralSummary(groupId: string): Promise<{
       return { data: [], error: mapAdminError(rpcRes.error.message) };
     }
 
+    const mapped = rpcRes.data.map((row) => mapPastoralSummaryRow(row, todayIso));
+    const missingAvatarIds = mapped.filter((m) => !m.avatarUrl).map((m) => m.userId);
+    if (missingAvatarIds.length > 0) {
+      const avatarsById = await fetchProfileAvatarsByIds(missingAvatarIds);
+      for (const m of mapped) {
+        if (!m.avatarUrl && avatarsById[m.userId]) {
+          m.avatarUrl = avatarsById[m.userId];
+        }
+      }
+    }
+
     return {
-      data: rpcRes.data.map((row) => mapPastoralSummaryRow(row, todayIso)),
+      data: mapped,
       error: null,
     };
   } catch (err) {
@@ -236,10 +248,20 @@ export async function fetchPastoralOverview(
     );
 
     if (!batchRes.error) {
+      const missingAvatarIds = batchRes.data
+        .filter((row) => !row.avatar_url?.trim())
+        .map((row) => row.user_id);
+      const avatarsById =
+        missingAvatarIds.length > 0 ? await fetchProfileAvatarsByIds(missingAvatarIds) : {};
+
       const membersByGroupId = new Map<string, MemberPastoralSummary[]>();
       for (const row of batchRes.data) {
         const list = membersByGroupId.get(row.group_id) ?? [];
-        list.push(mapPastoralSummaryRow(row, todayIso));
+        const member = mapPastoralSummaryRow(row, todayIso);
+        if (!member.avatarUrl && avatarsById[member.userId]) {
+          member.avatarUrl = avatarsById[member.userId];
+        }
+        list.push(member);
         membersByGroupId.set(row.group_id, list);
       }
 

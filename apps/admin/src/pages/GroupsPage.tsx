@@ -13,7 +13,8 @@ import { GroupFormModal } from '../components/GroupFormModal';
 import { MemberDetailModal } from '../components/MemberDetailModal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { CopyButton } from '../components/ui/CopyButton';
-import { MemberSevenDayStrip, getInitials } from '../components/ui/PastoralCharts';
+import { MemberSevenDayStrip } from '../components/ui/PastoralCharts';
+import { UserAvatar } from '../components/ui/UserAvatar';
 import { useAdminAuth } from '../context/AuthContext';
 import {
   deleteGroup,
@@ -637,9 +638,12 @@ export function GroupsPage({
                       <div key={member.userId} className="member-visual-card">
                         <div className="member-card-top">
                           <div className="member-ident">
-                            <div className={`avatar-soft ${avatarTone}`} aria-hidden="true">
-                              {getInitials(member.fullName)}
-                            </div>
+                            <UserAvatar
+                              avatarUrl={member.avatarUrl}
+                              name={member.fullName}
+                              email={member.email}
+                              className={`avatar-soft ${avatarTone}`}
+                            />
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                               <button
                                 type="button"

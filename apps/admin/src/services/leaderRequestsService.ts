@@ -6,6 +6,7 @@ import {
   type UserRole,
 } from '@reading-devo/shared';
 import { supabase } from '../lib/supabase';
+import { fetchProfileAvatarsByIds } from './avatarService';
 
 const RPC_PAGE_SIZE = 1000;
 
@@ -77,11 +78,14 @@ export async function fetchLeaderRequests(status?: LeaderRequestStatus | null): 
       if (page.length < RPC_PAGE_SIZE) break;
     }
 
+    const avatarsById = await fetchProfileAvatarsByIds(rows.map((row) => row.user_id));
+
     const mapped: AdminLeaderRequestItem[] = rows.map((row) => ({
       id: row.id,
       userId: row.user_id,
       fullName: row.full_name?.trim() || 'Usuario sin nombre',
       email: row.email?.trim() || '',
+      avatarUrl: avatarsById[row.user_id] ?? null,
       currentRole: row.applicant_role,
       status: row.status,
       reason: row.reason ?? null,
@@ -180,11 +184,14 @@ export async function fetchManageableUsers(search?: string | null): Promise<{
       if (page.length < RPC_PAGE_SIZE) break;
     }
 
+    const avatarsById = await fetchProfileAvatarsByIds(rows.map((row) => row.user_id));
+
     return {
       data: rows.map((row) => ({
         userId: row.user_id,
         fullName: row.full_name?.trim() || 'Usuario sin nombre',
         email: row.email?.trim() || '',
+        avatarUrl: avatarsById[row.user_id] ?? null,
         role: row.role,
         groupsLedCount: toSafeNumber(row.groups_led_count),
         hasPendingRequest: Boolean(row.has_pending_request),
