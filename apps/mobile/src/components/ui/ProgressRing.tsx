@@ -82,6 +82,9 @@ export function ProgressRing({
             { color: colors.textPrimary, fontSize: computedLabelSize },
           ]}
           numberOfLines={1}
+          allowFontScaling={false}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
         >
           {centerLabel ?? `${Math.round(clamped)}%`}
         </Text>
@@ -89,6 +92,9 @@ export function ProgressRing({
           <Text
             style={[styles.centerSublabel, { color: colors.textSecondary }]}
             numberOfLines={1}
+            allowFontScaling={false}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
           >
             {centerSublabel}
           </Text>
@@ -137,16 +143,20 @@ const styles = StyleSheet.create({
   },
   centerLabel: {
     fontFamily: Fonts.headingBold,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.3,
+    includeFontPadding: false,
+    textAlign: 'center',
+    width: '100%',
   },
   centerSublabel: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 11,
-    fontWeight: '500',
     fontVariant: ['tabular-nums'],
     marginTop: 1,
+    includeFontPadding: false,
+    textAlign: 'center',
+    width: '100%',
   },
   checkBadge: {
     position: 'absolute',

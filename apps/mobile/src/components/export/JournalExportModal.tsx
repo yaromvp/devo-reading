@@ -285,7 +285,7 @@ export function JournalExportModal({
 
             <View style={styles.toggleRow}>
               <View style={styles.toggleCopy}>
-                <Text style={styles.toggleTitle}>Diario Devocional SOAP</Text>
+                <Text style={styles.toggleTitle}>Diario Devocional</Text>
                 <Text style={styles.toggleHint}>
                   Escritura, observación, aplicación, oración y etiquetas.
                 </Text>
@@ -376,7 +376,7 @@ export function JournalExportModal({
                   <View style={styles.metricBox}>
                     <Text style={styles.metricNumber}>{dataset.notes.length}</Text>
                     <Text style={styles.metricLabel}>
-                      {dataset.notes.length === 1 ? 'Nota SOAP' : 'Notas SOAP'}
+                      {dataset.notes.length === 1 ? 'Nota devocional' : 'Notas devocionales'}
                     </Text>
                   </View>
                   <View style={styles.metricBox}>
@@ -389,7 +389,7 @@ export function JournalExportModal({
 
                 {nothingSelected ? (
                   <Text style={styles.emptyWarning}>
-                    Activa al menos una sección (Diario SOAP o Cuaderno de Oración) para exportar.
+                    Activa al menos una sección (Diario Devocional o Cuaderno de Oración) para exportar.
                   </Text>
                 ) : totalItems === 0 ? (
                   <Text style={styles.emptyWarning}>
@@ -528,7 +528,7 @@ export function JournalExportModal({
           <View style={styles.privacyNote}>
             <Ionicons name="lock-closed-outline" size={14} color={colors.textSecondary} />
             <Text style={styles.privacyText}>
-              Tus reflexiones SOAP y peticiones de oración son estrictamente privadas. Este respaldo
+              Tus reflexiones devocionales y peticiones de oración son estrictamente privadas. Este respaldo
               se genera únicamente en tu dispositivo.
             </Text>
           </View>

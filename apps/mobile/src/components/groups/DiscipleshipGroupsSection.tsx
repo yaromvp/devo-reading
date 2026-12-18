@@ -286,7 +286,7 @@ export function DiscipleshipGroupsSection({
       <View style={styles.privacyBanner}>
         <Ionicons name="lock-closed-outline" size={15} color={colors.primaryText} />
         <Text style={styles.privacyText}>
-          Tus reflexiones SOAP y oraciones son 100% privadas. Tus amigos del grupo solo ven si leíste hoy y tu racha activa; los líderes ven tu avance cuantitativo.
+          Tus reflexiones devocionales y oraciones son 100% privadas. Tus amigos del grupo solo ven si leíste hoy y tu racha activa; los líderes ven tu avance cuantitativo.
         </Text>
       </View>
 

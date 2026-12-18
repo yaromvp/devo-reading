@@ -35,7 +35,7 @@ import {
   FreeGraceCatchUpModal,
   type FreeGraceSubmitPayload,
 } from '@/components/calendar/FreeGraceCatchUpModal';
-import { GraceCatchUpBanner } from '@/components/calendar/GraceCatchUpBanner';
+import { GraceModeChooserModal } from '@/components/calendar/GraceModeChooserModal';
 import {
   GraceCatchUpModal,
   type GraceFeedback,
@@ -111,6 +111,9 @@ export default function CalendarScreen() {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Estado del selector unificado de Modo Gracia
+  const [graceChooserVisible, setGraceChooserVisible] = useState<boolean>(false);
 
   // Estado del modal Grace Catch-up (Planes)
   const [catchUpVisible, setCatchUpVisible] = useState<boolean>(false);
@@ -543,11 +546,31 @@ export default function CalendarScreen() {
     [freeGraceDate, rangeLogs]
   );
 
+  const totalBehindDays = useMemo(
+    () => behindPlans.reduce((sum, entry) => sum + entry.schedule.behindDays, 0),
+    [behindPlans]
+  );
+
   function handleOpenFreeGraceCatchUp(dateIso: string) {
     if (dateIso >= todayIso) return;
+    const parts = parseIsoDateParts(dateIso);
+    if (parts) {
+      setVisibleYear(parts.year);
+      setVisibleMonth(parts.month - 1);
+    }
+    setWeekStartMonday(getWeekStartMonday(dateIso));
     setSelectedDate(dateIso);
     setFreeGraceFeedback(null);
     setFreeGraceDate(dateIso);
+  }
+
+  function handleSelectFreeGraceFromChooser() {
+    setGraceChooserVisible(false);
+    const initialDate =
+      selectedDate < todayIso
+        ? selectedDate
+        : (recentMissedDates[0] ?? addDaysToDateString(todayIso, -1));
+    handleOpenFreeGraceCatchUp(initialDate);
   }
 
   async function handleSubmitFreeGrace(payload: FreeGraceSubmitPayload) {
@@ -602,10 +625,6 @@ export default function CalendarScreen() {
       pathname: '/(tabs)',
       params: { mode: 'plan', planId },
     });
-  }
-
-  function handleExplorePlans() {
-    router.push('/(tabs)/plans');
   }
 
   const weeklyBarDays = useMemo<WeeklyBarDayItem[]>(() => {
@@ -709,17 +728,32 @@ export default function CalendarScreen() {
           />
         )}
 
-        {/* Banner Modo Gracia (si hay atrasos o días recientes sin lectura, o en vista semanal) */}
-        {view === 'weekly' || behindPlans.length > 0 || recentMissedDates.length > 0 ? (
-          <GraceCatchUpBanner
-            activePlansCount={activePlansCount}
-            behindPlans={behindPlans}
-            recentMissedDates={recentMissedDates}
-            onOpenCatchUp={handleOpenCatchUp}
-            onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
-            onExplorePlans={handleExplorePlans}
-          />
-        ) : null}
+        {/* Botón único de Modo Gracia */}
+        <Pressable
+          style={({ pressed }) => [styles.graceBtn, pressed && styles.graceBtnPressed]}
+          onPress={() => setGraceChooserVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            totalBehindDays > 0
+              ? `Modo Gracia, ${totalBehindDays} ${totalBehindDays === 1 ? 'día pendiente' : 'días pendientes'}`
+              : 'Modo Gracia'
+          }
+        >
+          <View style={styles.graceBtnLeft}>
+            <Ionicons name="leaf-outline" size={18} color={colors.graceText} />
+            <Text style={styles.graceBtnText}>Modo Gracia</Text>
+          </View>
+          <View style={styles.graceBtnRight}>
+            {totalBehindDays > 0 ? (
+              <View style={styles.graceBadge}>
+                <Text style={styles.graceBadgeText}>
+                  {totalBehindDays} {totalBehindDays === 1 ? 'pendiente' : 'pendientes'}
+                </Text>
+              </View>
+            ) : null}
+            <Ionicons name="chevron-forward" size={18} color={colors.graceText} />
+          </View>
+        </Pressable>
 
         <DayDetailCard
           selectedDate={selectedDate}
@@ -728,12 +762,22 @@ export default function CalendarScreen() {
           logs={selectedDayLogs}
           notes={selectedDayNotes}
           planTitlesById={planTitlesById}
-          behindPlans={behindPlans}
           onGoToToday={handleGoToToday}
-          onOpenCatchUp={handleOpenCatchUp}
-          onOpenFreeGraceCatchUp={handleOpenFreeGraceCatchUp}
         />
       </ScrollView>
+
+      <GraceModeChooserModal
+        visible={graceChooserVisible}
+        activePlansCount={activePlansCount}
+        behindPlansCount={behindPlans.length}
+        totalBehindDays={totalBehindDays}
+        onClose={() => setGraceChooserVisible(false)}
+        onSelectPlan={() => {
+          setGraceChooserVisible(false);
+          handleOpenCatchUp();
+        }}
+        onSelectFree={handleSelectFreeGraceFromChooser}
+      />
 
       <GraceCatchUpModal
         visible={catchUpVisible}
@@ -753,9 +797,11 @@ export default function CalendarScreen() {
         visible={Boolean(freeGraceDate)}
         targetDate={freeGraceDate}
         todayIso={todayIso}
+        recentMissedDates={recentMissedDates}
         existingLogsForDate={freeGraceDateLogs}
         saving={savingFreeGrace}
         feedback={freeGraceFeedback}
+        onChangeDate={handleOpenFreeGraceCatchUp}
         onClose={() => {
           setFreeGraceDate(null);
           setFreeGraceFeedback(null);
@@ -835,6 +881,54 @@ function createStyles(colors: ThemeColors) {
       fontSize: 13,
       color: colors.danger,
       fontWeight: '600',
+    },
+    graceBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: 50,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderRadius: 16,
+      backgroundColor: colors.graceLight,
+      borderWidth: 1,
+      borderColor: colors.graceBorder,
+      gap: 10,
+    },
+    graceBtnPressed: {
+      opacity: 0.85,
+    },
+    graceBtnLeft: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    graceBtnText: {
+      flex: 1,
+      fontFamily: Fonts.bodyBold,
+      fontSize: 15,
+      color: colors.graceText,
+    },
+    graceBtnRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    graceBadge: {
+      backgroundColor: colors.surface,
+      borderRadius: 999,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderWidth: 1,
+      borderColor: colors.graceBorder,
+    },
+    graceBadgeText: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 11.5,
+      color: colors.graceText,
+      includeFontPadding: false,
     },
   });
 }

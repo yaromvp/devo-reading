@@ -368,7 +368,7 @@ export default function ProfileScreen() {
           <View style={styles.exportTextBlock}>
             <Text style={styles.prefTitle}>Exportar mi diario</Text>
             <Text style={styles.prefSub}>
-              Descarga tus notas SOAP y oraciones (PDF / Markdown)
+              Descarga tus notas devocionales y oraciones (PDF / Markdown)
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />

@@ -64,28 +64,28 @@ interface SoapGuidedModalProps {
 const STEP_META: Record<
   SoapStepKey,
   {
-    letter: SoapStepKey;
+    icon: keyof typeof Ionicons.glyphMap;
     label: string;
     placeholder: string;
   }
 > = {
   S: {
-    letter: 'S',
+    icon: 'book-outline',
     label: 'Escritura',
     placeholder: '¿Qué versículo tocó tu corazón hoy?',
   },
   O: {
-    letter: 'O',
+    icon: 'eye-outline',
     label: 'Observación',
     placeholder: '¿Qué enseña este pasaje sobre Dios o sobre las personas?',
   },
   A: {
-    letter: 'A',
+    icon: 'compass-outline',
     label: 'Aplicación',
     placeholder: '¿Cómo puedes vivir esta verdad hoy de manera práctica?',
   },
   P: {
-    letter: 'P',
+    icon: 'heart-outline',
     label: 'Oración',
     placeholder: 'Responde a Dios en oración personal...',
   },
@@ -191,7 +191,7 @@ export function SoapGuidedModal({
           <View style={styles.headerRow}>
             <View style={styles.headerLeft}>
               <Text style={styles.title}>
-                {editingNote ? 'Editar SOAP' : 'Diario SOAP'}
+                {editingNote ? 'Editar reflexión' : 'Diario Devocional'}
               </Text>
 
               <Pressable
@@ -260,12 +260,17 @@ export function SoapGuidedModal({
               )}
             </View>
 
-            {/* 4 Step Tabs (S · O · A · P) */}
+            {/* 4 Step Tabs */}
             <View style={styles.stepTabsRow}>
               {STEP_ORDER.map((key) => {
                 const meta = STEP_META[key];
                 const isActive = activeStep === key;
                 const isFilled = stepValues[key].trim().length > 0;
+                const iconColor = isActive
+                  ? colors.accentText
+                  : isFilled
+                    ? colors.primaryText
+                    : colors.textSecondary;
                 return (
                   <Pressable
                     key={key}
@@ -279,15 +284,7 @@ export function SoapGuidedModal({
                     accessibilityState={{ selected: isActive }}
                   >
                     <View style={styles.stepTabLetterRow}>
-                      <Text
-                        style={[
-                          styles.stepTabLetter,
-                          isActive && styles.stepTabLetterActive,
-                          !isActive && isFilled && styles.stepTabLetterFilled,
-                        ]}
-                      >
-                        {meta.letter}
-                      </Text>
+                      <Ionicons name={meta.icon} size={16} color={iconColor} />
                       {isFilled ? (
                         <Ionicons
                           name="checkmark-circle"
@@ -302,6 +299,9 @@ export function SoapGuidedModal({
                         isActive && styles.stepTabLabelActive,
                       ]}
                       numberOfLines={1}
+                      allowFontScaling={false}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
                     >
                       {meta.label}
                     </Text>
@@ -611,15 +611,15 @@ function createStyles(colors: ThemeColors) {
       color: colors.primaryText,
     },
     stepTabLabel: {
+      width: '100%',
       fontFamily: Fonts.bodySemiBold,
       fontSize: 10.5,
-      fontWeight: '600',
       color: colors.textSecondary,
+      textAlign: 'center',
     },
     stepTabLabelActive: {
       color: colors.accentText,
       fontFamily: Fonts.bodyBold,
-      fontWeight: '700',
     },
     textArea: {
       minHeight: 126,

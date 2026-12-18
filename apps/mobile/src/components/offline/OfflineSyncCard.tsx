@@ -72,7 +72,7 @@ export function OfflineSyncCard() {
       </View>
 
       <Text style={styles.description}>
-        Tus lecturas, reflexiones SOAP y peticiones de oración se guardan en este dispositivo si no
+        Tus lecturas, reflexiones devocionales y peticiones de oración se guardan en este dispositivo si no
         tienes internet y se sincronizan automáticamente al reconectar.
       </Text>
 

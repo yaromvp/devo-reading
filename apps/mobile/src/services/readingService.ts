@@ -1031,7 +1031,7 @@ export async function fetchRecentDevotionalNotes(
     }
     return {
       data: [],
-      error: { message: err instanceof Error ? err.message : 'Error al cargar notas SOAP.' },
+      error: { message: err instanceof Error ? err.message : 'Error al cargar notas devocionales.' },
     };
   }
 }

@@ -527,7 +527,7 @@ export function GroupSummaryModal({
                   />
                   <Text style={styles.privacyFooterText}>
                     Solo se muestran indicadores cuantitativos de lectura. Las notas devocionales
-                    SOAP y peticiones de oración de cada miembro son estrictamente privadas.
+                    y peticiones de oración de cada miembro son estrictamente privadas.
                   </Text>
                 </View>
               </>

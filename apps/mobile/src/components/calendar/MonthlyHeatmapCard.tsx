@@ -159,7 +159,7 @@ export function MonthlyHeatmapCard({
           label="Modo Gracia"
           isCircle
         />
-        <LegendSwatch color={colors.accent} label="Con nota SOAP" isCircle />
+        <LegendSwatch color={colors.accent} label="Con nota" isCircle />
       </View>
     </View>
   );

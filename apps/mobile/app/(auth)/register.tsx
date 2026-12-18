@@ -1,8 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthHeroHeader, AuthTrustFooter } from '@/components/auth/AuthHeroHeader';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
@@ -26,6 +25,10 @@ export default function RegisterScreen() {
   const { signUp } = useAuth();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const confirmPasswordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -85,11 +88,9 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <ModalKeyboardView style={styles.flex}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -114,6 +115,9 @@ export default function RegisterScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   editable={!submitting}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => emailRef.current?.focus()}
                 />
               </View>
             </View>
@@ -123,6 +127,7 @@ export default function RegisterScreen() {
               <View style={styles.inputRow}>
                 <Ionicons name="mail-outline" size={18} color={colors.textMuted} />
                 <TextInput
+                  ref={emailRef}
                   style={styles.input}
                   autoCapitalize="none"
                   autoComplete="email"
@@ -137,6 +142,9 @@ export default function RegisterScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   editable={!submitting}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                 />
               </View>
             </View>
@@ -146,6 +154,7 @@ export default function RegisterScreen() {
               <View style={styles.inputRow}>
                 <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
                 <TextInput
+                  ref={passwordRef}
                   key={showPassword ? 'reg-pw-visible' : 'reg-pw-hidden'}
                   style={styles.input}
                   secureTextEntry={!showPassword}
@@ -163,6 +172,10 @@ export default function RegisterScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   editable={!submitting}
+                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => confirmPasswordRef.current?.focus()}
                 />
                 <Pressable
                   style={styles.eyeBtn}
@@ -184,6 +197,7 @@ export default function RegisterScreen() {
               <View style={styles.inputRow}>
                 <Ionicons name="checkmark-circle-outline" size={18} color={colors.textMuted} />
                 <TextInput
+                  ref={confirmPasswordRef}
                   key={showConfirmPassword ? 'reg-cpw-visible' : 'reg-cpw-hidden'}
                   style={styles.input}
                   secureTextEntry={!showConfirmPassword}
@@ -201,6 +215,7 @@ export default function RegisterScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   editable={!submitting}
+                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
                   onSubmitEditing={handleSignUp}
                   returnKeyType="go"
                 />
@@ -247,7 +262,7 @@ export default function RegisterScreen() {
 
           <AuthTrustFooter />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </ModalKeyboardView>
     </SafeAreaView>
   );
 }
@@ -265,7 +280,8 @@ function createStyles(colors: ThemeColors) {
       flexGrow: 1,
       justifyContent: 'center',
       paddingHorizontal: 20,
-      paddingVertical: 24,
+      paddingTop: 24,
+      paddingBottom: 32,
     },
     card: {
       backgroundColor: colors.surface,

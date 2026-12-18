@@ -623,7 +623,7 @@ export function MemberReadingDetailView({
       <View style={styles.privacyFooter}>
         <Ionicons name="shield-checkmark-outline" size={16} color={colors.primaryText} />
         <Text style={styles.privacyFooterText}>
-          Solo se muestran registros cuantitativos de lectura. Las notas devocionales SOAP y
+          Solo se muestran registros cuantitativos de lectura. Las notas devocionales y
           peticiones de oración son 100% privadas.
         </Text>
       </View>

@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -9,7 +8,6 @@ import {
   type CalendarDaySummary,
   type DailyLog,
   type DevotionalNote,
-  type GraceCatchUpPlanState,
 } from '@reading-devo/shared';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
@@ -23,10 +21,7 @@ interface DayDetailCardProps {
   logs: DailyLog[];
   notes: DevotionalNote[];
   planTitlesById: Record<string, string>;
-  behindPlans: GraceCatchUpPlanState[];
   onGoToToday: () => void;
-  onOpenCatchUp: (planId?: string) => void;
-  onOpenFreeGraceCatchUp?: (dateIso: string) => void;
 }
 
 export function DayDetailCard({
@@ -36,10 +31,7 @@ export function DayDetailCard({
   logs,
   notes,
   planTitlesById,
-  behindPlans,
   onGoToToday,
-  onOpenCatchUp,
-  onOpenFreeGraceCatchUp,
 }: DayDetailCardProps) {
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -47,24 +39,8 @@ export function DayDetailCard({
 
   const isToday = selectedDate === todayIso;
   const isFuture = selectedDate > todayIso;
-  const isPast = selectedDate < todayIso;
   const status = summary?.status ?? (isFuture ? 'upcoming' : 'missed');
   const visual = statusTheme[status];
-
-  // Detecta si la fecha seleccionada corresponde a un día atrasado de algún plan activo
-  const matchingOverdue = useMemo(() => {
-    for (const planState of behindPlans) {
-      const match = planState.overdueDays.find((day) => day.scheduledDate === selectedDate);
-      if (match) {
-        return {
-          planId: planState.plan.id,
-          planTitle: planState.plan.title,
-          dayNumber: match.dayData.day_number,
-        };
-      }
-    }
-    return null;
-  }, [behindPlans, selectedDate]);
 
   return (
     <View style={styles.card}>
@@ -86,7 +62,7 @@ export function DayDetailCard({
                 : 'Sin capítulos registrados'
               : `${logs.length} ${logs.length === 1 ? 'capítulo registrado' : 'capítulos registrados'}`}
             {notes.length > 0
-              ? ` · ${notes.length} ${notes.length === 1 ? 'nota SOAP' : 'notas SOAP'}`
+              ? ` · ${notes.length} ${notes.length === 1 ? 'nota devocional' : 'notas devocionales'}`
               : ''}
           </Text>
         </View>
@@ -103,26 +79,6 @@ export function DayDetailCard({
           </Text>
         </View>
       </View>
-
-      {/* Aviso si el día corresponde a un día pendiente de un plan activo */}
-      {matchingOverdue ? (
-        <View style={styles.overdueBanner}>
-          <View style={styles.overdueTextBlock}>
-            <Text style={styles.overdueTitle}>
-              Día {matchingOverdue.dayNumber} pendiente en "{matchingOverdue.planTitle}"
-            </Text>
-            <Text style={styles.overdueHint}>
-              Puedes completarlo o reajustar tu calendario sin culpa usando Modo Gracia.
-            </Text>
-          </View>
-          <Pressable
-            style={styles.overdueBtn}
-            onPress={() => onOpenCatchUp(matchingOverdue.planId)}
-          >
-            <Text style={styles.overdueBtnText}>Ponerse al día</Text>
-          </Pressable>
-        </View>
-      ) : null}
 
       {/* Sección: Capítulos leídos */}
       <View style={styles.section}>
@@ -144,14 +100,6 @@ export function DayDetailCard({
               <Pressable style={styles.goTodayBtn} onPress={onGoToToday}>
                 <Ionicons name="sunny-outline" size={16} color={colors.onPrimary} />
                 <Text style={styles.goTodayBtnText}>Registrar lectura en Hoy</Text>
-              </Pressable>
-            ) : isPast && onOpenFreeGraceCatchUp ? (
-              <Pressable
-                style={styles.freeGraceBtn}
-                onPress={() => onOpenFreeGraceCatchUp(selectedDate)}
-              >
-                <Ionicons name="heart-outline" size={16} color={colors.onPrimary} />
-                <Text style={styles.goTodayBtnText}>Registrar lectura (Modo Gracia)</Text>
               </Pressable>
             ) : null}
           </View>
@@ -212,26 +160,15 @@ export function DayDetailCard({
                 </View>
               );
             })}
-            {isPast && onOpenFreeGraceCatchUp ? (
-              <Pressable
-                style={styles.addFreeGraceBtn}
-                onPress={() => onOpenFreeGraceCatchUp(selectedDate)}
-              >
-                <Ionicons name="add-circle-outline" size={16} color={colors.graceText} />
-                <Text style={styles.addFreeGraceBtnText}>
-                  Agregar lectura libre (Modo Gracia)
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
         )}
       </View>
 
-      {/* Sección: Notas SOAP privadas del día */}
+      {/* Sección: Notas devocionales privadas del día */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Ionicons name="journal-outline" size={16} color={colors.primaryText} />
-          <Text style={styles.sectionTitle}>Diario devocional (SOAP)</Text>
+          <Text style={styles.sectionTitle}>Diario Devocional</Text>
           <View style={styles.privatePill}>
             <Ionicons name="lock-closed-outline" size={11} color={colors.textSecondary} />
             <Text style={styles.privatePillText}>Privado</Text>
@@ -241,8 +178,8 @@ export function DayDetailCard({
         {notes.length === 0 ? (
           <Text style={styles.emptyNotesText}>
             {isToday
-              ? 'Todavía no has guardado una reflexión SOAP hoy.'
-              : 'No hay reflexiones SOAP guardadas para esta fecha.'}
+              ? 'Todavía no has guardado una reflexión hoy.'
+              : 'No hay reflexiones guardadas para esta fecha.'}
           </Text>
         ) : (
           <View style={styles.notesList}>
@@ -265,16 +202,16 @@ export function DayDetailCard({
                   </View>
 
                   {note.scripture ? (
-                    <SoapLine letter="S" label="Escritura" text={note.scripture} />
+                    <SoapLine icon="book-outline" label="Escritura" text={note.scripture} />
                   ) : null}
                   {note.observation ? (
-                    <SoapLine letter="O" label="Observación" text={note.observation} />
+                    <SoapLine icon="eye-outline" label="Observación" text={note.observation} />
                   ) : null}
                   {note.application ? (
-                    <SoapLine letter="A" label="Aplicación" text={note.application} />
+                    <SoapLine icon="compass-outline" label="Aplicación" text={note.application} />
                   ) : null}
                   {note.prayer ? (
-                    <SoapLine letter="P" label="Oración" text={note.prayer} />
+                    <SoapLine icon="heart-outline" label="Oración" text={note.prayer} />
                   ) : null}
 
                   {note.tags && note.tags.length > 0 ? (
@@ -297,21 +234,20 @@ export function DayDetailCard({
 }
 
 function SoapLine({
-  letter,
+  icon,
   label,
   text,
 }: {
-  letter: string;
+  icon: keyof typeof Ionicons.glyphMap;
   label: string;
   text: string;
 }) {
+  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
   return (
     <View style={styles.soapLine}>
-      <View style={styles.soapLetterBadge}>
-        <Text style={styles.soapLetterText}>{letter}</Text>
-      </View>
+      <Ionicons name={icon} size={15} color={colors.primaryText} style={{ marginTop: 2 }} />
       <View style={styles.soapContent}>
         <Text style={styles.soapLabel}>{label}</Text>
         <Text style={styles.soapBody}>{text}</Text>
@@ -384,39 +320,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: 11,
       fontWeight: '700',
     },
-    overdueBanner: {
-      backgroundColor: colors.graceLight,
-      borderRadius: 12,
-      padding: 12,
-      borderWidth: 1,
-      borderColor: colors.graceBorder,
-      gap: 10,
-    },
-    overdueTextBlock: {
-      gap: 2,
-    },
-    overdueTitle: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.graceText,
-    },
-    overdueHint: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      lineHeight: 17,
-    },
-    overdueBtn: {
-      alignSelf: 'flex-start',
-      backgroundColor: colors.grace,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 8,
-    },
-    overdueBtnText: {
-      color: colors.onPrimary,
-      fontSize: 12,
-      fontWeight: '700',
-    },
     section: {
       gap: 10,
     },
@@ -467,34 +370,6 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 10,
       paddingHorizontal: 14,
       borderRadius: 10,
-    },
-    freeGraceBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      backgroundColor: colors.grace,
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      borderRadius: 10,
-    },
-    addFreeGraceBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      backgroundColor: colors.graceLight,
-      borderWidth: 1,
-      borderColor: colors.graceBorder,
-      paddingVertical: 9,
-      paddingHorizontal: 12,
-      borderRadius: 10,
-      marginTop: 2,
-    },
-    addFreeGraceBtnText: {
-      color: colors.graceText,
-      fontSize: 12,
-      fontWeight: '700',
     },
     goTodayBtnText: {
       color: colors.onPrimary,
@@ -614,20 +489,6 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: 8,
-    },
-    soapLetterBadge: {
-      width: 20,
-      height: 20,
-      borderRadius: 6,
-      backgroundColor: colors.surfaceMuted,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 1,
-    },
-    soapLetterText: {
-      fontSize: 11,
-      fontWeight: '800',
-      color: colors.primaryText,
     },
     soapContent: {
       flex: 1,

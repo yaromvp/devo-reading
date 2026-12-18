@@ -1204,7 +1204,7 @@ export default function BibleReaderScreen() {
               </View>
               <Text style={[styles.chapterMeta, { color: palette.textSecondary }]}>
                 {chapterData.translationFullName} ({chapterData.translationShortName}) · Toca uno o
-                varios versículos para marcarlos como leídos, citar en SOAP o copiar.
+                varios versículos para marcarlos como leídos, citar en tu Diario o copiar.
               </Text>
             </View>
           }
@@ -1306,11 +1306,11 @@ export default function BibleReaderScreen() {
               style={[styles.selTile, { backgroundColor: colors.accentSoft }]}
               onPress={handleCiteInSoap}
               accessibilityRole="button"
-              accessibilityLabel={`Citar ${selectedRefLabel} en SOAP`}
+              accessibilityLabel={`Citar ${selectedRefLabel} en Diario Devocional`}
             >
               <Ionicons name="create-outline" size={19} color={colors.accentText} />
               <Text style={[styles.selTileText, { color: colors.accentText }]}>
-                Citar en SOAP
+                Citar en Diario
               </Text>
             </Pressable>
 

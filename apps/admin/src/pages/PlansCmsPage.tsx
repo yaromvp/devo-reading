@@ -614,7 +614,7 @@ export function PlansCmsPage() {
                         </div>
                         <p className="muted" style={{ fontSize: '0.75rem', lineHeight: 1.4 }}>
                           {previewPlan.description ||
-                            'Comienza tu recorrido diario con porciones claras y reflexiones SOAP.'}
+                            'Comienza tu recorrido diario con porciones claras y reflexiones devocionales.'}
                         </p>
                         <button
                           type="button"

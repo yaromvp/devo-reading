@@ -1,8 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthHeroHeader, AuthTrustFooter } from '@/components/auth/AuthHeroHeader';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
@@ -24,6 +23,8 @@ export default function LoginScreen() {
   const { signIn } = useAuth();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -55,11 +56,9 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <ModalKeyboardView style={styles.flex}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -86,6 +85,9 @@ export default function LoginScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   editable={!submitting}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                 />
               </View>
             </View>
@@ -95,6 +97,7 @@ export default function LoginScreen() {
               <View style={styles.inputRow}>
                 <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
                 <TextInput
+                  ref={passwordRef}
                   key={showPassword ? 'login-pw-visible' : 'login-pw-hidden'}
                   style={styles.input}
                   secureTextEntry={!showPassword}
@@ -112,6 +115,7 @@ export default function LoginScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   editable={!submitting}
+                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
                   onSubmitEditing={handleSignIn}
                   returnKeyType="go"
                 />
@@ -156,7 +160,7 @@ export default function LoginScreen() {
 
           <AuthTrustFooter />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </ModalKeyboardView>
     </SafeAreaView>
   );
 }
@@ -174,7 +178,8 @@ function createStyles(colors: ThemeColors) {
       flexGrow: 1,
       justifyContent: 'center',
       paddingHorizontal: 20,
-      paddingVertical: 24,
+      paddingTop: 24,
+      paddingBottom: 32,
     },
     card: {
       backgroundColor: colors.surface,

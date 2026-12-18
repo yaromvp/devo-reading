@@ -98,7 +98,7 @@ export function RecentNotesList({
         </View>
       ) : notes.length === 0 ? (
         <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>Tu diario SOAP está listo</Text>
+          <Text style={styles.emptyTitle}>Tu Diario Devocional está listo</Text>
           <Text style={styles.emptySubtitle}>
             Cuando guardes tu primera reflexión aparecerá aquí para consultarla o editarla fácilmente.
           </Text>
@@ -169,7 +169,7 @@ export function RecentNotesList({
 
                 {note.scripture ? (
                   <View style={styles.excerptRow}>
-                    <Text style={styles.excerptLetter}>S</Text>
+                    <Ionicons name="book-outline" size={14} color={colors.primaryText} style={{ marginTop: 2 }} />
                     <Text style={styles.excerptScripture} numberOfLines={2}>
                       “{note.scripture}”
                     </Text>
@@ -178,7 +178,7 @@ export function RecentNotesList({
 
                 {note.observation ? (
                   <View style={styles.excerptRow}>
-                    <Text style={styles.excerptLetter}>O</Text>
+                    <Ionicons name="eye-outline" size={14} color={colors.primaryText} style={{ marginTop: 2 }} />
                     <Text style={styles.excerptBody} numberOfLines={2}>
                       {note.observation}
                     </Text>
@@ -187,7 +187,7 @@ export function RecentNotesList({
 
                 {note.application ? (
                   <View style={styles.excerptRow}>
-                    <Text style={styles.excerptLetter}>A</Text>
+                    <Ionicons name="compass-outline" size={14} color={colors.primaryText} style={{ marginTop: 2 }} />
                     <Text style={styles.excerptBody} numberOfLines={1}>
                       {note.application}
                     </Text>
@@ -196,7 +196,7 @@ export function RecentNotesList({
 
                 {note.prayer ? (
                   <View style={styles.excerptRow}>
-                    <Text style={styles.excerptLetter}>P</Text>
+                    <Ionicons name="heart-outline" size={14} color={colors.primaryText} style={{ marginTop: 2 }} />
                     <Text style={styles.excerptBody} numberOfLines={1}>
                       {note.prayer}
                     </Text>

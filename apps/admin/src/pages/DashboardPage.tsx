@@ -164,7 +164,7 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
       <div className="privacy-pill-banner">
         <span aria-hidden="true">🔒</span>
         <span>
-          Privacidad protegida: solo se muestran métricas de lectura, nunca notas SOAP ni oraciones
+          Privacidad protegida: solo se muestran métricas de lectura, nunca notas devocionales ni oraciones
           personales.
         </span>
       </div>

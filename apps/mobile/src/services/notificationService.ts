@@ -180,7 +180,7 @@ export async function scheduleDailyReadingReminder(
     await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Tiempo con la Palabra',
-        body: 'Toma unos minutos para tu lectura bíblica de hoy, tu reflexión SOAP y tus oraciones.',
+        body: 'Toma unos minutos para tu lectura bíblica de hoy, tu reflexión devocional y tus oraciones.',
         sound: true,
         data: {
           kind: DAILY_REMINDER_KIND,

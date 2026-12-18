@@ -3,9 +3,11 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  addDaysToDateString,
   BIBLE_BOOKS,
   buildDailyLogSignature,
   formatLongDateLabel,
+  formatShortDateLabel,
   type BibleBook,
   type DailyLog,
 } from '@reading-devo/shared';
@@ -26,9 +28,11 @@ interface FreeGraceCatchUpModalProps {
   visible: boolean;
   targetDate: string | null;
   todayIso: string;
+  recentMissedDates?: string[];
   existingLogsForDate: DailyLog[];
   saving: boolean;
   feedback: ReadingFeedback | null;
+  onChangeDate: (dateIso: string) => void;
   onClose: () => void;
   onSubmit: (payload: FreeGraceSubmitPayload) => Promise<void> | void;
 }
@@ -37,9 +41,11 @@ export function FreeGraceCatchUpModal({
   visible,
   targetDate,
   todayIso,
+  recentMissedDates = [],
   existingLogsForDate,
   saving,
   feedback,
+  onChangeDate,
   onClose,
   onSubmit,
 }: FreeGraceCatchUpModalProps) {
@@ -54,6 +60,10 @@ export function FreeGraceCatchUpModal({
   const [bookPickerVisible, setBookPickerVisible] = useState(false);
 
   const isValidPastDate = Boolean(targetDate && targetDate < todayIso);
+  const yesterdayIso = useMemo(() => addDaysToDateString(todayIso, -1), [todayIso]);
+  const prevDateIso = targetDate ? addDaysToDateString(targetDate, -1) : null;
+  const nextDateIso = targetDate ? addDaysToDateString(targetDate, 1) : null;
+  const canGoNext = Boolean(nextDateIso && nextDateIso < todayIso);
 
   useEffect(() => {
     if (!visible) {
@@ -136,6 +146,7 @@ export function FreeGraceCatchUpModal({
           <Pressable
             style={styles.closeBtn}
             onPress={onClose}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Cerrar Modo Gracia"
           >
@@ -148,6 +159,73 @@ export function FreeGraceCatchUpModal({
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={styles.datePickerCard}>
+            <View style={styles.dateStepperRow}>
+              <Pressable
+                style={styles.dateStepBtn}
+                onPress={() => {
+                  if (prevDateIso) onChangeDate(prevDateIso);
+                }}
+                disabled={saving || !prevDateIso}
+                accessibilityRole="button"
+                accessibilityLabel="Día anterior"
+              >
+                <Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
+              </Pressable>
+
+              <Text style={styles.dateStepperLabel} numberOfLines={1}>
+                {targetDate === yesterdayIso
+                  ? `Ayer · ${formatShortDateLabel(targetDate)}`
+                  : targetDate
+                    ? formatLongDateLabel(targetDate)
+                    : ''}
+              </Text>
+
+              <Pressable
+                style={[styles.dateStepBtn, !canGoNext && styles.dateStepBtnDisabled]}
+                onPress={() => {
+                  if (nextDateIso && canGoNext) onChangeDate(nextDateIso);
+                }}
+                disabled={saving || !canGoNext}
+                accessibilityRole="button"
+                accessibilityLabel="Día siguiente"
+                accessibilityState={{ disabled: !canGoNext }}
+              >
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={canGoNext ? colors.textPrimary : colors.textMuted}
+                />
+              </Pressable>
+            </View>
+
+            {recentMissedDates.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.dateChipsRow}
+              >
+                {recentMissedDates.map((dateIso) => {
+                  const active = dateIso === targetDate;
+                  return (
+                    <Pressable
+                      key={dateIso}
+                      style={[styles.dateChip, active && styles.dateChipActive]}
+                      onPress={() => onChangeDate(dateIso)}
+                      disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.dateChipText, active && styles.dateChipTextActive]}>
+                        {dateIso === yesterdayIso ? 'Ayer' : formatShortDateLabel(dateIso)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+          </View>
+
           <View style={styles.graceNote}>
             <Ionicons name="sparkles-outline" size={18} color={colors.graceText} />
             <Text style={styles.graceNoteText}>
@@ -236,6 +314,63 @@ function createStyles(colors: ThemeColors) {
       padding: 16,
       gap: 14,
       paddingBottom: 32,
+    },
+    datePickerCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 10,
+      gap: 10,
+    },
+    dateStepperRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    dateStepBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dateStepBtnDisabled: {
+      opacity: 0.45,
+    },
+    dateStepperLabel: {
+      flex: 1,
+      textAlign: 'center',
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      textTransform: 'capitalize',
+    },
+    dateChipsRow: {
+      gap: 8,
+      paddingHorizontal: 2,
+    },
+    dateChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    dateChipActive: {
+      backgroundColor: colors.grace,
+      borderColor: colors.grace,
+    },
+    dateChipText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    dateChipTextActive: {
+      color: colors.onPrimary,
     },
     graceNote: {
       flexDirection: 'row',

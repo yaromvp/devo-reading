@@ -357,7 +357,7 @@ export function DailyReminderCard({
       ) : (
         <Text style={styles.helperText}>
           Activa el interruptor para recibir una invitación diaria amable a leer tu porción y
-          escribir tu devocional SOAP.
+          escribir tu devocional.
         </Text>
       )}
 

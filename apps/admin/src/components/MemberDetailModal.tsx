@@ -668,7 +668,7 @@ export function MemberDetailModal({
                 <div className="privacy-box mt-md">
                   <strong>Privacidad espiritual respetada:</strong> Esta vista muestra
                   exclusivamente fechas y pasajes registrados en <code>daily_logs</code>. Las
-                  reflexiones del diario SOAP y peticiones de oración nunca son accesibles desde el
+                  reflexiones del Diario Devocional y peticiones de oración nunca son accesibles desde el
                   panel pastoral.
                 </div>
               </>

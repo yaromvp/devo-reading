@@ -361,7 +361,7 @@ export function ActivePlanCard({
                           style={styles.readDonePill}
                           onPress={() => onUseForSoap(item.bookCode, item.chapter)}
                           hitSlop={6}
-                          accessibilityLabel={`Reflexionar en SOAP sobre ${item.label}`}
+                          accessibilityLabel={`Reflexionar en Diario Devocional sobre ${item.label}`}
                         >
                           <Text style={styles.readDonePillText}>Leído</Text>
                         </Pressable>

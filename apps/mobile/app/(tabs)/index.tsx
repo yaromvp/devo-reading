@@ -1048,8 +1048,8 @@ export default function DailyScreen() {
       setSoapFeedback({
         type: 'success',
         text: queuedOffline
-          ? 'Tu reflexión SOAP se actualizó sin conexión y se sincronizará al reconectar.'
-          : 'Tu reflexión SOAP se actualizó correctamente.',
+          ? 'Tu reflexión se actualizó sin conexión y se sincronizará al reconectar.'
+          : 'Tu reflexión se actualizó correctamente.',
       });
       return;
     }
@@ -1083,8 +1083,8 @@ export default function DailyScreen() {
     setSoapFeedback({
       type: 'success',
       text: queuedOffline
-        ? 'Tu reflexión SOAP quedó guardada sin conexión. Se sincronizará automáticamente al reconectar.'
-        : 'Tu reflexión SOAP quedó guardada de forma privada.',
+        ? 'Tu reflexión quedó guardada sin conexión. Se sincronizará automáticamente al reconectar.'
+        : 'Tu reflexión quedó guardada de forma privada.',
     });
   }
 
@@ -1522,7 +1522,7 @@ export default function DailyScreen() {
           highlightedBookCodes={todayReadBookCodes}
           title={
             bookPickerTarget === 'soap'
-              ? 'Pasaje para tu reflexión SOAP'
+              ? 'Pasaje para tu reflexión'
               : 'Elegir libro para lectura libre'
           }
           onSelect={handleSelectBook}

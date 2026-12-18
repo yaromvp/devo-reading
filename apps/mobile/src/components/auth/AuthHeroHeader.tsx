@@ -67,7 +67,7 @@ export function AuthTrustFooter() {
     <View style={styles.trustBlock}>
       <View style={styles.trustRow}>
         <Ionicons name="shield-checkmark" size={15} color={colors.primary} />
-        <Text style={styles.trustText}>Tu diario SOAP y oraciones son 100% privados</Text>
+        <Text style={styles.trustText}>Tu Diario Devocional y oraciones son 100% privados</Text>
       </View>
       <View style={styles.trustRow}>
         <Ionicons name="cloud-done" size={15} color={colors.grace} />

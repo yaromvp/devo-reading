@@ -35,10 +35,10 @@ export function SoapSummaryCard({
     label: string;
     done: boolean;
   }> = [
-    { key: 'S', label: 'S Escritura', done: hasScripture },
-    { key: 'O', label: 'O Observación', done: hasObservation },
-    { key: 'A', label: 'A Aplicación', done: hasApplication },
-    { key: 'P', label: 'P Oración', done: hasPrayer },
+    { key: 'S', label: 'Escritura', done: hasScripture },
+    { key: 'O', label: 'Observación', done: hasObservation },
+    { key: 'A', label: 'Aplicación', done: hasApplication },
+    { key: 'P', label: 'Oración', done: hasPrayer },
   ];
 
   const anyFilled = hasScripture || hasObservation || hasApplication || hasPrayer;
@@ -48,11 +48,13 @@ export function SoapSummaryCard({
       <View style={styles.headerRow}>
         <View style={styles.titleRow}>
           <Ionicons name="create-outline" size={19} color={colors.accentText} />
-          <Text style={styles.title}>Diario Devocional SOAP</Text>
+          <Text style={styles.title}>Diario Devocional</Text>
         </View>
         <View style={styles.privateBadge}>
           <Ionicons name="lock-closed" size={11} color={colors.accentText} />
-          <Text style={styles.privateBadgeText}>Privado</Text>
+          <Text style={styles.privateBadgeText} numberOfLines={1} allowFontScaling={false}>
+            Privado
+          </Text>
         </View>
       </View>
 
@@ -65,11 +67,21 @@ export function SoapSummaryCard({
             accessibilityRole="button"
             accessibilityLabel={`Abrir paso ${step.label}`}
           >
-            <Text style={[styles.stepPillText, step.done && styles.stepPillTextDone]}>
+            <Text
+              style={[styles.stepPillText, step.done && styles.stepPillTextDone]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
               {step.label}
             </Text>
             {step.done ? (
-              <Ionicons name="checkmark" size={13} color={colors.primaryText} />
+              <Ionicons
+                name="checkmark"
+                size={13}
+                color={colors.primaryText}
+                style={styles.stepCheckIcon}
+              />
             ) : null}
           </Pressable>
         ))}
@@ -124,33 +136,39 @@ function createStyles(colors: ThemeColors) {
       gap: 8,
     },
     titleRow: {
+      flex: 1,
+      minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 7,
-      flexShrink: 1,
     },
     title: {
-      fontFamily: Fonts.headingSemiBold,
+      flex: 1,
+      fontFamily: Fonts.headingBold,
       fontSize: 16,
-      fontWeight: '700',
+      lineHeight: 22,
       color: colors.textPrimary,
     },
     privateBadge: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       gap: 4,
+      flexShrink: 0,
+      minWidth: 88,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.accentBorder,
       borderRadius: 999,
-      paddingHorizontal: 9,
+      paddingHorizontal: 10,
       paddingVertical: 4,
     },
     privateBadgeText: {
+      minWidth: 52,
       fontFamily: Fonts.bodySemiBold,
       fontSize: 11,
-      fontWeight: '600',
       color: colors.accentText,
+      textAlign: 'center',
     },
     stepsGrid: {
       flexDirection: 'row',
@@ -159,10 +177,10 @@ function createStyles(colors: ThemeColors) {
     },
     stepPill: {
       width: '48.5%',
+      position: 'relative',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 5,
       backgroundColor: colors.surface,
       borderRadius: 999,
       paddingVertical: 8,
@@ -175,15 +193,21 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.primaryBorder,
     },
     stepPillText: {
+      width: '100%',
+      textAlign: 'center',
       fontFamily: Fonts.bodySemiBold,
       fontSize: 12,
-      fontWeight: '600',
+      lineHeight: 16,
       color: colors.textSecondary,
+      paddingHorizontal: 12,
     },
     stepPillTextDone: {
       color: colors.primaryText,
       fontFamily: Fonts.bodyBold,
-      fontWeight: '700',
+    },
+    stepCheckIcon: {
+      position: 'absolute',
+      right: 10,
     },
     promptText: {
       fontFamily: Fonts.bodyMedium,
@@ -204,19 +228,22 @@ function createStyles(colors: ThemeColors) {
       opacity: 0.88,
     },
     writeBtnText: {
+      width: '100%',
+      textAlign: 'center',
+      paddingHorizontal: 8,
       fontFamily: Fonts.bodyBold,
       fontSize: 14,
-      fontWeight: '700',
       color: colors.accentText,
     },
     recentLink: {
-      alignSelf: 'center',
+      width: '100%',
       paddingVertical: 2,
     },
     recentLinkText: {
+      width: '100%',
+      textAlign: 'center',
       fontFamily: Fonts.bodyBold,
       fontSize: 13,
-      fontWeight: '700',
       color: colors.accentText,
     },
   });

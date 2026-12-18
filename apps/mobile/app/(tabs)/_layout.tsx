@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,21 +46,31 @@ export default function TabsLayout() {
         headerRight: () => <ProfileHeaderButton />,
         tabBarActiveTintColor: colors.primaryText,
         tabBarInactiveTintColor: colors.textSecondary,
+        tabBarAllowFontScaling: false,
+        tabBarItemStyle: {
+          paddingHorizontal: 0,
+          minWidth: 0,
+        },
         tabBarIconStyle: {
-          width: 52,
-          height: 30,
+          width: 48,
+          height: 28,
         },
-        tabBarLabelStyle: {
-          fontFamily: Fonts.bodySemiBold,
-          fontSize: 11,
-          fontWeight: '600',
-          marginTop: 2,
-        },
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            style={[styles.tabLabel, { color }]}
+            numberOfLines={1}
+            allowFontScaling={false}
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}
+          >
+            {children}
+          </Text>
+        ),
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 58 + bottomInset,
+          minHeight: 60 + bottomInset,
           paddingTop: 6,
           paddingBottom: bottomInset,
         },
@@ -160,10 +170,18 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   iconPill: {
-    width: 52,
-    height: 30,
-    borderRadius: 15,
+    width: 48,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tabLabel: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 10.5,
+    includeFontPadding: false,
+    textAlign: 'center',
+    width: '100%',
+    marginTop: 2,
   },
 });

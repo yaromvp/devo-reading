@@ -171,7 +171,7 @@ export function LoginPage() {
             <div className="auth-privacy-note">
               <span aria-hidden="true">🛡️</span>
               <span>
-                Los diarios SOAP y oraciones privadas de los miembros nunca son visibles en este
+                Los Diarios Devocionales y oraciones privadas de los miembros nunca son visibles en este
                 panel.
               </span>
             </div>

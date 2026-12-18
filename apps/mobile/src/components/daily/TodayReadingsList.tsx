@@ -210,7 +210,7 @@ export function TodayReadingsList({
             </View>
           ))}
           <Text style={styles.tipText}>
-            Toca un capítulo para enlazarlo al diario SOAP, el libro para leerlo o × para desmarcarlo.
+            Toca un capítulo para enlazarlo al Diario Devocional, el libro para leerlo o × para desmarcarlo.
           </Text>
         </View>
       )}

@@ -242,7 +242,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
   const summaryParts: string[] = [];
   if (dataset.includeSoapNotes) {
     summaryParts.push(
-      `${dataset.notes.length} ${dataset.notes.length === 1 ? 'nota SOAP' : 'notas SOAP'}`
+      `${dataset.notes.length} ${dataset.notes.length === 1 ? 'nota devocional' : 'notas devocionales'}`
     );
   }
   if (dataset.includePrayers) {
@@ -260,7 +260,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
 
   if (dataset.includeSoapNotes) {
     lines.push('');
-    lines.push('## Diario Devocional (SOAP)');
+    lines.push('## Diario Devocional');
     lines.push('');
 
     if (dataset.notes.length === 0) {
@@ -279,25 +279,25 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
         lines.push('');
 
         if (note.scripture?.trim()) {
-          lines.push('**S — Escritura**');
+          lines.push('**Escritura**');
           lines.push(`> ${note.scripture.trim().replace(/\r\n/g, '\n').replace(/\n/g, '\n> ')}`);
           lines.push('');
         }
 
         if (note.observation?.trim()) {
-          lines.push('**O — Observación**');
+          lines.push('**Observación**');
           lines.push(note.observation.trim());
           lines.push('');
         }
 
         if (note.application?.trim()) {
-          lines.push('**A — Aplicación**');
+          lines.push('**Aplicación**');
           lines.push(note.application.trim());
           lines.push('');
         }
 
         if (note.prayer?.trim()) {
-          lines.push('**P — Oración**');
+          lines.push('**Oración**');
           lines.push(note.prayer.trim());
           lines.push('');
         }
@@ -413,22 +413,22 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
           </div>
           ${
             note.scripture?.trim()
-              ? `<div class="soap-block scripture-block"><div class="soap-label">S · Escritura</div><div class="soap-text scripture-text">${renderHtmlParagraph(note.scripture)}</div></div>`
+              ? `<div class="soap-block scripture-block"><div class="soap-label">Escritura</div><div class="soap-text scripture-text">${renderHtmlParagraph(note.scripture)}</div></div>`
               : ''
           }
           ${
             note.observation?.trim()
-              ? `<div class="soap-block"><div class="soap-label">O · Observación</div><div class="soap-text">${renderHtmlParagraph(note.observation)}</div></div>`
+              ? `<div class="soap-block"><div class="soap-label">Observación</div><div class="soap-text">${renderHtmlParagraph(note.observation)}</div></div>`
               : ''
           }
           ${
             note.application?.trim()
-              ? `<div class="soap-block"><div class="soap-label">A · Aplicación</div><div class="soap-text">${renderHtmlParagraph(note.application)}</div></div>`
+              ? `<div class="soap-block"><div class="soap-label">Aplicación</div><div class="soap-text">${renderHtmlParagraph(note.application)}</div></div>`
               : ''
           }
           ${
             note.prayer?.trim()
-              ? `<div class="soap-block"><div class="soap-label">P · Oración</div><div class="soap-text">${renderHtmlParagraph(note.prayer)}</div></div>`
+              ? `<div class="soap-block"><div class="soap-label">Oración</div><div class="soap-text">${renderHtmlParagraph(note.prayer)}</div></div>`
               : ''
           }
           ${tagsHtml}
@@ -689,7 +689,7 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
       <div class="stat-pill">Generado: <strong>${escapeHtml(formatLongDateLabel(extractLocalDateIso(dataset.generatedAtIso) ?? dataset.generatedAtIso))}</strong></div>
       ${
         dataset.includeSoapNotes
-          ? `<div class="stat-pill">Notas SOAP: <strong>${dataset.notes.length}</strong></div>`
+          ? `<div class="stat-pill">Notas devocionales: <strong>${dataset.notes.length}</strong></div>`
           : ''
       }
       ${
@@ -703,7 +703,7 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
   ${
     dataset.includeSoapNotes
       ? `<section>
-          <h2>Diario Devocional (SOAP)</h2>
+          <h2>Diario Devocional</h2>
           ${dataset.notes.length > 0 ? soapCardsHtml : '<p class="empty-msg">No hay notas devocionales registradas en este período.</p>'}
         </section>`
       : ''
