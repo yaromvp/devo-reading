@@ -634,6 +634,39 @@ export default function BibleReaderScreen() {
   const allSelectedVersesReadToday =
     selectedVerseNumbers.length > 0 && unreadSelectedVerseNumbers.length === 0;
 
+  const hasVerseSelection = selectedVerseNumbers.length > 0;
+  const unreadSelectedCount = unreadSelectedVerseNumbers.length;
+  const primaryActionBusy = hasVerseSelection ? markingSelectedVerses : markingRead;
+  const primaryActionDone = hasVerseSelection ? allSelectedVersesReadToday : isMarkedReadToday;
+
+  const primaryActionLabel = hasVerseSelection
+    ? allSelectedVersesReadToday
+      ? 'Ya leídos'
+      : unreadSelectedCount === 1
+        ? 'Marcar 1 versículo'
+        : `Marcar ${unreadSelectedCount} versículos`
+    : isActivePlanTarget && isPlanTargetCompleted
+      ? 'Leído'
+      : isActivePlanTarget
+        ? 'Completar día'
+        : isMarkedReadToday
+          ? 'Leído hoy'
+          : 'Marcar capítulo';
+
+  const primaryActionAccessibilityLabel = hasVerseSelection
+    ? allSelectedVersesReadToday
+      ? `${selectedRefLabel} ya marcado como leído hoy`
+      : `Marcar ${selectedRefLabel} como leído`
+    : primaryActionLabel;
+
+  function handlePrimaryMarkAction() {
+    if (hasVerseSelection) {
+      void handleMarkSelectedVersesRead();
+      return;
+    }
+    void handleMarkChapterAsRead();
+  }
+
   async function handleMarkSelectedVersesRead() {
     if (!userId || selectedVerseNumbers.length === 0 || markingSelectedVerses) return;
 
@@ -1245,50 +1278,14 @@ export default function BibleReaderScreen() {
               {selectedRefLabel}
             </Text>
 
-            <View style={styles.selectionTopRight}>
-              <Pressable
-                style={[
-                  styles.selMarkPill,
-                  allSelectedVersesReadToday
-                    ? styles.selActionReadDone
-                    : styles.selActionMarkRead,
-                  (!userId || markingSelectedVerses) && styles.navBtnDisabled,
-                ]}
-                disabled={!userId || markingSelectedVerses}
-                onPress={() => void handleMarkSelectedVersesRead()}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  allSelectedVersesReadToday
-                    ? 'Versículos ya marcados como leídos hoy'
-                    : `Marcar ${selectedRefLabel} como leído`
-                }
-              >
-                {markingSelectedVerses ? (
-                  <ActivityIndicator size="small" color={colors.primaryText} />
-                ) : (
-                  <Ionicons
-                    name={
-                      allSelectedVersesReadToday
-                        ? 'checkmark-done-circle'
-                        : 'checkmark-circle-outline'
-                    }
-                    size={14}
-                    color={colors.primaryText}
-                  />
-                )}
-                <Text style={styles.selMarkPillText} numberOfLines={1}>
-                  {allSelectedVersesReadToday ? 'Leído' : 'Marcar leído'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setSelectedVerseNumbers([])}
-                hitSlop={8}
-                accessibilityLabel="Limpiar selección"
-              >
-                <Ionicons name="close" size={20} color={palette.textSecondary} />
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={() => setSelectedVerseNumbers([])}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Limpiar selección"
+            >
+              <Ionicons name="close" size={20} color={palette.textSecondary} />
+            </Pressable>
           </View>
 
           <View style={styles.selectionTilesRow}>
@@ -1351,41 +1348,40 @@ export default function BibleReaderScreen() {
         <Pressable
           style={[
             styles.markReadBtn,
-            isMarkedReadToday
+            primaryActionDone
               ? styles.markReadBtnDone
               : {
                   backgroundColor: colors.primary,
                   borderBottomWidth: 2,
                   borderBottomColor: colors.primaryDark,
                 },
-            markingRead && styles.navBtnDisabled,
+            primaryActionBusy && styles.navBtnDisabled,
           ]}
-          disabled={markingRead || isMarkedReadToday || !userId}
-          onPress={() => void handleMarkChapterAsRead()}
+          disabled={primaryActionBusy || primaryActionDone || !userId}
+          onPress={handlePrimaryMarkAction}
+          accessibilityRole="button"
+          accessibilityLabel={primaryActionAccessibilityLabel}
+          accessibilityState={{ disabled: primaryActionBusy || primaryActionDone || !userId }}
         >
-          {markingRead ? (
+          {primaryActionBusy ? (
             <ActivityIndicator size="small" color={colors.onPrimary} />
           ) : (
             <>
               <Ionicons
-                name={isMarkedReadToday ? 'checkmark-done-circle' : 'checkmark-circle'}
+                name={primaryActionDone ? 'checkmark-done-circle' : 'checkmark-circle'}
                 size={18}
-                color={isMarkedReadToday ? colors.primaryText : colors.onPrimary}
+                color={primaryActionDone ? colors.primaryText : colors.onPrimary}
               />
               <Text
                 style={[
                   styles.markReadBtnText,
-                  isMarkedReadToday && styles.markReadBtnTextDone,
+                  primaryActionDone && styles.markReadBtnTextDone,
                 ]}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
               >
-                {isActivePlanTarget && isPlanTargetCompleted
-                  ? 'Leído'
-                  : isActivePlanTarget
-                    ? 'Completar día'
-                    : isMarkedReadToday
-                      ? 'Leído hoy'
-                      : 'Marcar leído'}
+                {primaryActionLabel}
               </Text>
             </>
           )}
@@ -1904,29 +1900,10 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       gap: 8,
     },
-    selectionTopRight: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
     selectionRefText: {
+      flex: 1,
       fontFamily: Fonts.bodyBold,
       fontSize: 13.5,
-      fontWeight: '700',
-    },
-    selMarkPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      borderRadius: 999,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-    },
-    selMarkPillText: {
-      fontFamily: Fonts.bodyBold,
-      fontSize: 11.5,
-      fontWeight: '700',
-      color: colors.primaryText,
     },
     selectionTilesRow: {
       flexDirection: 'row',
@@ -1960,17 +1937,6 @@ function createStyles(colors: ThemeColors) {
       fontFamily: Fonts.bodySemiBold,
       fontSize: 13,
       fontWeight: '600',
-    },
-    selActionMarkRead: {
-      backgroundColor: colors.successSoft,
-      borderWidth: 1,
-      borderColor: colors.successBorder,
-    },
-    selActionReadDone: {
-      backgroundColor: colors.successSoft,
-      borderWidth: 1,
-      borderColor: colors.successBorder,
-      opacity: 0.82,
     },
     selActionMarkReadText: {
       fontSize: 13,
@@ -2023,6 +1989,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.successBorder,
     },
     markReadBtnText: {
+      flexShrink: 1,
       fontSize: 14,
       fontWeight: '700',
       color: colors.onPrimary,
