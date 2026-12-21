@@ -20,6 +20,7 @@ import {
 } from '@reading-devo/shared';
 import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import { HomeBackButton } from '@/components/ui/HomeBackButton';
 import { AnswerPrayerModal } from '@/components/prayer/AnswerPrayerModal';
 import { PrayerCard } from '@/components/prayer/PrayerCard';
 import {
@@ -330,9 +331,10 @@ export default function PrayersTabScreen() {
     <View style={styles.listGap}>
       <OfflineStatusBanner />
 
-      {/* Cabecera estilo Stitch: Oración + 100% Privado + Exportar */}
+      {/* Cabecera estilo Stitch: Inicio + Oración + 100% Privado + Exportar */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
+          <HomeBackButton />
           <Text style={styles.screenTitle}>Oración</Text>
           <View style={styles.privatePill}>
             <Ionicons name="lock-closed" size={11} color={colors.textSecondary} />
@@ -349,36 +351,32 @@ export default function PrayersTabScreen() {
         </Pressable>
       </View>
 
-      {/* 2 Tarjetas de resumen visuales: Coral (Activas) y Dorado (Contestadas) */}
+      {/* 2 Tarjetas de resumen ultra-compactas (1 fila): Coral (Activas) y Dorado (Contestadas) */}
       <View style={styles.statsCardsRow}>
         <View style={styles.activeStatCard}>
-          <View style={styles.statCardTop}>
-            <View style={styles.statIconBox}>
-              <Ionicons name="heart" size={18} color={colors.prayerText} />
-            </View>
-            <Ionicons name="sparkles-outline" size={16} color={colors.prayerText} />
-          </View>
-          <View style={styles.statCardBottom}>
-            <Text style={styles.activeStatNumber}>
-              {stats.active} {stats.active === 1 ? 'Activa' : 'Activas'}
-            </Text>
-            <Text style={styles.activeStatSub}>En intercesión</Text>
-          </View>
+          <Ionicons name="heart" size={15} color={colors.prayerText} />
+          <Text
+            style={styles.activeStatText}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
+            <Text style={styles.statNumberStrong}>{stats.active}</Text>{' '}
+            {stats.active === 1 ? 'Activa' : 'Activas'}
+          </Text>
         </View>
 
         <View style={styles.answeredStatCard}>
-          <View style={styles.statCardTop}>
-            <View style={styles.statIconBox}>
-              <Ionicons name="trophy" size={18} color={colors.accentText} />
-            </View>
-            <Ionicons name="star" size={16} color={colors.accentText} />
-          </View>
-          <View style={styles.statCardBottom}>
-            <Text style={styles.answeredStatNumber}>
-              {stats.answered} {stats.answered === 1 ? 'Contestada' : 'Contestadas'}
-            </Text>
-            <Text style={styles.answeredStatSub}>Testimonios</Text>
-          </View>
+          <Ionicons name="trophy" size={15} color={colors.accentText} />
+          <Text
+            style={styles.answeredStatText}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
+            <Text style={styles.statNumberStrong}>{stats.answered}</Text>{' '}
+            {stats.answered === 1 ? 'Contestada' : 'Contestadas'}
+          </Text>
         </View>
       </View>
 
@@ -657,71 +655,54 @@ function createStyles(colors: ThemeColors) {
     },
     statsCardsRow: {
       flexDirection: 'row',
-      gap: 12,
+      gap: 10,
     },
     activeStatCard: {
       flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
       backgroundColor: colors.prayerSoft,
-      borderRadius: 20,
+      borderRadius: 14,
       borderWidth: 1,
       borderColor: colors.prayerBorder,
-      padding: 15,
-      minHeight: 118,
-      justifyContent: 'space-between',
-      gap: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 9,
+      gap: 6,
     },
     answeredStatCard: {
       flex: 1,
-      backgroundColor: colors.accentSoft,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
-      padding: 15,
-      minHeight: 118,
-      justifyContent: 'space-between',
-      gap: 10,
-    },
-    statCardTop: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    statIconBox: {
-      width: 36,
-      height: 36,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-      alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: colors.accentSoft,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      paddingHorizontal: 10,
+      paddingVertical: 9,
+      gap: 6,
     },
-    statCardBottom: {
-      gap: 2,
-    },
-    activeStatNumber: {
-      fontFamily: Fonts.headingBold,
-      fontSize: 18,
-      fontWeight: '700',
-      color: colors.prayerText,
-      fontVariant: ['tabular-nums'],
-    },
-    activeStatSub: {
+    activeStatText: {
       fontFamily: Fonts.bodySemiBold,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: '600',
       color: colors.prayerText,
-    },
-    answeredStatNumber: {
-      fontFamily: Fonts.headingBold,
-      fontSize: 18,
-      fontWeight: '700',
-      color: colors.accentText,
       fontVariant: ['tabular-nums'],
+      flexShrink: 1,
     },
-    answeredStatSub: {
+    answeredStatText: {
       fontFamily: Fonts.bodySemiBold,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: '600',
       color: colors.accentText,
+      fontVariant: ['tabular-nums'],
+      flexShrink: 1,
+    },
+    statNumberStrong: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 14.5,
+      fontWeight: '700',
     },
     filterChipsRow: {
       flexDirection: 'row',

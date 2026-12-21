@@ -21,7 +21,6 @@ import {
   type UserRole,
 } from '@reading-devo/shared';
 import { JournalExportModal } from '@/components/export/JournalExportModal';
-import { DiscipleshipGroupsSection } from '@/components/groups/DiscipleshipGroupsSection';
 import { OfflineBiblesCard } from '@/components/offline/OfflineBiblesCard';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
@@ -65,7 +64,6 @@ export default function ProfileScreen() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [groupsRefreshSignal, setGroupsRefreshSignal] = useState(0);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [exportModalVisible, setExportModalVisible] = useState(false);
   const [donationModalVisible, setDonationModalVisible] = useState(false);
@@ -75,7 +73,6 @@ export default function ProfileScreen() {
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    setGroupsRefreshSignal((prev) => prev + 1);
     await refreshProfile();
     setRefreshing(false);
   }, [refreshProfile]);
@@ -83,7 +80,6 @@ export default function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       void refreshProfile();
-      setGroupsRefreshSignal((prev) => prev + 1);
     }, [refreshProfile])
   );
 
@@ -139,7 +135,6 @@ export default function ProfileScreen() {
         setFeedback({ type: 'error', text: error });
       } else {
         await refreshProfile();
-        setGroupsRefreshSignal((prev) => prev + 1);
         setFeedback({ type: 'success', text: 'Foto de perfil actualizada.' });
       }
     } finally {
@@ -158,7 +153,6 @@ export default function ProfileScreen() {
         setFeedback({ type: 'error', text: error });
       } else {
         await refreshProfile();
-        setGroupsRefreshSignal((prev) => prev + 1);
         setFeedback({ type: 'success', text: 'Se quitó tu foto de perfil.' });
       }
     } finally {
@@ -329,15 +323,6 @@ export default function ProfileScreen() {
           ) : null}
         </View>
       </View>
-
-      {/* Grupos de Discipulado (M06) */}
-      {user ? (
-        <DiscipleshipGroupsSection
-          userId={user.id}
-          role={role}
-          refreshSignal={groupsRefreshSignal}
-        />
-      ) : null}
 
       {/* Sección Hábito y Preferencias */}
       <Text style={styles.sectionHeading}>Hábito y Preferencias</Text>

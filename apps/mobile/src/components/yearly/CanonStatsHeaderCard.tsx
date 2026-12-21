@@ -5,7 +5,7 @@ import {
   type CanonOverviewStats,
   type CanonScope,
 } from '@reading-devo/shared';
-import { SemicircleGauge } from '@/components/ui/SemicircleGauge';
+import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
@@ -22,14 +22,13 @@ export function CanonStatsHeaderCard({ stats }: CanonStatsHeaderCardProps) {
   const styles = useThemedStyles(createStyles);
 
   const { projection } = stats;
-  const roundedPct = Math.round(stats.overallPercentage);
 
   const paceLabel =
     projection.status === 'active'
-      ? `Ritmo: ${projection.chaptersPerDay} caps/día`
+      ? `${projection.chaptersPerDay} caps/día`
       : projection.status === 'completed'
-        ? '¡Meta completada!'
-        : 'Sin ritmo reciente';
+        ? '¡Completada!'
+        : 'Sin ritmo';
 
   const goalLabel =
     projection.status === 'completed'
@@ -40,30 +39,40 @@ export function CanonStatsHeaderCard({ stats }: CanonStatsHeaderCardProps) {
 
   return (
     <View style={styles.card}>
-      <SemicircleGauge
+      <ProgressRing
         percentage={stats.overallPercentage}
-        valueLabel={`${roundedPct}%`}
-        subtitle={`${stats.totalChaptersCompleted.toLocaleString('es-ES')} / ${stats.totalChapters.toLocaleString('es-ES')} capítulos`}
+        size={68}
+        strokeWidth={6.5}
+        progressColor={colors.primary}
+        trackColor={colors.surfaceMuted}
+        labelFontSize={15}
       />
 
-      <View style={styles.pillsWrap}>
-        <View style={[styles.statPill, styles.booksPill]}>
-          <Ionicons name="book-outline" size={13} color={colors.primaryText} />
-          <Text style={[styles.statPillText, { color: colors.primaryText }]}>
-            {stats.completedBooksCount} / {stats.totalBooks} libros
-          </Text>
+      <View style={styles.infoCol}>
+        <Text style={styles.chaptersHeadline} numberOfLines={1}>
+          {stats.totalChaptersCompleted.toLocaleString('es-ES')} /{' '}
+          {stats.totalChapters.toLocaleString('es-ES')} capítulos
+        </Text>
+
+        <View style={styles.pillsRow}>
+          <View style={[styles.statPill, styles.booksPill]}>
+            <Ionicons name="book-outline" size={12} color={colors.primaryText} />
+            <Text style={[styles.statPillText, { color: colors.primaryText }]}>
+              {stats.completedBooksCount}/{stats.totalBooks} libros
+            </Text>
+          </View>
+
+          <View style={[styles.statPill, styles.pacePill]}>
+            <Ionicons name="flash" size={12} color={colors.accentText} />
+            <Text style={[styles.statPillText, { color: colors.accentText }]}>
+              {paceLabel}
+            </Text>
+          </View>
         </View>
 
-        <View style={[styles.statPill, styles.pacePill]}>
-          <Ionicons name="flash" size={13} color={colors.accentText} />
-          <Text style={[styles.statPillText, { color: colors.accentText }]}>
-            {paceLabel}
-          </Text>
-        </View>
-
-        <View style={[styles.statPill, styles.goalPill]}>
-          <Ionicons name="flag-outline" size={13} color={colors.textSecondary} />
-          <Text style={[styles.statPillText, { color: colors.textSecondary }]}>
+        <View style={styles.goalRow}>
+          <Ionicons name="flag-outline" size={12} color={colors.textSecondary} />
+          <Text style={styles.goalText} numberOfLines={1}>
             {goalLabel}
           </Text>
         </View>
@@ -75,29 +84,40 @@ export function CanonStatsHeaderCard({ stats }: CanonStatsHeaderCardProps) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: {
+      flexDirection: 'row',
+      alignItems: 'center',
       backgroundColor: colors.surface,
-      borderRadius: 22,
+      borderRadius: 18,
       borderWidth: 1,
       borderColor: colors.border,
-      paddingHorizontal: 16,
-      paddingTop: 20,
-      paddingBottom: 18,
-      alignItems: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 12,
       gap: 14,
     },
-    pillsWrap: {
+    infoCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: 6,
+    },
+    chaptersHeadline: {
+      fontFamily: Fonts.headingBold,
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    pillsRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      justifyContent: 'center',
-      gap: 8,
+      gap: 6,
     },
     statPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: 4,
       borderRadius: 999,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
     },
     booksPill: {
       backgroundColor: colors.primaryLight,
@@ -105,13 +125,21 @@ function createStyles(colors: ThemeColors) {
     pacePill: {
       backgroundColor: colors.accentSoft,
     },
-    goalPill: {
-      backgroundColor: colors.surfaceMuted,
-    },
     statPillText: {
       fontFamily: Fonts.bodyBold,
-      fontSize: 12,
+      fontSize: 11.5,
       fontWeight: '700',
+      fontVariant: ['tabular-nums'],
+    },
+    goalRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    goalText: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 11.5,
+      color: colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
   });

@@ -27,15 +27,17 @@ export function WeeklyBarChart({
   const styles = useThemedStyles(createStyles);
 
   const totalChapters = days.reduce((sum, day) => sum + day.chaptersCount, 0);
+  const activeDaysCount = days.filter((day) => day.chaptersCount > 0).length;
   const maxChapters = Math.max(1, ...days.map((day) => day.chaptersCount));
 
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>{title}</Text>
-        <View style={styles.totalPill}>
-          <Text style={styles.totalPillText}>
-            {totalChapters} {totalChapters === 1 ? 'cap' : 'caps'}
+        <View style={styles.titleBlock}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.subtitle}>
+            {activeDaysCount}/7 días con lectura · {totalChapters}{' '}
+            {totalChapters === 1 ? 'capítulo' : 'capítulos'}
           </Text>
         </View>
       </View>
@@ -107,23 +109,20 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       gap: 8,
     },
+    titleBlock: {
+      flex: 1,
+      gap: 2,
+    },
     title: {
       fontFamily: Fonts.headingSemiBold,
-      fontSize: 16,
+      fontSize: 15.5,
       fontWeight: '700',
       color: colors.textPrimary,
     },
-    totalPill: {
-      backgroundColor: colors.primaryLight,
-      borderRadius: 999,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-    },
-    totalPillText: {
-      fontFamily: Fonts.bodyBold,
-      fontSize: 12,
-      fontWeight: '700',
-      color: colors.primaryText,
+    subtitle: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 12.5,
+      color: colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
     barsRow: {

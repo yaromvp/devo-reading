@@ -184,7 +184,7 @@ export async function scheduleDailyReadingReminder(
         sound: true,
         data: {
           kind: DAILY_REMINDER_KIND,
-          targetRoute: '/(tabs)',
+          targetRoute: '/today',
           scheduledTime: timeHHMM,
         },
       },
@@ -248,7 +248,7 @@ export async function sendTestReadingNotification(): Promise<ReminderScheduleRes
         sound: true,
         data: {
           kind: 'daily_reading_reminder_test',
-          targetRoute: '/(tabs)',
+          targetRoute: '/today',
         },
       },
       trigger: {

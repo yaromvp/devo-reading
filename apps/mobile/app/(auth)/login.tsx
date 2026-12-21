@@ -55,7 +55,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ModalKeyboardView style={styles.flex}>
         <ScrollView
           ref={scrollRef}

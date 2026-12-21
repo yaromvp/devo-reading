@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,10 +18,8 @@ import {
   BIBLE_BOOKS,
   buildDailyLogSignature,
   buildPlanChapterKey,
-  calculateActiveStreakStatus,
   expandPlanPortionChapters,
   formatChapterNumbersSummary,
-  formatCompactDateLabel,
   formatDailyLogLabel,
   formatVerseRangeSuffix,
   getChapterVerseCount,
@@ -55,13 +54,10 @@ import { SoapSummaryCard } from '@/components/daily/SoapSummaryCard';
 import { TodayReadingsList } from '@/components/daily/TodayReadingsList';
 import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
-import { ProfileHeaderButton } from '@/components/profile/ProfileHeaderButton';
-import { StreakPill } from '@/components/ui/StreakPill';
-import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
+import { HomeBackButton } from '@/components/ui/HomeBackButton';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
-import { fetchUserReadingDatesForStreak } from '@/services/calendarService';
 import {
   fetchMyUnreadEncouragements,
   markGroupEncouragementsRead,
@@ -89,6 +85,7 @@ import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
 
 const DEFAULT_BOOK = BIBLE_BOOKS[18]; // Salmos
+const TODAY_MODE_STORAGE_KEY = '@reading_devo/today_mode_v1';
 
 function parsePositiveInt(value: string): number | null {
   const cleaned = value.replace(/[^0-9]/g, '');
@@ -128,9 +125,30 @@ export default function DailyScreen() {
   const [soapModalVisible, setSoapModalVisible] = useState(false);
   const [soapInitialStep, setSoapInitialStep] = useState<SoapStepKey>('S');
   const [recentNotesModalVisible, setRecentNotesModalVisible] = useState(false);
-  const [streakDays, setStreakDays] = useState<number>(0);
 
   const [mode, setMode] = useState<'plan' | 'free'>('free');
+
+  const selectMode = useCallback((nextMode: 'plan' | 'free') => {
+    hasUserSelectedModeRef.current = true;
+    setMode(nextMode);
+    void AsyncStorage.setItem(TODAY_MODE_STORAGE_KEY, nextMode).catch(() => undefined);
+  }, []);
+
+  // Cargar última modalidad elegida (por defecto "Libre" si es la primera vez)
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(TODAY_MODE_STORAGE_KEY)
+      .then((stored) => {
+        if (!active || hasUserSelectedModeRef.current) return;
+        if (stored === 'plan' || stored === 'free') {
+          setMode(stored);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Estado de Planes Activos (M03)
   const [activePlans, setActivePlans] = useState<ActivePlanDailyState[]>([]);
@@ -179,8 +197,7 @@ export default function DailyScreen() {
     const paramPlanId = Array.isArray(params.planId) ? params.planId[0] : params.planId;
 
     if (paramMode === 'plan' || paramMode === 'free') {
-      hasUserSelectedModeRef.current = true;
-      setMode(paramMode);
+      selectMode(paramMode);
     }
 
     if (paramPlanId) {
@@ -255,12 +272,11 @@ export default function DailyScreen() {
 
       try {
         const todayDate = getLocalDateString();
-        const [logsRes, notesRes, plansRes, streakDatesRes, encouragementsRes, latestFreeRes] =
+        const [logsRes, notesRes, plansRes, encouragementsRes, latestFreeRes] =
           await Promise.all([
             fetchDailyLogsByDate(userId, todayDate),
             fetchRecentDevotionalNotes(userId, 15),
             fetchActivePlansWithCurrentDay(userId),
-            fetchUserReadingDatesForStreak(userId),
             fetchMyUnreadEncouragements(10),
             fetchLatestFreeReadingLog(userId),
           ]);
@@ -278,11 +294,6 @@ export default function DailyScreen() {
 
         if (!encouragementsRes.error) {
           setUnreadEncouragements(encouragementsRes.data);
-        }
-
-        if (!streakDatesRes.error) {
-          const streakStatus = calculateActiveStreakStatus(streakDatesRes.dates, todayDate);
-          setStreakDays(streakStatus.currentStreak);
         }
 
         if (logsRes.error) {
@@ -316,10 +327,6 @@ export default function DailyScreen() {
             }
             return plansRes.data[0]?.plan.id ?? null;
           });
-
-          if (!hasUserSelectedModeRef.current && plansRes.data.length > 0) {
-            setMode('plan');
-          }
         }
       } finally {
         if (seq === requestSeqRef.current) {
@@ -1142,7 +1149,7 @@ export default function DailyScreen() {
       : `${soapSuggestedBook.name} ${soapSuggestedChapter}`;
 
     router.push({
-      pathname: '/(tabs)/prayers',
+      pathname: '/prayers',
       params: {
         openNew: String(Date.now()),
         prefillTitle: passageLabel ? `Oración sobre ${passageLabel}` : '',
@@ -1193,7 +1200,7 @@ export default function DailyScreen() {
       return;
     }
     if (mode === 'plan' && !selectedPlanState) {
-      router.push('/(tabs)/plans');
+      router.push('/plans');
       return;
     }
     openBibleReader({
@@ -1249,20 +1256,29 @@ export default function DailyScreen() {
         >
           <OfflineStatusBanner />
 
-          {/* Cabecera compacta: Fecha resumida + Tema, Racha y Perfil con iniciales */}
-          <View style={styles.heroRow}>
-            <View style={styles.heroTextGroup}>
-              <Text style={styles.dateHeader} numberOfLines={1}>
-                {formatCompactDateLabel(todayIso)}
-              </Text>
+          {/* Cabecera estilo Stitch: Inicio + Título "Hoy" + Toggle Libre / Plan */}
+          <View style={styles.headerRow}>
+            <View style={styles.headerLeft}>
+              <HomeBackButton />
+              <Text style={styles.screenTitle}>Hoy</Text>
             </View>
-            <View style={styles.headerBadges}>
-              <ThemeToggleButton />
-              <StreakPill
-                days={streakDays}
-                onPress={() => router.push('/(tabs)/calendar')}
-              />
-              <ProfileHeaderButton compact />
+            <View style={styles.segment}>
+              <Pressable
+                style={[styles.segmentBtn, mode === 'free' && styles.segmentBtnActive]}
+                onPress={() => selectMode('free')}
+              >
+                <Text style={[styles.segmentText, mode === 'free' && styles.segmentTextActive]}>
+                  Libre
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.segmentBtn, mode === 'plan' && styles.segmentBtnActive]}
+                onPress={() => selectMode('plan')}
+              >
+                <Text style={[styles.segmentText, mode === 'plan' && styles.segmentTextActive]}>
+                  Plan
+                </Text>
+              </Pressable>
             </View>
           </View>
 
@@ -1289,42 +1305,6 @@ export default function DailyScreen() {
             }}
           />
 
-          {/* Selector de modalidad: Mi Plan vs Lectura Libre */}
-          <View style={styles.segment}>
-            <Pressable
-              style={[styles.segmentBtn, mode === 'plan' && styles.segmentBtnActive]}
-              onPress={() => {
-                hasUserSelectedModeRef.current = true;
-                setMode('plan');
-              }}
-            >
-              <Ionicons
-                name="book"
-                size={15}
-                color={mode === 'plan' ? colors.primaryText : colors.textSecondary}
-              />
-              <Text style={[styles.segmentText, mode === 'plan' && styles.segmentTextActive]}>
-                Mi Plan
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.segmentBtn, mode === 'free' && styles.segmentBtnActive]}
-              onPress={() => {
-                hasUserSelectedModeRef.current = true;
-                setMode('free');
-              }}
-            >
-              <Ionicons
-                name="sparkles"
-                size={15}
-                color={mode === 'free' ? colors.primaryText : colors.textSecondary}
-              />
-              <Text style={[styles.segmentText, mode === 'free' && styles.segmentTextActive]}>
-                Lectura Libre
-              </Text>
-            </Pressable>
-          </View>
-
           {mode === 'plan' ? (
             <ActivePlanCard
               activePlans={activePlans}
@@ -1345,11 +1325,8 @@ export default function DailyScreen() {
               onOpenPlanDetail={(planId) =>
                 router.push({ pathname: '/plan/[id]', params: { id: planId } })
               }
-              onExplorePlans={() => router.push('/(tabs)/plans')}
-              onSwitchToFree={() => {
-                hasUserSelectedModeRef.current = true;
-                setMode('free');
-              }}
+              onExplorePlans={() => router.push('/plans')}
+              onSwitchToFree={() => selectMode('free')}
               onUseForSoap={handleUseLogForSoap}
               onOpenReader={({ bookCode, chapter, planId, planPortionId }) =>
                 openBibleReader({
@@ -1556,28 +1533,24 @@ function createStyles(colors: ThemeColors) {
       gap: 16,
       paddingBottom: 32,
     },
-    heroRow: {
+    headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 8,
+      gap: 10,
     },
-    heroTextGroup: {
-      flex: 1,
-      minWidth: 0,
-    },
-    headerBadges: {
+    headerLeft: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      flexShrink: 0,
+      gap: 10,
+      flexShrink: 1,
     },
-    dateHeader: {
+    screenTitle: {
       fontFamily: Fonts.headingBold,
-      fontSize: 15,
+      fontSize: 24,
       fontWeight: '700',
       color: colors.textPrimary,
-      letterSpacing: -0.2,
+      letterSpacing: -0.3,
     },
     segment: {
       flexDirection: 'row',
@@ -1588,27 +1561,24 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     segmentBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 10,
+      paddingVertical: 7,
+      paddingHorizontal: 14,
       borderRadius: 999,
+      alignItems: 'center',
     },
     segmentBtnActive: {
-      backgroundColor: colors.primaryLight,
+      backgroundColor: colors.primary,
     },
     segmentText: {
       fontFamily: Fonts.bodySemiBold,
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: '600',
       color: colors.textSecondary,
     },
     segmentTextActive: {
       fontFamily: Fonts.bodyBold,
       fontWeight: '700',
-      color: colors.primaryText,
+      color: colors.onPrimary,
     },
   });
 }

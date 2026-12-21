@@ -42,9 +42,9 @@ import {
 } from '@/components/calendar/GraceCatchUpModal';
 import { MonthlyHeatmapCard } from '@/components/calendar/MonthlyHeatmapCard';
 import { MonthlyStatsCard } from '@/components/calendar/MonthlyStatsCard';
-import { WeeklyStripCard } from '@/components/calendar/WeeklyStripCard';
 import type { ReadingFeedback } from '@/components/daily/ChapterSelector';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import { HomeBackButton } from '@/components/ui/HomeBackButton';
 import {
   WeeklyBarChart,
   type WeeklyBarDayItem,
@@ -87,11 +87,7 @@ export default function CalendarScreen() {
     [todayIso]
   );
 
-  const [view, setView] = useState<'weekly' | 'monthly'>('monthly');
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
-  const [weekStartMonday, setWeekStartMonday] = useState<string>(() =>
-    getWeekStartMonday(todayIso)
-  );
   const [visibleYear, setVisibleYear] = useState<number>(todayParts.year);
   const [visibleMonth, setVisibleMonth] = useState<number>(todayParts.month - 1);
 
@@ -131,7 +127,6 @@ export default function CalendarScreen() {
   const rangeRequestSeqRef = useRef<number>(0);
   const metaRequestSeqRef = useRef<number>(0);
 
-  const weekDates = useMemo(() => getWeekDates(weekStartMonday), [weekStartMonday]);
   const monthBounds = useMemo(
     () => getMonthDateBounds(visibleYear, visibleMonth),
     [visibleYear, visibleMonth]
@@ -141,12 +136,10 @@ export default function CalendarScreen() {
     [visibleYear, visibleMonth]
   );
 
-  const rangeStart = view === 'weekly' ? weekDates[0] : monthBounds.startDate;
-  const rangeEnd = view === 'weekly' ? weekDates[6] : monthBounds.endDate;
-  const visibleDates = view === 'weekly' ? weekDates : monthBounds.monthDates;
+  const rangeStart = monthBounds.startDate;
+  const rangeEnd = monthBounds.endDate;
+  const visibleDates = monthBounds.monthDates;
 
-  const currentWeekStart = useMemo(() => getWeekStartMonday(todayIso), [todayIso]);
-  const isCurrentWeek = weekStartMonday === currentWeekStart;
   const isCurrentMonth =
     visibleYear === todayParts.year && visibleMonth === todayParts.month - 1;
 
@@ -304,30 +297,6 @@ export default function CalendarScreen() {
     [rangeNotes, selectedDate]
   );
 
-  function handleSwitchView(nextView: 'weekly' | 'monthly') {
-    if (nextView === view) return;
-
-    if (nextView === 'monthly') {
-      const parts = parseIsoDateParts(selectedDate) ?? todayParts;
-      setVisibleYear(parts.year);
-      setVisibleMonth(parts.month - 1);
-    } else {
-      setWeekStartMonday(getWeekStartMonday(selectedDate));
-    }
-
-    setView(nextView);
-  }
-
-  function handlePrevWeek() {
-    setWeekStartMonday((prev) => addDaysToDateString(prev, -7));
-    setSelectedDate((prev) => addDaysToDateString(prev, -7));
-  }
-
-  function handleNextWeek() {
-    setWeekStartMonday((prev) => addDaysToDateString(prev, 7));
-    setSelectedDate((prev) => addDaysToDateString(prev, 7));
-  }
-
   function handlePrevMonth() {
     const nextMonth = visibleMonth === 0 ? 11 : visibleMonth - 1;
     const nextYear = visibleMonth === 0 ? visibleYear - 1 : visibleYear;
@@ -359,7 +328,6 @@ export default function CalendarScreen() {
     const parts = parseIsoDateParts(freshToday) ?? todayParts;
     setTodayIso(freshToday);
     setSelectedDate(freshToday);
-    setWeekStartMonday(getWeekStartMonday(freshToday));
     setVisibleYear(parts.year);
     setVisibleMonth(parts.month - 1);
   }
@@ -558,7 +526,6 @@ export default function CalendarScreen() {
       setVisibleYear(parts.year);
       setVisibleMonth(parts.month - 1);
     }
-    setWeekStartMonday(getWeekStartMonday(dateIso));
     setSelectedDate(dateIso);
     setFreeGraceFeedback(null);
     setFreeGraceDate(dateIso);
@@ -616,13 +583,13 @@ export default function CalendarScreen() {
   }
 
   function handleGoToToday() {
-    router.push('/(tabs)');
+    router.push('/today');
   }
 
   function handleGoToPlanInToday(planId: string) {
     setCatchUpVisible(false);
     router.push({
-      pathname: '/(tabs)',
+      pathname: '/today',
       params: { mode: 'plan', planId },
     });
   }
@@ -658,26 +625,11 @@ export default function CalendarScreen() {
       >
         <OfflineStatusBanner />
 
-        {/* Cabecera estilo Stitch: Título + Toggle Semanal / Mensual */}
+        {/* Cabecera estilo Stitch: Inicio + Título */}
         <View style={styles.headerRow}>
-          <Text style={styles.screenTitle}>Calendario</Text>
-          <View style={styles.segment}>
-            <Pressable
-              style={[styles.segmentBtn, view === 'weekly' && styles.segmentBtnActive]}
-              onPress={() => handleSwitchView('weekly')}
-            >
-              <Text style={[styles.segmentText, view === 'weekly' && styles.segmentTextActive]}>
-                Semanal
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.segmentBtn, view === 'monthly' && styles.segmentBtnActive]}
-              onPress={() => handleSwitchView('monthly')}
-            >
-              <Text style={[styles.segmentText, view === 'monthly' && styles.segmentTextActive]}>
-                Mensual
-              </Text>
-            </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+            <HomeBackButton />
+            <Text style={styles.screenTitle}>Calendario</Text>
           </View>
         </View>
 
@@ -697,36 +649,20 @@ export default function CalendarScreen() {
           onSelectDate={(dateIso) => setSelectedDate(dateIso)}
         />
 
-        {view === 'weekly' ? (
-          <WeeklyStripCard
-            weekStartMonday={weekStartMonday}
-            weekDates={weekDates}
-            selectedDate={selectedDate}
-            todayIso={todayIso}
-            isCurrentWeek={isCurrentWeek}
-            summariesByDate={summariesByDate}
-            loading={loading}
-            onSelectDate={setSelectedDate}
-            onPrevWeek={handlePrevWeek}
-            onNextWeek={handleNextWeek}
-            onJumpToToday={handleJumpToToday}
-          />
-        ) : (
-          <MonthlyHeatmapCard
-            year={visibleYear}
-            monthIndex={visibleMonth}
-            cells={monthGridCells}
-            selectedDate={selectedDate}
-            todayIso={todayIso}
-            isCurrentMonth={isCurrentMonth}
-            summariesByDate={summariesByDate}
-            loading={loading}
-            onSelectDate={setSelectedDate}
-            onPrevMonth={handlePrevMonth}
-            onNextMonth={handleNextMonth}
-            onJumpToToday={handleJumpToToday}
-          />
-        )}
+        <MonthlyHeatmapCard
+          year={visibleYear}
+          monthIndex={visibleMonth}
+          cells={monthGridCells}
+          selectedDate={selectedDate}
+          todayIso={todayIso}
+          isCurrentMonth={isCurrentMonth}
+          summariesByDate={summariesByDate}
+          loading={loading}
+          onSelectDate={setSelectedDate}
+          onPrevMonth={handlePrevMonth}
+          onNextMonth={handleNextMonth}
+          onJumpToToday={handleJumpToToday}
+        />
 
         {/* Botón único de Modo Gracia */}
         <Pressable

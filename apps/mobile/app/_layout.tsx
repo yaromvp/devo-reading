@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { useFonts } from 'expo-font';
+import { NavigationBar } from 'expo-navigation-bar';
 import {
   Rubik_600SemiBold,
   Rubik_700Bold,
@@ -26,7 +27,7 @@ import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
 
 export const unstable_settings = {
-  anchor: '(tabs)',
+  anchor: 'index',
 };
 
 function RootNavigator() {
@@ -45,13 +46,38 @@ function RootNavigator() {
     if (!session && !inAuthGroup) {
       router.replace('/(auth)/login');
     } else if (session && inAuthGroup) {
-      router.replace('/(tabs)');
+      router.replace('/');
     }
   }, [inAuthGroup, loading, router, session]);
 
   // Inicializar runtime de notificaciones locales una sola vez al montar
   useEffect(() => {
     void configureNotificationRuntime();
+  }, []);
+
+  // Modo inmersivo en Android: ocultar barra de navegación inferior del sistema
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const applyImmersiveNavBar = () => {
+      try {
+        NavigationBar.setHidden(true);
+      } catch {
+        // Ignorar en entornos sin soporte nativo de NavigationBar
+      }
+    };
+
+    applyImmersiveNavBar();
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        applyImmersiveNavBar();
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
   }, []);
 
   // Abrir "Hoy" al tocar un recordatorio (tanto en segundo plano como en arranque frío)
@@ -63,17 +89,17 @@ function RootNavigator() {
       .then((lastResponse) => {
         if (handled || !lastResponse) return;
         const target = lastResponse.notification.request.content.data?.targetRoute;
-        if (target === '/(tabs)') {
+        if (target === '/today' || target === '/(tabs)') {
           handled = true;
-          router.push('/(tabs)');
+          router.push('/today');
         }
       })
       .catch(() => undefined);
 
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const target = response.notification.request.content.data?.targetRoute;
-      if (target === '/(tabs)') {
-        router.push('/(tabs)');
+      if (target === '/today' || target === '/(tabs)') {
+        router.push('/today');
       }
     });
 
@@ -91,19 +117,28 @@ function RootNavigator() {
   return (
     <View style={styles.root}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      {Platform.OS === 'android' ? (
+        <NavigationBar hidden style={isDark ? 'light' : 'dark'} />
+      ) : null}
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="index" />
+        <Stack.Screen name="today" />
+        <Stack.Screen name="calendar" />
+        <Stack.Screen name="plans" />
+        <Stack.Screen name="yearly" />
+        <Stack.Screen name="prayers" />
+        <Stack.Screen name="community" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen
           name="profile"
           options={{
             headerShown: true,
-            title: 'Perfil y Comunidad',
+            title: 'Perfil',
             headerStyle: { backgroundColor: colors.background },
             headerTintColor: colors.primaryText,
             headerTitleStyle: {
@@ -112,7 +147,7 @@ function RootNavigator() {
               fontWeight: '700',
             },
             headerShadowVisible: false,
-            headerBackTitle: 'Volver',
+            headerBackTitle: 'Inicio',
             headerRight: () => <ThemeToggleButton />,
           }}
         />

@@ -247,7 +247,7 @@ export default function PlanDetailScreen() {
 
   function handleGoToToday() {
     if (!plan) return;
-    router.replace({ pathname: '/(tabs)', params: { mode: 'plan', planId: plan.id } });
+    router.replace({ pathname: '/today', params: { mode: 'plan', planId: plan.id } });
   }
 
   const isCompleted = Boolean(enrollment?.completed_at);

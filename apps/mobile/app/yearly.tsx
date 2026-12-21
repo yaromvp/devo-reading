@@ -42,6 +42,7 @@ import {
 import { CanonSectionGroup } from '@/components/yearly/CanonSectionGroup';
 import { CanonStatsHeaderCard } from '@/components/yearly/CanonStatsHeaderCard';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import { HomeBackButton } from '@/components/ui/HomeBackButton';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -371,9 +372,12 @@ export default function YearlyCanonScreen() {
       >
         <OfflineStatusBanner />
 
-        {/* Cabecera estilo Stitch: Mi Biblia + Toggle Este año / Histórico */}
+        {/* Cabecera estilo Stitch: Inicio + Mi Biblia + Toggle Este año / Histórico */}
         <View style={styles.headerRow}>
-          <Text style={styles.screenTitle}>Mi Biblia</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+            <HomeBackButton />
+            <Text style={styles.screenTitle}>Mi Biblia</Text>
+          </View>
           <View style={styles.scopeToggle}>
             <Pressable
               style={[styles.scopeBtn, scope === 'current_year' && styles.scopeBtnActive]}

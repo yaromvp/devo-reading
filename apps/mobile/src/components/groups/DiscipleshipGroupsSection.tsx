@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -27,6 +28,7 @@ import {
   leaveGroup,
   submitLeaderRequest,
 } from '@/services/groupService';
+import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 import { confirmAction, shareOrCopyMessage, showAlertMessage } from '@/utils/confirmDialog';
@@ -38,12 +40,16 @@ interface DiscipleshipGroupsSectionProps {
   userId: string;
   role: UserRole;
   refreshSignal: number;
+  joinModalVisible?: boolean;
+  onCloseJoinModal?: () => void;
 }
 
 export function DiscipleshipGroupsSection({
   userId,
   role,
   refreshSignal,
+  joinModalVisible = false,
+  onCloseJoinModal,
 }: DiscipleshipGroupsSectionProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -264,14 +270,9 @@ export function DiscipleshipGroupsSection({
   }
 
   return (
-    <View style={styles.card}>
-      {/* Encabezado */}
-      <View style={styles.sectionHeader}>
-        <View style={styles.titleRow}>
-          <Ionicons name="people-outline" size={20} color={colors.primaryText} />
-          <Text style={styles.cardTitle}>Grupos de Discipulado</Text>
-        </View>
-        {canLeadGroups ? (
+    <View style={styles.wrapper}>
+      {canLeadGroups ? (
+        <View style={styles.leaderActionRow}>
           <Pressable
             style={styles.createBtn}
             onPress={() => setCreateModalVisible(true)}
@@ -279,210 +280,10 @@ export function DiscipleshipGroupsSection({
             <Ionicons name="add" size={16} color={colors.onPrimary} />
             <Text style={styles.createBtnText}>Crear grupo</Text>
           </Pressable>
-        ) : null}
-      </View>
-
-      {/* Aviso de privacidad */}
-      <View style={styles.privacyBanner}>
-        <Ionicons name="lock-closed-outline" size={15} color={colors.primaryText} />
-        <Text style={styles.privacyText}>
-          Tus reflexiones devocionales y oraciones son 100% privadas. Tus amigos del grupo solo ven si leíste hoy y tu racha activa; los líderes ven tu avance cuantitativo.
-        </Text>
-      </View>
-
-      {/* Solicitud de rol de líder (solo para miembros) */}
-      {!canLeadGroups ? (
-        <View style={styles.leaderRequestCard}>
-          <View style={styles.leaderRequestHeader}>
-            <Ionicons name="ribbon-outline" size={18} color={colors.primaryText} />
-            <Text style={styles.leaderRequestTitle}>¿Diriges un grupo o célula?</Text>
-          </View>
-
-          {leaderRequest?.status === 'pending' ? (
-            <View style={styles.leaderRequestBody}>
-              <View style={styles.pendingPill}>
-                <Ionicons name="time-outline" size={13} color={colors.warningText} />
-                <Text style={styles.pendingPillText}>Solicitud en revisión</Text>
-              </View>
-              <Text style={styles.leaderRequestHint}>
-                Enviada el{' '}
-                {formatShortDateLabel(
-                  toLocalDateStringFromIsoOrTimestamp(leaderRequest.created_at) ?? ''
-                )}
-                . Cuando un administrador la apruebe, podrás crear y supervisar tus grupos.
-              </Text>
-              {leaderRequest.reason ? (
-                <Text style={styles.leaderRequestQuote}>“{leaderRequest.reason}”</Text>
-              ) : null}
-              <Pressable
-                style={[styles.cancelReqBtn, cancellingRequest && styles.btnDisabled]}
-                disabled={cancellingRequest}
-                onPress={() => void handleCancelLeaderRequest()}
-              >
-                <Text style={styles.cancelReqBtnText}>
-                  {cancellingRequest ? 'Cancelando...' : 'Cancelar solicitud'}
-                </Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={styles.leaderRequestBody}>
-              {leaderRequest?.status === 'rejected' ? (
-                <View style={styles.rejectedBox}>
-                  <Text style={styles.rejectedTitle}>Tu solicitud anterior no fue aprobada</Text>
-                  {leaderRequest.review_note ? (
-                    <Text style={styles.rejectedNote}>Nota: {leaderRequest.review_note}</Text>
-                  ) : null}
-                </View>
-              ) : (
-                <Text style={styles.leaderRequestHint}>
-                  Solicita el rol de líder para crear tus propios grupos de discipulado y acompañar el progreso de lectura de tus miembros.
-                </Text>
-              )}
-
-              {requestFormOpen ? (
-                <View style={styles.requestForm}>
-                  <TextInput
-                    style={styles.reasonInput}
-                    placeholder="Motivo o ministerio (opcional, ej. Líder de jóvenes)"
-                    placeholderTextColor={colors.textSecondary}
-                    value={requestReason}
-                    onChangeText={setRequestReason}
-                    maxLength={300}
-                    multiline
-                    editable={!submittingRequest}
-                  />
-                  <View style={styles.requestFormActions}>
-                    <Pressable
-                      style={styles.cancelFormBtn}
-                      disabled={submittingRequest}
-                      onPress={() => {
-                        setRequestFormOpen(false);
-                        setRequestFeedback(null);
-                      }}
-                    >
-                      <Text style={styles.cancelFormBtnText}>Cancelar</Text>
-                    </Pressable>
-                    <Pressable
-                      style={[styles.submitReqBtn, submittingRequest && styles.btnDisabled]}
-                      disabled={submittingRequest}
-                      onPress={() => void handleSubmitLeaderRequest()}
-                    >
-                      {submittingRequest ? (
-                        <ActivityIndicator size="small" color={colors.onPrimary} />
-                      ) : (
-                        <Text style={styles.submitReqBtnText}>Enviar solicitud</Text>
-                      )}
-                    </Pressable>
-                  </View>
-                </View>
-              ) : (
-                <Pressable
-                  style={styles.openReqBtn}
-                  onPress={() => {
-                    setRequestFormOpen(true);
-                    setRequestFeedback(null);
-                  }}
-                >
-                  <Ionicons name="paper-plane-outline" size={15} color={colors.onPrimary} />
-                  <Text style={styles.openReqBtnText}>
-                    {leaderRequest?.status === 'rejected'
-                      ? 'Enviar nueva solicitud'
-                      : 'Solicitar ser líder'}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
-
-          {requestFeedback ? (
-            <View
-              style={[
-                styles.feedbackBox,
-                requestFeedback.type === 'success'
-                  ? styles.feedbackSuccess
-                  : styles.feedbackError,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.feedbackText,
-                  requestFeedback.type === 'success'
-                    ? styles.feedbackTextSuccess
-                    : styles.feedbackTextError,
-                ]}
-              >
-                {requestFeedback.text}
-              </Text>
-            </View>
-          ) : null}
         </View>
       ) : null}
 
-      {/* Unirse con código */}
-      <View style={styles.joinSection}>
-        <Text style={styles.subLabel}>Unirme con código de invitación</Text>
-        <View style={styles.joinRow}>
-          <TextInput
-            style={styles.codeInput}
-            placeholder="Ej. ABC123"
-            placeholderTextColor={colors.textSecondary}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={12}
-            value={inviteCodeInput}
-            onChangeText={(text) => {
-              setInviteCodeInput(text.toUpperCase());
-              if (joinFeedback) setJoinFeedback(null);
-            }}
-            editable={!joining}
-          />
-          <Pressable
-            style={[
-              styles.joinBtn,
-              (joining || inviteCodeInput.trim().length === 0) && styles.btnDisabled,
-            ]}
-            onPress={() => void handleJoinGroup()}
-            disabled={joining || inviteCodeInput.trim().length === 0}
-          >
-            {joining ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : (
-              <Text style={styles.joinBtnText}>Unirme</Text>
-            )}
-          </Pressable>
-        </View>
-
-        {joinFeedback ? (
-          <View
-            style={[
-              styles.feedbackBox,
-              joinFeedback.type === 'success' ? styles.feedbackSuccess : styles.feedbackError,
-            ]}
-          >
-            <Ionicons
-              name={
-                joinFeedback.type === 'success'
-                  ? 'checkmark-circle-outline'
-                  : 'alert-circle-outline'
-              }
-              size={16}
-              color={joinFeedback.type === 'success' ? colors.success : colors.danger}
-            />
-            <Text
-              style={[
-                styles.feedbackText,
-                joinFeedback.type === 'success'
-                  ? styles.feedbackTextSuccess
-                  : styles.feedbackTextError,
-              ]}
-            >
-              {joinFeedback.text}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Listado de grupos */}
+      {/* Listado directo de grupos */}
       {loading ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator size="small" color={colors.primaryText} />
@@ -500,8 +301,8 @@ export function DiscipleshipGroupsSection({
           <Text style={styles.emptyTitle}>Aún no participas en ningún grupo</Text>
           <Text style={styles.emptyHint}>
             {canLeadGroups
-              ? 'Crea tu primer grupo de discipulado para generar un código de invitación, o únete al grupo de otro líder con su código.'
-              : 'Pide el código de invitación a tu pastor o líder de célula para caminar juntos en la lectura bíblica.'}
+              ? 'Crea tu primer grupo de discipulado o usa "+ Unirme" arriba para unirte con un código.'
+              : 'Toca "+ Unirme" arriba a la derecha e ingresa el código de invitación que te compartió tu líder.'}
           </Text>
         </View>
       ) : (
@@ -686,6 +487,238 @@ export function DiscipleshipGroupsSection({
           ) : null}
         </View>
       )}
+
+      {/* Al final: Solicitud de rol de líder (solo para miembros) */}
+      {!canLeadGroups ? (
+        <View style={styles.leaderRequestCard}>
+          <View style={styles.leaderRequestHeader}>
+            <Ionicons name="ribbon-outline" size={18} color={colors.primaryText} />
+            <Text style={styles.leaderRequestTitle}>¿Diriges un grupo o célula?</Text>
+          </View>
+
+          {leaderRequest?.status === 'pending' ? (
+            <View style={styles.leaderRequestBody}>
+              <View style={styles.pendingPill}>
+                <Ionicons name="time-outline" size={13} color={colors.warningText} />
+                <Text style={styles.pendingPillText}>Solicitud en revisión</Text>
+              </View>
+              <Text style={styles.leaderRequestHint}>
+                Enviada el{' '}
+                {formatShortDateLabel(
+                  toLocalDateStringFromIsoOrTimestamp(leaderRequest.created_at) ?? ''
+                )}
+                . Cuando un administrador la apruebe, podrás crear y supervisar tus grupos.
+              </Text>
+              {leaderRequest.reason ? (
+                <Text style={styles.leaderRequestQuote}>“{leaderRequest.reason}”</Text>
+              ) : null}
+              <Pressable
+                style={[styles.cancelReqBtn, cancellingRequest && styles.btnDisabled]}
+                disabled={cancellingRequest}
+                onPress={() => void handleCancelLeaderRequest()}
+              >
+                <Text style={styles.cancelReqBtnText}>
+                  {cancellingRequest ? 'Cancelando...' : 'Cancelar solicitud'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.leaderRequestBody}>
+              {leaderRequest?.status === 'rejected' ? (
+                <View style={styles.rejectedBox}>
+                  <Text style={styles.rejectedTitle}>Tu solicitud anterior no fue aprobada</Text>
+                  {leaderRequest.review_note ? (
+                    <Text style={styles.rejectedNote}>Nota: {leaderRequest.review_note}</Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={styles.leaderRequestHint}>
+                  Solicita el rol de líder para crear tus propios grupos de discipulado y acompañar el progreso de lectura de tus miembros.
+                </Text>
+              )}
+
+              {requestFormOpen ? (
+                <View style={styles.requestForm}>
+                  <TextInput
+                    style={styles.reasonInput}
+                    placeholder="Motivo o ministerio (opcional, ej. Líder de jóvenes)"
+                    placeholderTextColor={colors.textSecondary}
+                    value={requestReason}
+                    onChangeText={setRequestReason}
+                    maxLength={300}
+                    multiline
+                    editable={!submittingRequest}
+                  />
+                  <View style={styles.requestFormActions}>
+                    <Pressable
+                      style={styles.cancelFormBtn}
+                      disabled={submittingRequest}
+                      onPress={() => {
+                        setRequestFormOpen(false);
+                        setRequestFeedback(null);
+                      }}
+                    >
+                      <Text style={styles.cancelFormBtnText}>Cancelar</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.submitReqBtn, submittingRequest && styles.btnDisabled]}
+                      disabled={submittingRequest}
+                      onPress={() => void handleSubmitLeaderRequest()}
+                    >
+                      {submittingRequest ? (
+                        <ActivityIndicator size="small" color={colors.onPrimary} />
+                      ) : (
+                        <Text style={styles.submitReqBtnText}>Enviar solicitud</Text>
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Pressable
+                  style={styles.openReqBtn}
+                  onPress={() => {
+                    setRequestFormOpen(true);
+                    setRequestFeedback(null);
+                  }}
+                >
+                  <Ionicons name="paper-plane-outline" size={15} color={colors.onPrimary} />
+                  <Text style={styles.openReqBtnText}>
+                    {leaderRequest?.status === 'rejected'
+                      ? 'Enviar nueva solicitud'
+                      : 'Solicitar ser líder'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          {requestFeedback ? (
+            <View
+              style={[
+                styles.feedbackBox,
+                requestFeedback.type === 'success'
+                  ? styles.feedbackSuccess
+                  : styles.feedbackError,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.feedbackText,
+                  requestFeedback.type === 'success'
+                    ? styles.feedbackTextSuccess
+                    : styles.feedbackTextError,
+                ]}
+              >
+                {requestFeedback.text}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* Modal: Unirme con código de invitación */}
+      <Modal
+        visible={joinModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!joining) onCloseJoinModal?.();
+        }}
+      >
+        <ModalKeyboardView style={styles.modalBackdrop}>
+          <Pressable
+            style={styles.modalDismiss}
+            onPress={() => {
+              if (!joining) onCloseJoinModal?.();
+            }}
+          />
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Unirme a un grupo</Text>
+              <Pressable
+                style={styles.modalCloseBtn}
+                onPress={() => {
+                  if (!joining) onCloseJoinModal?.();
+                }}
+                accessibilityLabel="Cerrar"
+              >
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.joinSection}>
+              <Text style={styles.subLabel}>Código de invitación</Text>
+              <View style={styles.joinRow}>
+                <TextInput
+                  style={styles.codeInput}
+                  placeholder="Ej. ABC123"
+                  placeholderTextColor={colors.textSecondary}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={12}
+                  value={inviteCodeInput}
+                  onChangeText={(text) => {
+                    setInviteCodeInput(text.toUpperCase());
+                    if (joinFeedback) setJoinFeedback(null);
+                  }}
+                  editable={!joining}
+                />
+                <Pressable
+                  style={[
+                    styles.joinBtn,
+                    (joining || inviteCodeInput.trim().length === 0) && styles.btnDisabled,
+                  ]}
+                  onPress={() => void handleJoinGroup()}
+                  disabled={joining || inviteCodeInput.trim().length === 0}
+                >
+                  {joining ? (
+                    <ActivityIndicator size="small" color={colors.onPrimary} />
+                  ) : (
+                    <Text style={styles.joinBtnText}>Unirme</Text>
+                  )}
+                </Pressable>
+              </View>
+
+              {joinFeedback ? (
+                <View
+                  style={[
+                    styles.feedbackBox,
+                    joinFeedback.type === 'success' ? styles.feedbackSuccess : styles.feedbackError,
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      joinFeedback.type === 'success'
+                        ? 'checkmark-circle-outline'
+                        : 'alert-circle-outline'
+                    }
+                    size={16}
+                    color={joinFeedback.type === 'success' ? colors.success : colors.danger}
+                  />
+                  <Text
+                    style={[
+                      styles.feedbackText,
+                      joinFeedback.type === 'success'
+                        ? styles.feedbackTextSuccess
+                        : styles.feedbackTextError,
+                    ]}
+                  >
+                    {joinFeedback.text}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            <View style={styles.privacyBanner}>
+              <Ionicons name="lock-closed-outline" size={15} color={colors.primaryText} />
+              <Text style={styles.privacyText}>
+                Tus reflexiones devocionales y oraciones son 100% privadas. Tus amigos del grupo solo ven si leíste hoy y tu racha activa; los líderes ven tu avance cuantitativo.
+              </Text>
+            </View>
+          </View>
+        </ModalKeyboardView>
+      </Modal>
 
       {/* Modales para Líder/Admin */}
       <CreateGroupModal
@@ -1130,6 +1163,55 @@ function createStyles(colors: ThemeColors) {
       fontSize: 13,
       fontWeight: '700',
       color: colors.onPrimary,
+    },
+    wrapper: {
+      gap: 14,
+    },
+    leaderActionRow: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    modalDismiss: {
+      flex: 1,
+    },
+    modalSheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: 20,
+      paddingTop: 10,
+      paddingBottom: 28,
+      gap: 16,
+    },
+    modalHandle: {
+      width: 40,
+      height: 4,
+      borderRadius: 999,
+      backgroundColor: colors.border,
+      alignSelf: 'center',
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    modalCloseBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });
 }

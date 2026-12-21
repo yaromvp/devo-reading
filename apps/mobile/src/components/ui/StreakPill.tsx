@@ -27,9 +27,7 @@ export function StreakPill({ days, onPress }: StreakPillProps) {
         size={15}
         color={safeDays > 0 ? colors.accent : colors.textMuted}
       />
-      <Text style={styles.text}>
-        {safeDays} {safeDays === 1 ? 'día' : 'días'}
-      </Text>
+      <Text style={styles.text}>{safeDays}</Text>
     </Pressable>
   );
 }

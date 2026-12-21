@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -991,7 +992,7 @@ export default function BibleReaderScreen() {
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: palette.background }]}
-      edges={['top', 'bottom']}
+      edges={Platform.OS === 'android' ? ['top'] : ['top', 'bottom']}
     >
       <StatusBar style={palette.statusBarStyle} />
 
