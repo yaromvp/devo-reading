@@ -1,5 +1,37 @@
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { useTheme } from '@/context/ThemeContext';
+
+const PRAYING_HANDS_SILHOUETTE =
+  'M 31.2 71.5 ' +
+  'C 29 66.5 25.5 59.5 25.5 50.5 ' +
+  'L 25.5 34.5 ' +
+  'C 25.5 30.8 27.1 28.8 29 28.8 ' +
+  'C 30.9 28.8 32.4 30.3 32.5 32.4 ' +
+  'L 32.5 25.4 ' +
+  'C 32.5 23.1 34.2 21.4 36.2 21.4 ' +
+  'C 38.2 21.4 39.8 23 39.8 25.2 ' +
+  'L 39.8 22.2 ' +
+  'C 39.8 19.7 41.5 18 43.6 18 ' +
+  'C 45.7 18 47.4 19.7 47.4 22.2 ' +
+  'L 47.4 25.4 ' +
+  'C 47.4 23.3 49 21.7 51 21.7 ' +
+  'C 53 21.7 54.6 23.4 54.6 25.8 ' +
+  'L 54.6 41.4 ' +
+  'C 55.6 42.3 57.1 41.6 57.7 39.5 ' +
+  'L 59.1 34.4 ' +
+  'C 59.8 31.9 62 30.8 64 31.6 ' +
+  'C 66 32.4 67 34.7 66.3 37.3 ' +
+  'L 63.3 49.4 ' +
+  'C 61.7 55.8 59.5 60.8 57.2 65.2 ' +
+  'C 56.2 67.2 56.4 69.2 57.5 70.8 ' +
+  'C 58.3 72 57.6 73.4 56.2 73.9 ' +
+  'C 49.5 76 39.5 76 33.1 73.9 ' +
+  'C 31.6 73.4 30.8 72.5 31.2 71.5 Z';
+
+const PRAYING_HANDS_FINGER_CUTS =
+  'M 32.5 31.2 V 47.6 ' +
+  'M 39.8 24.4 V 46.2 ' +
+  'M 47.4 24.4 V 45.6';
 
 export type HomeSectionKey =
   | 'today'
@@ -248,45 +280,87 @@ export function BibleSectionIcon({ size = 64 }: SectionIconProps) {
 }
 
 /**
- * Ícono "Oración" (Coral cálido + Dorado suave):
- * Corazón radiante con halo de paz y destellos ascendentes.
+ * Ícono "Oración" (Editorial Teal + Esmeralda + Dorado):
+ * Dos manos juntas en oración con mano frontal clara, contorno teal, mano trasera esmeralda y destello dorado.
  */
 export function PrayerSectionIcon({ size = 64 }: SectionIconProps) {
   const { isDark } = useTheme();
 
-  const haloOuter = isDark ? '#381820' : '#FDECEF';
-  const haloInner = isDark ? '#542330' : '#FAD5DD';
-  const coral = isDark ? '#EE6179' : '#E85D75';
-  const coralLight = isDark ? '#FF94A6' : '#FF8EA1';
+  const haloOuter = isDark ? '#103232' : '#E0F7F6';
+  const haloInner = isDark ? '#163829' : '#E4F5EC';
+  const backFill = isDark ? '#2FA66D' : '#1F8A5B';
+  const frontFill = isDark ? '#192420' : '#FFFFFF';
+  const frontStroke = isDark ? '#3CBDBB' : '#0EA5A4';
   const gold = isDark ? '#F7C45F' : '#F59E0B';
 
   return (
     <Svg width={size} height={size} viewBox="0 0 88 88" fill="none">
-      {/* Halo suave de paz */}
+      {/* Halo suave teal + esmeralda */}
       <Circle cx="44" cy="46" r="28" fill={haloOuter} />
-      <Circle cx="44" cy="46" r="19" fill={haloInner} opacity={isDark ? 0.65 : 0.75} />
+      <Circle cx="40" cy="42" r="19" fill={haloInner} opacity={0.7} />
 
-      {/* Corazón cálido */}
+      {/* Destello dorado */}
       <Path
-        d="M44 65.5 C44 65.5 22 52.8 22 37.8 C22 30.8 27.4 25.5 34.2 25.5 C38.5 25.5 42.2 27.8 44 31.2 C45.8 27.8 49.5 25.5 53.8 25.5 C60.6 25.5 66 30.8 66 37.8 C66 52.8 44 65.5 44 65.5 Z"
-        fill={coral}
-      />
-
-      {/* Brillo interior sutil */}
-      <Path
-        d="M29.5 36.5 C29.5 33.2 32 30.8 35.2 30.8"
-        stroke={coralLight}
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-
-      {/* Destellos dorados ascendentes */}
-      <Path
-        d="M44 12 L45.6 16 L49.5 17.5 L45.6 19 L44 23 L42.4 19 L38.5 17.5 L42.4 16 Z"
+        d="M64 15 L65.6 18.8 L69.5 20.3 L65.6 21.8 L64 25.6 L62.4 21.8 L58.5 20.3 L62.4 18.8 Z"
         fill={gold}
       />
-      <Circle cx="65" cy="24" r="2.8" fill={gold} opacity={0.9} />
-      <Circle cx="23" cy="24" r="2.2" fill={gold} opacity={0.75} />
+      <Circle cx="24" cy="21" r="2.2" fill={gold} opacity={0.85} />
+
+      {/* Dos manos juntas (escala compacta 0.75 dentro del halo) */}
+      <G transform="translate(46, 47) rotate(-42) scale(0.75) translate(-44, -46)">
+        <G transform="translate(-5.2, -2.4)">
+          <Path d={PRAYING_HANDS_SILHOUETTE} fill={backFill} />
+        </G>
+        <Path
+          d={PRAYING_HANDS_SILHOUETTE}
+          fill={frontFill}
+          stroke={frontStroke}
+          strokeWidth="3.1"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        <Path
+          d={PRAYING_HANDS_FINGER_CUTS}
+          stroke={frontStroke}
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+      </G>
+    </Svg>
+  );
+}
+
+/**
+ * Versión miniatura monocromática de manos en oración para badges y botones (15–22px).
+ */
+export function PrayingHandsMiniIcon({
+  size = 16,
+  color = '#0F5E5E',
+}: {
+  size?: number;
+  color?: string;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 88 88" fill="none">
+      <G transform="translate(46, 46) rotate(-42) scale(1.02) translate(-44, -46)">
+        <G transform="translate(-5.4, -2.5)">
+          <Path d={PRAYING_HANDS_SILHOUETTE} fill={color} opacity={0.45} />
+        </G>
+        <Path
+          d={PRAYING_HANDS_SILHOUETTE}
+          fill="none"
+          stroke={color}
+          strokeWidth="4.6"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        <Path
+          d={PRAYING_HANDS_FINGER_CUTS}
+          stroke={color}
+          strokeWidth="3.8"
+          strokeLinecap="round"
+        />
+      </G>
     </Svg>
   );
 }

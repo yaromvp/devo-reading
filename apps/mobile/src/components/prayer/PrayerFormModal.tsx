@@ -21,6 +21,7 @@ import {
   type BibleBook,
   type PrayerRequest,
 } from '@reading-devo/shared';
+import { PrayingHandsMiniIcon } from '@/components/home/HomeSectionIcons';
 import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
@@ -773,7 +774,7 @@ export function PrayerFormModal({
                     <ActivityIndicator color={colors.onPrimary} size="small" />
                   ) : (
                     <>
-                      <Ionicons name="heart" size={16} color={colors.onPrimary} />
+                      <PrayingHandsMiniIcon size={17} color={colors.onPrimary} />
                       <Text style={styles.submitBtnText}>
                         {editingPrayer ? 'Guardar cambios' : 'Guardar petición'}
                       </Text>

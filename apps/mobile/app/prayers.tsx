@@ -20,6 +20,7 @@ import {
 } from '@reading-devo/shared';
 import { JournalExportModal } from '@/components/export/JournalExportModal';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
+import { PrayingHandsMiniIcon } from '@/components/home/HomeSectionIcons';
 import { HomeBackButton } from '@/components/ui/HomeBackButton';
 import { AnswerPrayerModal } from '@/components/prayer/AnswerPrayerModal';
 import { PrayerCard } from '@/components/prayer/PrayerCard';
@@ -351,10 +352,10 @@ export default function PrayersTabScreen() {
         </Pressable>
       </View>
 
-      {/* 2 Tarjetas de resumen ultra-compactas (1 fila): Coral (Activas) y Dorado (Contestadas) */}
+      {/* 2 Tarjetas de resumen ultra-compactas (1 fila): Teal (Activas) y Dorado (Contestadas) */}
       <View style={styles.statsCardsRow}>
         <View style={styles.activeStatCard}>
-          <Ionicons name="heart" size={15} color={colors.prayerText} />
+          <PrayingHandsMiniIcon size={16} color={colors.prayerText} />
           <Text
             style={styles.activeStatText}
             numberOfLines={1}

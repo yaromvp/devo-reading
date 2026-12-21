@@ -16,6 +16,7 @@ import {
   type BibleBook,
   type DevotionalNote,
 } from '@reading-devo/shared';
+import { PrayingHandsMiniIcon } from '@/components/home/HomeSectionIcons';
 import { ModalKeyboardView } from '@/components/ui/ModalKeyboardView';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { SUGGESTED_SOAP_TAGS } from '@/services/readingService';
@@ -324,7 +325,7 @@ export function SoapGuidedModal({
             {/* Optional create prayer shortcut on step P */}
             {activeStep === 'P' && onCreatePrayerFromSoap && prayer.trim().length > 0 ? (
               <Pressable style={styles.prayerShortcutBtn} onPress={onCreatePrayerFromSoap}>
-                <Ionicons name="heart-outline" size={15} color={colors.prayerText} />
+                <PrayingHandsMiniIcon size={16} color={colors.prayerText} />
                 <Text style={styles.prayerShortcutText}>
                   Convertir esta oración en petición en mi cuaderno
                 </Text>

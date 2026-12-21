@@ -12,6 +12,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
+import { PrayingHandsMiniIcon } from '@/components/home/HomeSectionIcons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -1318,7 +1319,7 @@ export default function BibleReaderScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Crear petición de oración con ${selectedRefLabel}`}
             >
-              <Ionicons name="heart" size={19} color={colors.prayerText} />
+              <PrayingHandsMiniIcon size={20} color={colors.prayerText} />
               <Text style={[styles.selTileText, { color: colors.prayerText }]}>Orar esto</Text>
             </Pressable>
           </View>

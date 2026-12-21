@@ -56,10 +56,10 @@ export const LightColors: ThemeColors = {
   accentSoft: '#FEF3C7',
   accentText: '#92400E',
   accentBorder: '#F5D88A',
-  prayer: '#E85D75',       // Coral cálido (oración y corazón)
-  prayerSoft: '#FDECEF',
-  prayerText: '#9B2339',
-  prayerBorder: '#F7C6D0',
+  prayer: '#0EA5A4',       // Teal sereno (oración y paz)
+  prayerSoft: '#E0F7F6',
+  prayerText: '#0F5E5E',
+  prayerBorder: '#B0E6E4',
   textPrimary: '#1A2420',
   textSecondary: '#5B6962',
   textMuted: '#8A9690',
@@ -99,10 +99,10 @@ export const DarkColors: ThemeColors = {
   accentSoft: '#2C2314',
   accentText: '#FFDDB8',
   accentBorder: '#5E4924',
-  prayer: '#EE6179',       // Luminous Coral
-  prayerSoft: '#381820',
-  prayerText: '#FFD9DC',
-  prayerBorder: '#692C3A',
+  prayer: '#3CBDBB',       // Luminous Teal
+  prayerSoft: '#103232',
+  prayerText: '#AEFFFD',
+  prayerBorder: '#215B5B',
   textPrimary: '#F2F7F4',
   textSecondary: '#A3AEA8',
   textMuted: '#88938E',
