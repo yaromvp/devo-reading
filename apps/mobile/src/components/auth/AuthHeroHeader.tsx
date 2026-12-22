@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { LumbreraLogo } from '@/components/ui/LumbreraLogo';
+import { FosiMascot } from '@/components/mascot/FosiMascot';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
@@ -17,7 +17,7 @@ export function AuthHeroHeader({ activeTab, disabled = false }: AuthHeroHeaderPr
   return (
     <View style={styles.heroWrap}>
       <View style={styles.illustrationBox}>
-        <LumbreraLogo size={104} />
+        <FosiMascot mood="morning" size={112} framed animated />
       </View>
 
       <Text style={styles.brandTitle}>Lumbrera</Text>

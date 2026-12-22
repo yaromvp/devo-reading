@@ -15,3 +15,4 @@ export * from './utils/bibleReader';
 export * from './utils/exportJournal';
 export * from './utils/freeReadingTarget';
 export * from './utils/offlineBiblePack';
+export * from './utils/mascot';

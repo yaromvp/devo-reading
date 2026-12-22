@@ -1,0 +1,8 @@
+{
+  "name": "fosi-icon",
+  "version": "1.0.0",
+  "description": "Local Expo Module for dynamic Fósi app icons on Android (background scheduled activity-alias) and iOS (alternate app icons).",
+  "main": "index.ts",
+  "license": "UNLICENSED",
+  "author": "Lumbrera"
+}

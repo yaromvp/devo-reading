@@ -44,6 +44,30 @@ function buildKey(userId: string, resource: CacheResource): string {
 }
 
 const cacheLocks = new Map<string, Promise<unknown>>();
+const dailyLogsChangeListeners = new Set<(userId: string) => void>();
+
+/**
+ * Suscribe un oyente que se ejecuta cada vez que cambia la caché local de `daily_logs`
+ * (alta, fusión o eliminación, online u offline).
+ */
+export function subscribeDailyLogsCacheChanged(
+  listener: (userId: string) => void
+): () => void {
+  dailyLogsChangeListeners.add(listener);
+  return () => {
+    dailyLogsChangeListeners.delete(listener);
+  };
+}
+
+function notifyDailyLogsCacheChanged(userId: string): void {
+  for (const listener of dailyLogsChangeListeners) {
+    try {
+      listener(userId);
+    } catch (err) {
+      console.warn('[offlineCache] Error notificando cambio de daily_logs:', err);
+    }
+  }
+}
 
 function withCacheLock<T>(
   userId: string,
@@ -167,6 +191,7 @@ export async function readCachedDailyLogs(userId: string): Promise<DailyLog[]> {
 export function writeCachedDailyLogs(userId: string, logs: DailyLog[]): Promise<void> {
   return withCacheLock(userId, 'daily_logs', async () => {
     await writeJson(userId, 'daily_logs', sortAndBoundDailyLogs(logs));
+    notifyDailyLogsCacheChanged(userId);
   });
 }
 
@@ -201,6 +226,7 @@ export function mergeCachedDailyLogs(
 
     const merged = sortAndBoundDailyLogs(Array.from(byId.values()));
     await writeJson(userId, 'daily_logs', merged);
+    notifyDailyLogsCacheChanged(userId);
     return merged;
   });
 }
@@ -212,6 +238,7 @@ export function removeCachedDailyLogsByIds(userId: string, ids: string[]): Promi
     const existing = await readCachedDailyLogs(userId);
     const next = existing.filter((item) => !removeSet.has(item.id));
     await writeJson(userId, 'daily_logs', next);
+    notifyDailyLogsCacheChanged(userId);
   });
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
@@ -11,11 +11,13 @@ import {
   type ActivePlanDailyState,
 } from '@reading-devo/shared';
 import { HomeSectionCard } from '@/components/home/HomeSectionCard';
+import { FosiFloatingSpeechBubble } from '@/components/mascot/FosiFloatingSpeechBubble';
+import { FosiMascot } from '@/components/mascot/FosiMascot';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { ProfileHeaderButton } from '@/components/profile/ProfileHeaderButton';
-import { LumbreraLogo } from '@/components/ui/LumbreraLogo';
 import { StreakPill } from '@/components/ui/StreakPill';
 import { useAuth } from '@/context/AuthContext';
+import { useMascot } from '@/context/MascotContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { fetchUserReadingDatesForStreak } from '@/services/calendarService';
@@ -62,12 +64,16 @@ function getFirstName(fullName?: string | null): string | null {
   return trimmed.split(/\s+/)[0] ?? null;
 }
 
+const FOSI_BUBBLE_AUTO_HIDE_MS = 5500;
+let hasAutoShownFosiBubble = false;
+
 /**
  * Vista Inicial (Hub 2×3) post-login de Lumbrera.
  * Reemplaza la barra de navegación inferior con un tablero cálido, limpio y con micro-indicadores en vivo.
  */
 export default function HomeHubScreen() {
   const { user, profile } = useAuth();
+  const { mood, moodMeta, initialized: mascotInitialized } = useMascot();
   const { syncVersion } = useOffline();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -77,7 +83,43 @@ export default function HomeHubScreen() {
   const [todayIso, setTodayIso] = useState<string>(() => getLocalDateString());
   const [summary, setSummary] = useState<HubSummary>(INITIAL_SUMMARY);
   const [refreshing, setRefreshing] = useState(false);
+  const [fosiBubbleVisible, setFosiBubbleVisible] = useState(false);
   const requestSeqRef = useRef(0);
+  const bubbleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearBubbleTimer = useCallback(() => {
+    if (bubbleTimerRef.current) {
+      clearTimeout(bubbleTimerRef.current);
+      bubbleTimerRef.current = null;
+    }
+  }, []);
+
+  const hideFosiBubble = useCallback(() => {
+    clearBubbleTimer();
+    setFosiBubbleVisible(false);
+  }, [clearBubbleTimer]);
+
+  const showFosiBubble = useCallback(() => {
+    clearBubbleTimer();
+    setFosiBubbleVisible(true);
+    bubbleTimerRef.current = setTimeout(() => {
+      setFosiBubbleVisible(false);
+      bubbleTimerRef.current = null;
+    }, FOSI_BUBBLE_AUTO_HIDE_MS);
+  }, [clearBubbleTimer]);
+
+  useEffect(() => {
+    return () => {
+      clearBubbleTimer();
+    };
+  }, [clearBubbleTimer]);
+
+  // Mostrar el globo flotante de Fósi una sola vez al iniciar la aplicación
+  useEffect(() => {
+    if (!userId || !mascotInitialized || hasAutoShownFosiBubble) return;
+    hasAutoShownFosiBubble = true;
+    showFosiBubble();
+  }, [mascotInitialized, showFosiBubble, userId]);
 
   const loadHubSummary = useCallback(
     async (isRefresh = false) => {
@@ -242,116 +284,148 @@ export default function HomeHubScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void loadHubSummary(true)}
-            tintColor={colors.primaryText}
-            colors={[colors.primaryText]}
-          />
-        }
-      >
-        <OfflineStatusBanner />
+      <View style={styles.screenWrap}>
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void loadHubSummary(true)}
+              tintColor={colors.primaryText}
+              colors={[colors.primaryText]}
+            />
+          }
+        >
+          <OfflineStatusBanner />
 
-        {/* Barra superior de marca y controles rápidos */}
-        <View style={styles.topBar}>
-          <View style={styles.brandGroup}>
-            <LumbreraLogo size={34} framed={false} />
-            <View>
-              <Text style={styles.brandName}>Lumbrera</Text>
-              <Text style={styles.dateCaption}>{formatCompactDateLabel(todayIso)}</Text>
+          {/* Barra superior de marca y controles rápidos */}
+          <View style={styles.topBar}>
+            <View style={styles.brandGroup}>
+              <Pressable
+                onPress={() => {
+                  if (fosiBubbleVisible) {
+                    hideFosiBubble();
+                  } else {
+                    showFosiBubble();
+                  }
+                }}
+                style={({ pressed }) => [pressed && styles.fosiTapPressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`Fósi: ${moodMeta.label}. Toca para ver su mensaje`}
+              >
+                <FosiMascot mood={mood} size={40} framed animated />
+              </Pressable>
+              <View>
+                <Text style={styles.brandName}>Lumbrera</Text>
+                <Text style={styles.dateCaption}>{formatCompactDateLabel(todayIso)}</Text>
+              </View>
+            </View>
+
+            <View style={styles.topActions}>
+              <StreakPill
+                days={summary.streakDays}
+                onPress={() => router.push('/calendar')}
+              />
+              <ProfileHeaderButton compact />
             </View>
           </View>
 
-          <View style={styles.topActions}>
-            <StreakPill
-              days={summary.streakDays}
-              onPress={() => router.push('/calendar')}
-            />
-            <ProfileHeaderButton compact />
-          </View>
-        </View>
-
-        {/* Saludo cálido */}
-        <View style={styles.greetingBlock}>
-          <Text style={styles.greetingTitle} numberOfLines={2}>
-            {greetingText}
-          </Text>
-          <Text style={styles.greetingHint}>
-            {summary.todayChaptersCount > 0
-              ? '¡Buen ritmo hoy! Elige a dónde quieres ir.'
-              : '¿Por dónde comenzamos tu tiempo con la Palabra?'}
-          </Text>
-        </View>
-
-        {/* Grilla simétrica 2×3 */}
-        <View style={styles.grid}>
-          <View style={styles.gridRow}>
-            <HomeSectionCard
-              section="today"
-              title="Hoy"
-              subtitle={todaySubtitle}
-              badgeText={summary.todayChaptersCount > 0 ? 'Al día ✓' : null}
-              badgeTone="primary"
-              onPress={() => router.push('/today')}
-            />
-            <HomeSectionCard
-              section="calendar"
-              title="Calendario"
-              subtitle={calendarSubtitle}
-              onPress={() => router.push('/calendar')}
-            />
+          {/* Saludo cálido */}
+          <View style={styles.greetingBlock}>
+            <Text style={styles.greetingTitle} numberOfLines={2}>
+              {greetingText}
+            </Text>
+            <Text style={styles.greetingHint}>
+              {summary.todayChaptersCount > 0
+                ? '¡Buen ritmo hoy! Elige a dónde quieres ir.'
+                : '¿Por dónde comenzamos tu tiempo con la Palabra?'}
+            </Text>
           </View>
 
-          <View style={styles.gridRow}>
-            <HomeSectionCard
-              section="plans"
-              title="Planes"
-              subtitle={plansSubtitle}
-              onPress={() => router.push('/plans')}
-            />
-            <HomeSectionCard
-              section="bible"
-              title="Biblia"
-              subtitle={bibleSubtitle}
-              onPress={() => router.push('/yearly')}
-            />
+          {/* Grilla simétrica 2×3 */}
+          <View style={styles.grid}>
+            <View style={styles.gridRow}>
+              <HomeSectionCard
+                section="today"
+                title="Hoy"
+                subtitle={todaySubtitle}
+                badgeText={summary.todayChaptersCount > 0 ? 'Al día ✓' : null}
+                badgeTone="primary"
+                onPress={() => router.push('/today')}
+              />
+              <HomeSectionCard
+                section="calendar"
+                title="Calendario"
+                subtitle={calendarSubtitle}
+                onPress={() => router.push('/calendar')}
+              />
+            </View>
+
+            <View style={styles.gridRow}>
+              <HomeSectionCard
+                section="plans"
+                title="Planes"
+                subtitle={plansSubtitle}
+                onPress={() => router.push('/plans')}
+              />
+              <HomeSectionCard
+                section="bible"
+                title="Biblia"
+                subtitle={bibleSubtitle}
+                onPress={() => router.push('/yearly')}
+              />
+            </View>
+
+            <View style={styles.gridRow}>
+              <HomeSectionCard
+                section="prayers"
+                title="Oración"
+                subtitle={prayersSubtitle}
+                onPress={() => router.push('/prayers')}
+              />
+              <HomeSectionCard
+                section="community"
+                title="Comunidad"
+                subtitle={communitySubtitle}
+                badgeText={
+                  summary.unreadEncouragementsCount > 0
+                    ? `${summary.unreadEncouragementsCount} nuevo${summary.unreadEncouragementsCount === 1 ? '' : 's'}`
+                    : null
+                }
+                badgeTone="accent"
+                onPress={() => router.push('/community')}
+              />
+            </View>
           </View>
 
-          <View style={styles.gridRow}>
-            <HomeSectionCard
-              section="prayers"
-              title="Oración"
-              subtitle={prayersSubtitle}
-              onPress={() => router.push('/prayers')}
-            />
-            <HomeSectionCard
-              section="community"
-              title="Comunidad"
-              subtitle={communitySubtitle}
-              badgeText={
-                summary.unreadEncouragementsCount > 0
-                  ? `${summary.unreadEncouragementsCount} nuevo${summary.unreadEncouragementsCount === 1 ? '' : 's'}`
-                  : null
-              }
-              badgeTone="accent"
-              onPress={() => router.push('/community')}
-            />
+          {/* Cierre inspiracional de marca */}
+          <View style={styles.footerVerse}>
+            <Text style={styles.verseText}>
+              {'«Lámpara es a mis pies tu palabra,\ny lumbrera a mi camino.»'}
+            </Text>
+            <Text style={styles.verseRef}>Salmos 119:105</Text>
           </View>
-        </View>
+        </ScrollView>
 
-        {/* Cierre inspiracional de marca */}
-        <View style={styles.footerVerse}>
-          <Text style={styles.verseText}>
-            {'«Lámpara es a mis pies tu palabra,\ny lumbrera a mi camino.»'}
-          </Text>
-          <Text style={styles.verseRef}>Salmos 119:105</Text>
-        </View>
-      </ScrollView>
+        {fosiBubbleVisible ? (
+          <Pressable
+            style={[StyleSheet.absoluteFill, styles.bubbleDismissBackdrop]}
+            onPress={hideFosiBubble}
+            accessibilityLabel="Cerrar mensaje de Fósi"
+          />
+        ) : null}
+
+        <FosiFloatingSpeechBubble
+          visible={fosiBubbleVisible}
+          onDismiss={hideFosiBubble}
+          onPressAction={() => {
+            hideFosiBubble();
+            router.push('/today');
+          }}
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -361,6 +435,17 @@ function createStyles(colors: ThemeColors) {
     safeArea: {
       flex: 1,
       backgroundColor: colors.background,
+    },
+    screenWrap: {
+      flex: 1,
+      position: 'relative',
+    },
+    bubbleDismissBackdrop: {
+      zIndex: 30,
+    },
+    fosiTapPressed: {
+      opacity: 0.82,
+      transform: [{ scale: 0.96 }],
     },
     container: {
       flex: 1,

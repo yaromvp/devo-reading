@@ -14,9 +14,10 @@ import {
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { LumbreraLogo } from '@/components/ui/LumbreraLogo';
+import { FosiMascot } from '@/components/mascot/FosiMascot';
 import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { MascotProvider } from '@/context/MascotContext';
 import { OfflineProvider } from '@/context/OfflineContext';
 import { ThemeProvider, useTheme, useThemedStyles } from '@/context/ThemeContext';
 import {
@@ -162,7 +163,7 @@ function RootNavigator() {
 
       {(loading || isRedirecting || !hydrated) && (
         <View style={[StyleSheet.absoluteFill, styles.loadingOverlay]}>
-          <LumbreraLogo size={72} />
+          <FosiMascot mood="morning" size={88} framed animated />
           <Text style={styles.brand}>Lumbrera</Text>
           <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
@@ -188,7 +189,9 @@ export default function RootLayout() {
     <ThemeProvider>
       <AuthProvider>
         <OfflineProvider>
-          <RootNavigator />
+          <MascotProvider>
+            <RootNavigator />
+          </MascotProvider>
         </OfflineProvider>
       </AuthProvider>
     </ThemeProvider>

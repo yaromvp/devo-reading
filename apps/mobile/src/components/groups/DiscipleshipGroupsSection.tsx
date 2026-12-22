@@ -976,7 +976,9 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.dangerBorder,
       backgroundColor: colors.surface,
       borderRadius: 10,
-      paddingVertical: 9,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      flexShrink: 0,
     },
     leaveBtnText: { fontSize: 13, fontWeight: '600', color: colors.danger },
     leaderRequestCard: {

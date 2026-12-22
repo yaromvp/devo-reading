@@ -29,6 +29,7 @@ import { OfflineSyncCard } from '@/components/offline/OfflineSyncCard';
 import { DailyReminderCard } from '@/components/profile/DailyReminderCard';
 import { DonationCard } from '@/components/profile/DonationCard';
 import { DonationModal } from '@/components/profile/DonationModal';
+import { FosiIconSettingsCard } from '@/components/profile/FosiIconSettingsCard';
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
@@ -359,6 +360,9 @@ export default function ProfileScreen() {
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </Pressable>
       ) : null}
+
+      {/* Fósi · Ícono dinámico de la app */}
+      <FosiIconSettingsCard />
 
       {/* Apoya este ministerio (Donación manual por Yape) */}
       <DonationCard onPress={() => setDonationModalVisible(true)} />
