@@ -31,8 +31,14 @@ export function FosiIconSettingsCard() {
     autoBackgroundSupported,
     currentDeviceIcon,
     updatingIcon,
+    notificationsEnabled,
+    notificationsSupported,
+    notificationPermissionState,
+    updatingNotifications,
     toggleDynamicIcon,
     applyManualIcon,
+    toggleFosiNotifications,
+    sendTestFosiNudge,
   } = useMascot();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -41,9 +47,13 @@ export function FosiIconSettingsCard() {
     type: 'success' | 'info' | 'error';
     text: string;
   } | null>(null);
+  const [sendingTest, setSendingTest] = useState(false);
 
   const isIos = Platform.OS === 'ios';
   const isAndroid = Platform.OS === 'android';
+
+  const notificationsSwitchOn =
+    notificationsEnabled && notificationPermissionState === 'granted';
 
   async function handleToggleAndroidDynamic(nextValue: boolean) {
     setFeedback(null);
@@ -51,7 +61,7 @@ export function FosiIconSettingsCard() {
     setFeedback({
       type: nextValue ? 'success' : 'info',
       text: nextValue
-        ? `${MASCOT_NAME} cambiará el ícono automáticamente a lo largo del día. El cambio se aplica al volver a tu pantalla de inicio.`
+        ? `${MASCOT_NAME} cambiará el ícono automáticamente a lo largo del día al volver a tu pantalla de inicio.`
         : `Ícono dinámico desactivado. ${MASCOT_NAME} volverá al ícono de Mañana al salir de la app.`,
     });
   }
@@ -72,17 +82,75 @@ export function FosiIconSettingsCard() {
       type: 'success',
       text: isIos
         ? `Ícono actualizado a ${MASCOT_NAME} (${targetMeta.label}).`
-        : `${MASCOT_NAME} (${targetMeta.label}) se aplicará en cuanto vuelvas a la pantalla de inicio.`,
+        : `${MASCOT_NAME} (${targetMeta.label}) se aplicará al volver a tu pantalla de inicio.`,
     });
+  }
+
+  async function handleToggleNotifications(nextValue: boolean) {
+    setFeedback(null);
+    const res = await toggleFosiNotifications(nextValue);
+    if (!nextValue) {
+      setFeedback({
+        type: 'info',
+        text: `Avisos de ${MASCOT_NAME} desactivados.`,
+      });
+      return;
+    }
+
+    if (!res.ok) {
+      setFeedback({
+        type: 'error',
+        text:
+          res.error ??
+          'Permite las notificaciones en los ajustes de tu dispositivo para activar los avisos de Fósi.',
+      });
+      return;
+    }
+
+    setFeedback({
+      type: 'success',
+      text: `${MASCOT_NAME} te avisará a las 13:00, 18:00 y 21:00 únicamente si aún no registras lectura ese día.`,
+    });
+  }
+
+  async function handleSendTestNudge() {
+    setFeedback(null);
+    setSendingTest(true);
+    try {
+      const res = await sendTestFosiNudge();
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: res.error ?? 'No se pudo enviar el aviso de prueba.',
+        });
+        return;
+      }
+      setFeedback({
+        type: 'success',
+        text: `¡Aviso de prueba de ${MASCOT_NAME} enviado! Llegará en 2 segundos.`,
+      });
+    } finally {
+      setSendingTest(false);
+    }
   }
 
   const subtitleText = autoBackgroundSupported
     ? dynamicIconEnabled
-      ? `Automático activo · Hoy: ${moodMeta.shortLabel}`
+      ? `Ícono automático · Hoy: ${moodMeta.shortLabel}`
       : 'Ícono fijo (Mañana)'
     : isIos && iconSupported
       ? `Manual en iOS · Estado actual: ${moodMeta.shortLabel}`
       : `Estado actual: ${moodMeta.label}`;
+
+  const notificationSubtitle = !notificationsSupported
+    ? 'Disponible en Android e iOS'
+    : notificationsSwitchOn
+      ? 'Activos (13:00 · 18:00 · 21:00) si aún no lees'
+      : notificationPermissionState === 'denied'
+        ? 'Permiso denegado en Ajustes del teléfono'
+        : notificationsEnabled
+          ? 'Toca para activar permisos de notificación'
+          : 'Desactivados';
 
   return (
     <View style={styles.card}>
@@ -90,7 +158,7 @@ export function FosiIconSettingsCard() {
         <View style={styles.titleRow}>
           <FosiMascot mood={mood} size={44} framed animated />
           <View style={styles.titleTextGroup}>
-            <Text style={styles.cardTitle}>{MASCOT_NAME} · Ícono de la app</Text>
+            <Text style={styles.cardTitle}>{MASCOT_NAME} · Ícono y avisos</Text>
             <Text style={styles.subtitle}>{subtitleText}</Text>
           </View>
         </View>
@@ -160,7 +228,46 @@ export function FosiIconSettingsCard() {
         })}
       </ScrollView>
 
-      {/* Control específico por plataforma (solo en iOS nativo) */}
+      {/* Control de notificaciones progresivas de Fósi (Android e iOS) */}
+      {notificationsSupported ? (
+        <View style={styles.notifySection}>
+          <View style={styles.notifyRow}>
+            <View style={styles.notifyIconWrap}>
+              <Ionicons name="flame-outline" size={18} color={colors.accentText} />
+            </View>
+            <View style={styles.notifyTextGroup}>
+              <Text style={styles.notifyTitle}>Avisos de {MASCOT_NAME}</Text>
+              <Text style={styles.notifySubtitle}>{notificationSubtitle}</Text>
+            </View>
+            <Switch
+              value={notificationsSwitchOn}
+              onValueChange={(val) => void handleToggleNotifications(val)}
+              disabled={updatingNotifications || sendingTest}
+              trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
+              thumbColor={notificationsSwitchOn ? colors.primaryText : colors.switchThumbInactive}
+            />
+          </View>
+
+          {notificationsSwitchOn ? (
+            <Pressable
+              style={[styles.testBtn, (sendingTest || updatingNotifications) && styles.btnDisabled]}
+              onPress={() => void handleSendTestNudge()}
+              disabled={sendingTest || updatingNotifications}
+            >
+              {sendingTest ? (
+                <ActivityIndicator size="small" color={colors.primaryText} />
+              ) : (
+                <>
+                  <Ionicons name="paper-plane-outline" size={14} color={colors.primaryText} />
+                  <Text style={styles.testBtnText}>Probar aviso de {MASCOT_NAME}</Text>
+                </>
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* Control de ícono manual en iOS nativo */}
       {isIos && iconSupported ? (
         <Pressable
           style={[styles.iosApplyBtn, updatingIcon && styles.btnDisabled]}
@@ -333,6 +440,60 @@ function createStyles(colors: ThemeColors) {
       fontSize: 10,
       fontWeight: '700',
       color: colors.accentText,
+    },
+    notifySection: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: 12,
+      gap: 10,
+    },
+    notifyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    notifyIconWrap: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: colors.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    notifyTextGroup: {
+      flex: 1,
+      gap: 2,
+    },
+    notifyTitle: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    notifySubtitle: {
+      fontFamily: Fonts.bodyMedium,
+      fontSize: 12,
+      color: colors.textSecondary,
+      lineHeight: 16,
+    },
+    testBtn: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingHorizontal: 13,
+      paddingVertical: 9,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+    },
+    testBtnText: {
+      fontFamily: Fonts.bodyBold,
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: colors.primaryText,
     },
     iosApplyBtn: {
       flexDirection: 'row',

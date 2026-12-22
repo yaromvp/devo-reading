@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { parseReminderTime } from '@reading-devo/shared';
 
 export const DAILY_REMINDER_CHANNEL_ID = 'daily-devotional-reminder';
+export const FOSI_REMINDER_CHANNEL_ID = 'fosi-reading-nudges';
 const DAILY_REMINDER_KIND = 'daily_reading_reminder';
 
 export type ReminderPermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
@@ -48,6 +49,13 @@ export async function configureNotificationRuntime(): Promise<void> {
         description: 'Avisos locales diarios para tu tiempo de lectura bíblica y oración.',
         importance: Notifications.AndroidImportance.DEFAULT,
         lightColor: '#2C4A3E',
+        sound: 'default',
+      });
+      await Notifications.setNotificationChannelAsync(FOSI_REMINDER_CHANNEL_ID, {
+        name: 'Avisos de Fósi',
+        description: 'Recordatorios progresivos de Fósi (13:00, 18:00 y 21:00) si aún no registras lectura.',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        lightColor: '#F59E0B',
         sound: 'default',
       });
     } catch (err) {

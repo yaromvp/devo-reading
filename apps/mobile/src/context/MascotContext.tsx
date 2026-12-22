@@ -11,6 +11,7 @@ import {
 import { AppState } from 'react-native';
 import {
   applyPendingDailyLogMutations,
+  calculateActiveStreakStatus,
   getLocalDateString,
   getMascotMoodMeta,
   getNextMascotTransitionDate,
@@ -25,6 +26,15 @@ import {
   subscribeDailyLogsCacheChanged,
 } from '@/offline/offlineCache';
 import { readOfflineQueue } from '@/offline/offlineQueue';
+import { fetchUserReadingDatesForStreak } from '@/services/calendarService';
+import {
+  getFosiNotificationRuntimeInfo,
+  getFosiNotificationsEnabled,
+  reconcileFosiNotifications,
+  sendTestFosiNotification,
+  setFosiNotificationsEnabled,
+  type FosiNotificationSyncResult,
+} from '@/services/fosiNotificationService';
 import {
   applyManualMascotIcon,
   getDynamicIconEnabled,
@@ -32,12 +42,14 @@ import {
   setDynamicIconEnabled,
   syncMascotIconWithDevice,
 } from '@/services/mascotIconService';
+import type { ReminderPermissionState } from '@/services/notificationService';
 import { fetchDailyLogsByDate } from '@/services/readingService';
 
 interface MascotContextValue {
   mood: MascotMood;
   moodMeta: MascotMoodMeta;
   hasReadToday: boolean;
+  currentStreak: number;
   initialized: boolean;
   todayIso: string;
   dynamicIconEnabled: boolean;
@@ -45,9 +57,15 @@ interface MascotContextValue {
   autoBackgroundSupported: boolean;
   currentDeviceIcon: MascotMood | null;
   updatingIcon: boolean;
+  notificationsEnabled: boolean;
+  notificationsSupported: boolean;
+  notificationPermissionState: ReminderPermissionState;
+  updatingNotifications: boolean;
   refreshMascot: (options?: { remote?: boolean }) => Promise<void>;
   toggleDynamicIcon: (enabled: boolean) => Promise<void>;
   applyManualIcon: (targetMood: MascotMood) => Promise<{ ok: boolean; error: string | null }>;
+  toggleFosiNotifications: (enabled: boolean) => Promise<FosiNotificationSyncResult>;
+  sendTestFosiNudge: () => Promise<FosiNotificationSyncResult>;
 }
 
 const MascotContext = createContext<MascotContextValue | undefined>(undefined);
@@ -59,13 +77,21 @@ export function MascotProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [todayIso, setTodayIso] = useState<string>(() => getLocalDateString());
   const [hasReadToday, setHasReadToday] = useState(false);
+  const [currentStreak, setCurrentStreak] = useState(0);
   const [initialized, setInitialized] = useState(false);
+
   const [dynamicIconEnabled, setDynamicIconEnabledState] = useState(true);
   const [prefLoaded, setPrefLoaded] = useState(false);
   const [iconSupported, setIconSupported] = useState(false);
   const [autoBackgroundSupported, setAutoBackgroundSupported] = useState(false);
   const [currentDeviceIcon, setCurrentDeviceIcon] = useState<MascotMood | null>(null);
   const [updatingIcon, setUpdatingIcon] = useState(false);
+
+  const [notificationsEnabled, setNotificationsEnabledState] = useState(true);
+  const [notificationsSupported, setNotificationsSupported] = useState(false);
+  const [notificationPermissionState, setNotificationPermissionState] =
+    useState<ReminderPermissionState>('undetermined');
+  const [updatingNotifications, setUpdatingNotifications] = useState(false);
 
   const checkSeqRef = useRef(0);
 
@@ -76,22 +102,35 @@ export function MascotProvider({ children }: { children: ReactNode }) {
   const moodMeta = useMemo(() => getMascotMoodMeta(mood), [mood]);
 
   const refreshRuntimeInfo = useCallback(async () => {
-    const info = await getMascotIconRuntimeInfo();
-    setIconSupported(info.supported);
-    setAutoBackgroundSupported(info.autoBackgroundSupported);
-    setCurrentDeviceIcon(info.currentDeviceIcon);
+    const [iconRuntime, notifRuntime] = await Promise.all([
+      getMascotIconRuntimeInfo(),
+      getFosiNotificationRuntimeInfo(),
+    ]);
+    setIconSupported(iconRuntime.supported);
+    setAutoBackgroundSupported(iconRuntime.autoBackgroundSupported);
+    setCurrentDeviceIcon(iconRuntime.currentDeviceIcon);
+    setNotificationsSupported(notifRuntime.supported);
+    setNotificationPermissionState(notifRuntime.permissionState);
   }, []);
 
-  // Cargar preferencia de ícono dinámico y capacidades nativas al montar
+  // Cargar preferencias y capacidades nativas al montar
   useEffect(() => {
     let active = true;
-    Promise.all([getDynamicIconEnabled(), getMascotIconRuntimeInfo()])
-      .then(([enabled, runtime]) => {
+    Promise.all([
+      getDynamicIconEnabled(),
+      getMascotIconRuntimeInfo(),
+      getFosiNotificationsEnabled(),
+      getFosiNotificationRuntimeInfo(),
+    ])
+      .then(([iconEnabled, iconRuntime, notifEnabled, notifRuntime]) => {
         if (!active) return;
-        setDynamicIconEnabledState(enabled);
-        setIconSupported(runtime.supported);
-        setAutoBackgroundSupported(runtime.autoBackgroundSupported);
-        setCurrentDeviceIcon(runtime.currentDeviceIcon);
+        setDynamicIconEnabledState(iconEnabled);
+        setIconSupported(iconRuntime.supported);
+        setAutoBackgroundSupported(iconRuntime.autoBackgroundSupported);
+        setCurrentDeviceIcon(iconRuntime.currentDeviceIcon);
+        setNotificationsEnabledState(notifEnabled);
+        setNotificationsSupported(notifRuntime.supported);
+        setNotificationPermissionState(notifRuntime.permissionState);
         setPrefLoaded(true);
       })
       .catch(() => {
@@ -103,14 +142,22 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const readLocalTodayStatus = useCallback(async (uid: string, dateIso: string): Promise<boolean> => {
-    const [cached, queue] = await Promise.all([
-      readCachedDailyLogs(uid),
-      readOfflineQueue(uid),
-    ]);
-    const overlaid = applyPendingDailyLogMutations(cached, queue, uid);
-    return hasReadingForDate(overlaid, dateIso);
-  }, []);
+  const readLocalReadingState = useCallback(
+    async (uid: string, dateIso: string): Promise<{ hasRead: boolean; streak: number }> => {
+      const [cached, queue] = await Promise.all([
+        readCachedDailyLogs(uid),
+        readOfflineQueue(uid),
+      ]);
+      const overlaid = applyPendingDailyLogMutations(cached, queue, uid);
+      const hasRead = hasReadingForDate(overlaid, dateIso);
+      const streakStatus = calculateActiveStreakStatus(
+        overlaid.map((row) => row.log_date),
+        dateIso
+      );
+      return { hasRead, streak: streakStatus.currentStreak };
+    },
+    []
+  );
 
   const refreshMascot = useCallback(
     async (options?: { remote?: boolean }) => {
@@ -121,6 +168,7 @@ export function MascotProvider({ children }: { children: ReactNode }) {
 
       if (!userId) {
         setHasReadToday(false);
+        setCurrentStreak(0);
         setInitialized(true);
         return;
       }
@@ -129,9 +177,10 @@ export function MascotProvider({ children }: { children: ReactNode }) {
 
       // 1. Lectura inmediata desde caché local + cola offline (0 latencia)
       try {
-        const localHasRead = await readLocalTodayStatus(userId, freshToday);
+        const localState = await readLocalReadingState(userId, freshToday);
         if (seq !== checkSeqRef.current) return;
-        setHasReadToday(localHasRead);
+        setHasReadToday(localState.hasRead);
+        setCurrentStreak(localState.streak);
         setInitialized(true);
       } catch {
         if (seq === checkSeqRef.current) setInitialized(true);
@@ -140,17 +189,28 @@ export function MascotProvider({ children }: { children: ReactNode }) {
       // 2. Reconciliación remota opcional (arranque / retorno a primer plano)
       if (options?.remote) {
         try {
-          const remoteRes = await fetchDailyLogsByDate(userId, freshToday);
+          const [todayRes, streakRes] = await Promise.allSettled([
+            fetchDailyLogsByDate(userId, freshToday),
+            fetchUserReadingDatesForStreak(userId),
+          ]);
           if (seq !== checkSeqRef.current) return;
-          if (!remoteRes.error) {
-            setHasReadToday(hasReadingForDate(remoteRes.data, freshToday));
+
+          if (todayRes.status === 'fulfilled' && !todayRes.value.error) {
+            setHasReadToday(hasReadingForDate(todayRes.value.data, freshToday));
+          }
+          if (streakRes.status === 'fulfilled' && !streakRes.value.error) {
+            const streakStatus = calculateActiveStreakStatus(
+              streakRes.value.dates,
+              freshToday
+            );
+            setCurrentStreak(streakStatus.currentStreak);
           }
         } catch {
           // Mantener último estado local
         }
       }
     },
-    [readLocalTodayStatus, userId]
+    [readLocalReadingState, userId]
   );
 
   // Reconciliar al iniciar sesión o cambiar de usuario
@@ -221,6 +281,38 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     };
   }, [dynamicIconEnabled, hasReadToday, mood, prefLoaded, todayIso, userId]);
 
+  // Reconciliar silenciosamente las notificaciones locales deslizantes de Fósi (sin pedir permisos automáticamente)
+  useEffect(() => {
+    if (!prefLoaded || !initialized) return;
+    let active = true;
+
+    const shouldSchedule = Boolean(userId) && notificationsEnabled;
+
+    reconcileFosiNotifications({
+      enabled: shouldSchedule,
+      hasReadToday: Boolean(userId) && hasReadToday,
+      currentStreak: Boolean(userId) ? currentStreak : 0,
+      promptForPermission: false,
+    })
+      .then((result) => {
+        if (!active) return;
+        setNotificationPermissionState(result.permissionState);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [
+    currentStreak,
+    hasReadToday,
+    initialized,
+    notificationsEnabled,
+    prefLoaded,
+    todayIso,
+    userId,
+  ]);
+
   const toggleDynamicIcon = useCallback(
     async (enabled: boolean) => {
       setUpdatingIcon(true);
@@ -258,11 +350,45 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const toggleFosiNotifications = useCallback(
+    async (enabled: boolean): Promise<FosiNotificationSyncResult> => {
+      setUpdatingNotifications(true);
+      try {
+        await setFosiNotificationsEnabled(enabled);
+        setNotificationsEnabledState(enabled);
+
+        const result = await reconcileFosiNotifications({
+          enabled: Boolean(userId) && enabled,
+          hasReadToday: Boolean(userId) && hasReadToday,
+          currentStreak: Boolean(userId) ? currentStreak : 0,
+          promptForPermission: enabled,
+        });
+        setNotificationPermissionState(result.permissionState);
+        return result;
+      } finally {
+        setUpdatingNotifications(false);
+      }
+    },
+    [currentStreak, hasReadToday, userId]
+  );
+
+  const sendTestFosiNudge = useCallback(async (): Promise<FosiNotificationSyncResult> => {
+    setUpdatingNotifications(true);
+    try {
+      const result = await sendTestFosiNotification(mood, currentStreak);
+      setNotificationPermissionState(result.permissionState);
+      return result;
+    } finally {
+      setUpdatingNotifications(false);
+    }
+  }, [currentStreak, mood]);
+
   const value = useMemo<MascotContextValue>(
     () => ({
       mood,
       moodMeta,
       hasReadToday,
+      currentStreak,
       initialized,
       todayIso,
       dynamicIconEnabled,
@@ -270,24 +396,37 @@ export function MascotProvider({ children }: { children: ReactNode }) {
       autoBackgroundSupported,
       currentDeviceIcon,
       updatingIcon,
+      notificationsEnabled,
+      notificationsSupported,
+      notificationPermissionState,
+      updatingNotifications,
       refreshMascot,
       toggleDynamicIcon,
       applyManualIcon,
+      toggleFosiNotifications,
+      sendTestFosiNudge,
     }),
     [
       applyManualIcon,
       autoBackgroundSupported,
       currentDeviceIcon,
+      currentStreak,
       dynamicIconEnabled,
       hasReadToday,
       iconSupported,
       initialized,
       mood,
       moodMeta,
+      notificationPermissionState,
+      notificationsEnabled,
+      notificationsSupported,
       refreshMascot,
+      sendTestFosiNudge,
       todayIso,
       toggleDynamicIcon,
+      toggleFosiNotifications,
       updatingIcon,
+      updatingNotifications,
     ]
   );
 
