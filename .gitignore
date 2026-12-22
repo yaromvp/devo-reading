@@ -34,3 +34,8 @@ npm-debug.log*
 
 # Supabase local
 supabase/.temp/
+
+# Local docs & reference materials
+reading_plans/
+docs/MOBILE_DISTRIBUTION.md
+docs/STITCH_UI_PROMPTS.md
