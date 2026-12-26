@@ -14,6 +14,7 @@
     "mobile:build:apk": "npm run build:android:apk --workspace=@reading-devo/mobile",
     "mobile:build:ios": "npm run build:ios:testflight --workspace=@reading-devo/mobile",
     "mobile:submit:ios": "npm run submit:ios:testflight --workspace=@reading-devo/mobile",
+    "mobile:build:web": "npm run build:web --workspace=@reading-devo/mobile",
     "admin": "npm run dev --workspace=@reading-devo/admin",
     "admin:build": "npm run build --workspace=@reading-devo/admin",
     "test": "npm run test --workspaces --if-present",

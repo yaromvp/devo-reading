@@ -100,6 +100,7 @@ Reading Devo/
 | `npm run test` | Ejecuta las pruebas unitarias (`shared`, `admin`, `mobile`) |
 | `npm run mobile:build:apk` | Genera instalador Android `.apk` vía EAS (`preview`) |
 | `npm run mobile:build:ios` / `mobile:submit:ios` | Compila y envía build de iOS a TestFlight vía EAS |
+| `npm run mobile:build:web` | Exporta la app de Lumbrera para despliegue web (`apps/mobile/dist`) |
 | `node docs/manual/generate-pdf.mjs` | Regenera `docs/manual/Manual_Usuario_Lumbrera.pdf` desde el HTML |
 
 ---
@@ -109,5 +110,6 @@ Reading Devo/
 - **Manual de Usuario (PDF listo para compartir):** [`docs/manual/Manual_Usuario_Lumbrera.pdf`](docs/manual/Manual_Usuario_Lumbrera.pdf)
 - **Manual de Usuario interactivo (HTML):** [`docs/manual/manual-usuario.html`](docs/manual/manual-usuario.html)
 - **Guía de migraciones Supabase:** [`supabase/README.md`](supabase/README.md)
+- **Despliegue Web en Vercel (Admin + App):** [`docs/VERCEL_DEPLOYMENT.md`](docs/VERCEL_DEPLOYMENT.md)
 - **Distribución móvil (APK / TestFlight):** [`docs/MOBILE_DISTRIBUTION.md`](docs/MOBILE_DISTRIBUTION.md)
 - **Arquitectura y Roadmap:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md)
