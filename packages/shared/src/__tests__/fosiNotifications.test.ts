@@ -129,4 +129,13 @@ describe('fosiNotifications rolling planner', () => {
     const testCopy = buildFosiTestNotificationCopy('completed', 3, now);
     assert.ok(testCopy.title.includes('Fósi'));
   });
+
+  it('returns an empty plan instead of throwing when given an invalid Date', () => {
+    const plan = buildFosiNotificationPlan({
+      now: new Date('invalid'),
+      hasReadToday: false,
+      currentStreak: 3,
+    });
+    assert.deepEqual(plan, []);
+  });
 });

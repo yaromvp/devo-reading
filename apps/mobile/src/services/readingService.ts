@@ -26,6 +26,7 @@ import {
   removeCachedDevotionalNote,
 } from '../offline/offlineCache';
 import { enqueueOfflineMutation, readOfflineQueue } from '../offline/offlineQueue';
+import { waitForActiveUserSync } from '../offline/syncEngine';
 import { generateUuidV4 } from '../offline/uuid';
 
 export const SUGGESTED_SOAP_TAGS = [
@@ -123,6 +124,7 @@ export async function fetchDailyLogsByDate(
   }
 
   try {
+    await waitForActiveUserSync(userId);
     const { data, error } = await supabase
       .from('daily_logs')
       .select('*')
@@ -139,11 +141,11 @@ export async function fetchDailyLogsByDate(
     }
 
     const remoteLogs = data ?? [];
-    await mergeCachedDailyLogs(userId, remoteLogs, { startDate: logDate, endDate: logDate });
     const latestQueue = await readOfflineQueue(userId);
     const overlaid = applyPendingDailyLogMutations(remoteLogs, latestQueue, userId).filter(
       (item) => item.log_date === logDate
     );
+    await mergeCachedDailyLogs(userId, overlaid, { startDate: logDate, endDate: logDate });
     return { data: overlaid, error: null, fromCache: false };
   } catch (err) {
     if (isLikelyNetworkError(err)) {
@@ -956,13 +958,11 @@ export async function fetchChapterVerseCoverage(
   try {
     const { data, error } = await supabase
       .from('daily_logs')
-      .select('book_code, chapter, start_verse, end_verse')
+      .select('*')
       .eq('user_id', userId)
       .eq('book_code', bookCode)
       .eq('chapter', chapter)
-      .returns<
-        Array<Pick<DailyLog, 'book_code' | 'chapter' | 'start_verse' | 'end_verse'>>
-      >();
+      .returns<DailyLog[]>();
 
     if (error) {
       if (isLikelyNetworkError(error)) {
@@ -971,8 +971,13 @@ export async function fetchChapterVerseCoverage(
       return { coverage: null, error: error.message };
     }
 
+    const latestQueue = await readOfflineQueue(userId);
+    const overlaid = applyPendingDailyLogMutations(data ?? [], latestQueue, userId).filter(
+      (row) => row.book_code === bookCode && row.chapter === chapter
+    );
+
     return {
-      coverage: evaluateChapterVerseCoverage(bookCode, chapter, data ?? []),
+      coverage: evaluateChapterVerseCoverage(bookCode, chapter, overlaid),
       error: null,
     };
   } catch (err) {

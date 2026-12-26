@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -43,7 +44,7 @@ export default function PlanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
 
@@ -57,6 +58,16 @@ export default function PlanDetailScreen() {
   const [busyAction, setBusyAction] = useState(false);
   const [feedback, setFeedback] = useState<DetailFeedback | null>(null);
   const hasLoadedOnceRef = useRef(false);
+  const loadedPlanIdRef = useRef<string>('');
+  const requestSeqRef = useRef(0);
+
+  const handleGoBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/plans');
+    }
+  }, [router]);
 
   const loadDetail = useCallback(async () => {
     if (!planId) {
@@ -64,6 +75,12 @@ export default function PlanDetailScreen() {
       return;
     }
 
+    if (loadedPlanIdRef.current !== planId) {
+      hasLoadedOnceRef.current = false;
+      loadedPlanIdRef.current = planId;
+    }
+
+    const seq = ++requestSeqRef.current;
     if (!hasLoadedOnceRef.current) {
       setLoading(true);
     }
@@ -74,6 +91,7 @@ export default function PlanDetailScreen() {
           ? fetchUserEnrollmentForPlan(userId, planId)
           : Promise.resolve({ data: null, error: null }),
       ]);
+      if (seq !== requestSeqRef.current) return;
 
       if (detailRes.error || !detailRes.data) {
         setFeedback({
@@ -94,6 +112,7 @@ export default function PlanDetailScreen() {
             detailRes.data,
             enrollmentRes.data
           );
+          if (seq !== requestSeqRef.current) return;
           if (!completedRes.error) {
             setCompletedDayNumbers(completedRes.data);
           } else {
@@ -104,8 +123,10 @@ export default function PlanDetailScreen() {
         }
       }
     } finally {
-      hasLoadedOnceRef.current = true;
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        hasLoadedOnceRef.current = true;
+        setLoading(false);
+      }
     }
   }, [planId, userId]);
 
@@ -247,7 +268,7 @@ export default function PlanDetailScreen() {
 
   function handleGoToToday() {
     if (!plan) return;
-    router.replace({ pathname: '/today', params: { mode: 'plan', planId: plan.id } });
+    router.navigate({ pathname: '/today', params: { mode: 'plan', planId: plan.id } });
   }
 
   const isCompleted = Boolean(enrollment?.completed_at);
@@ -425,7 +446,7 @@ export default function PlanDetailScreen() {
         <Text style={styles.loadingText}>
           {feedback?.text ?? 'No se encontró la información de este plan.'}
         </Text>
-        <Pressable style={styles.primaryBtn} onPress={() => router.back()}>
+        <Pressable style={styles.primaryBtn} onPress={handleGoBack}>
           <Text style={styles.primaryBtnText}>Volver al catálogo</Text>
         </Pressable>
       </View>
@@ -433,8 +454,10 @@ export default function PlanDetailScreen() {
   }
 
   return (
-    <FlatList
-      style={styles.container}
+    <>
+      <StatusBar style="light" />
+      <FlatList
+        style={styles.container}
       contentContainerStyle={styles.content}
       data={plan.plan_days}
       keyExtractor={(item) => item.id}
@@ -455,7 +478,7 @@ export default function PlanDetailScreen() {
             <View style={[styles.heroTopBar, { top: insets.top + 10 }]}>
               <Pressable
                 style={styles.floatingCircleBtn}
-                onPress={() => router.back()}
+                onPress={handleGoBack}
                 accessibilityRole="button"
                 accessibilityLabel="Volver"
               >
@@ -649,6 +672,7 @@ export default function PlanDetailScreen() {
         </View>
       }
     />
+    </>
   );
 }
 
@@ -721,7 +745,7 @@ function createStyles(colors: ThemeColors) {
     },
     heroCategoryPill: {
       alignSelf: 'flex-start',
-      backgroundColor: '#FEF3C7',
+      backgroundColor: colors.accentSoft,
       borderRadius: 999,
       paddingHorizontal: 11,
       paddingVertical: 4,
@@ -730,7 +754,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: Fonts.bodyBold,
       fontSize: 11.5,
       fontWeight: '700',
-      color: '#92400E',
+      color: colors.accentText,
     },
     heroTitle: {
       fontFamily: Fonts.headingBold,

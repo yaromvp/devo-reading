@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabase';
 import { fetchAllSupabasePages, type SupabasePageError } from '../lib/supabasePagination';
 import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
 import {
+  clearCachedActivePlans,
   mergeCachedDailyLogs,
   readCachedActivePlans,
   readCachedDailyLogs,
@@ -298,6 +299,7 @@ export async function enrollInPlan(
           .select('*, reading_plans(*)')
           .single<UserReadingPlanWithPlan>();
 
+        if (!error) await clearCachedActivePlans(userId);
         return { data: data ?? null, error: error?.message ?? null };
       }
 
@@ -310,6 +312,7 @@ export async function enrollInPlan(
           .select('*, reading_plans(*)')
           .single<UserReadingPlanWithPlan>();
 
+        if (!error) await clearCachedActivePlans(userId);
         return { data: data ?? null, error: error?.message ?? null };
       }
 
@@ -352,6 +355,7 @@ export async function enrollInPlan(
       .select('*, reading_plans(*)')
       .single<UserReadingPlanWithPlan>();
 
+    if (!error) await clearCachedActivePlans(userId);
     return { data: data ?? null, error: error?.message ?? null };
   } catch (err) {
     return {
@@ -375,6 +379,7 @@ export async function setPlanActiveState(
       .select('*')
       .single<UserReadingPlan>();
 
+    if (!error) await clearCachedActivePlans(userId);
     return { data: data ?? null, error: error?.message ?? null };
   } catch (err) {
     return {
@@ -402,6 +407,7 @@ export async function restartUserPlan(
       .select('*')
       .single<UserReadingPlan>();
 
+    if (!error) await clearCachedActivePlans(userId);
     return { data: data ?? null, error: error?.message ?? null };
   } catch (err) {
     return {
@@ -422,6 +428,7 @@ export async function leaveUserPlan(
       .eq('id', enrollmentId)
       .eq('user_id', userId);
 
+    if (!error) await clearCachedActivePlans(userId);
     return { error: error?.message ?? null };
   } catch (err) {
     return {
@@ -652,51 +659,46 @@ export async function fetchActivePlansWithCurrentDay(userId: string): Promise<{
         return state;
       }
 
-      const progress = await computePlanProgressFromLogs(
+      // Avanzar estrictamente hacia adelante (`day_number > current_day`) para no revertir
+      // progreso cuando `reschedulePlanWithGrace` adelanta `started_at`.
+      const advanced = await advancePlanEnrollmentFromCompletedDay({
         userId,
-        state.plan.id,
-        state.enrollment.started_at
-      );
+        enrollment: state.enrollment,
+        planId: state.plan.id,
+        planTotalDays: state.plan.total_days,
+      });
 
-      if (progress.error) {
+      if (advanced.error) {
         return state;
       }
 
-      if (
-        !progress.firstIncompleteDay &&
-        progress.completedDayNumbers.length >= state.plan.total_days
-      ) {
-        const { error: completeError } = await supabase
-          .from('user_reading_plans')
-          .update({
-            completed_at: new Date().toISOString(),
-            is_active: false,
-          })
-          .eq('id', state.enrollment.id)
-          .eq('user_id', userId);
-
-        return completeError ? state : null;
+      if (advanced.completedPlan) {
+        return null;
       }
 
+      const updatedEnrollment = advanced.updatedEnrollment;
       if (
-        !progress.firstIncompleteDay ||
-        progress.firstIncompleteDay.day_number === state.enrollment.current_day
+        !updatedEnrollment ||
+        !advanced.advancedToDay ||
+        advanced.advancedToDay === state.enrollment.current_day
       ) {
         return state;
       }
+      const { data: nextDayRow, error: nextDayError } = await supabase
+        .from('plan_days')
+        .select('*, plan_portions(*)')
+        .eq('plan_id', state.plan.id)
+        .eq('day_number', advanced.advancedToDay)
+        .maybeSingle<PlanDayWithPortions>();
 
-      const nextDay = progress.firstIncompleteDay;
-      const { data: updatedEnrollment, error: updateError } = await supabase
-        .from('user_reading_plans')
-        .update({ current_day: nextDay.day_number })
-        .eq('id', state.enrollment.id)
-        .eq('user_id', userId)
-        .select('*')
-        .single<UserReadingPlan>();
-
-      if (updateError || !updatedEnrollment) {
+      if (nextDayError || !nextDayRow) {
         return state;
       }
+
+      const nextDay: PlanDayWithPortions = {
+        ...nextDayRow,
+        plan_portions: sortPlanPortions(nextDayRow.plan_portions ?? []),
+      };
 
       const nextPortionIds = nextDay.plan_portions.map((portion) => portion.id);
       const nextCompletedByKey: Record<string, DailyLog> = {};
@@ -1430,6 +1432,7 @@ export async function revertPlanDayAdvance(params: {
       .eq('id', params.enrollmentId)
       .eq('user_id', params.userId);
 
+    if (!updateError) await clearCachedActivePlans(params.userId);
     return { error: updateError?.message ?? null };
   } catch (err) {
     return {
@@ -1461,6 +1464,7 @@ export async function reschedulePlanWithGrace(params: {
       .select('*')
       .single<UserReadingPlan>();
 
+    if (!error) await clearCachedActivePlans(params.userId);
     return { data: data ?? null, error: error?.message ?? null };
   } catch (err) {
     return {
@@ -1601,11 +1605,32 @@ export async function completeGraceCatchUpDay(params: {
 }): Promise<{
   logsAdded: DailyLog[];
   lastResult: CompletePlanChapterResult | null;
+  queuedOffline?: boolean;
   error: string | null;
 }> {
   try {
     const allItems = expandPlanPortionChapters(params.dayData.plan_portions);
     const completedSet = new Set<string>(params.completedKeysBefore);
+
+    // Consultar registros existentes para evitar duplicados por doble toque o estado desactualizado
+    const portionIds = Array.from(new Set(allItems.map((item) => item.portionId)));
+    if (portionIds.length > 0 && getGlobalOnlineState()) {
+      const { data: existingDayLogs } = await supabase
+        .from('daily_logs')
+        .select('plan_portion_id, chapter')
+        .eq('user_id', params.userId)
+        .eq('plan_id', params.plan.id)
+        .eq('is_free_reading', false)
+        .in('plan_portion_id', portionIds)
+        .gte('log_date', params.enrollment.started_at)
+        .returns<Array<{ plan_portion_id: string | null; chapter: number }>>();
+      for (const row of existingDayLogs ?? []) {
+        if (row.plan_portion_id) {
+          completedSet.add(buildPlanChapterKey(row.plan_portion_id, row.chapter));
+        }
+      }
+    }
+
     const remaining = allItems.filter((item) => !completedSet.has(item.key));
 
     if (remaining.length === 0) {
@@ -1703,7 +1728,12 @@ export async function completeGraceCatchUpDay(params: {
       logsAdded.push(lastResult.log);
     }
 
-    return { logsAdded, lastResult, error: lastResult.error };
+    return {
+      logsAdded,
+      lastResult,
+      queuedOffline: lastResult.queuedOffline,
+      error: lastResult.error,
+    };
   } catch (err) {
     return {
       logsAdded: [],

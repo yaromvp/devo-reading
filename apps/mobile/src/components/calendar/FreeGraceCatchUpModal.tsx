@@ -126,12 +126,13 @@ export function FreeGraceCatchUpModal({
   }
 
   return (
-    <Modal
-      visible={visible && isValidPastDate}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
+    <>
+      <Modal
+        visible={visible && isValidPastDate && !bookPickerVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={onClose}
+      >
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
           <View style={styles.headerTitleBlock}>
@@ -250,15 +251,16 @@ export function FreeGraceCatchUpModal({
             onSubmit={handleSubmit}
           />
         </ScrollView>
-
-        <BookPickerModal
-          visible={bookPickerVisible}
-          selectedBookCode={selectedBook.code}
-          onSelect={handleSelectBook}
-          onClose={() => setBookPickerVisible(false)}
-        />
       </SafeAreaView>
     </Modal>
+
+    <BookPickerModal
+      visible={visible && isValidPastDate && bookPickerVisible}
+      selectedBookCode={selectedBook.code}
+      onSelect={handleSelectBook}
+      onClose={() => setBookPickerVisible(false)}
+    />
+    </>
   );
 }
 

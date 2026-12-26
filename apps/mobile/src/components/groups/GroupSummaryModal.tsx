@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -56,12 +56,15 @@ export function GroupSummaryModal({
   const [activeInviteCode, setActiveInviteCode] = useState('');
   const [regenerating, setRegenerating] = useState(false);
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   const loadSummary = useCallback(async (groupId: string) => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const result = await fetchGroupPastoralSummary(groupId);
+      if (seq !== requestSeqRef.current) return;
 
       if (result.error) {
         setError(result.error);
@@ -71,12 +74,17 @@ export function GroupSummaryModal({
 
       setMembers(result.data);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (!visible || !group) return;
+    if (!visible || !group) {
+      requestSeqRef.current += 1;
+      return;
+    }
     setActiveInviteCode(group.inviteCode);
     setFilterMode('all');
     setSelectedMember(null);
@@ -350,7 +358,7 @@ export function GroupSummaryModal({
                     <Text
                       style={[
                         styles.filterPillText,
-                        filterMode === 'follow_up' && styles.filterPillTextActive,
+                        filterMode === 'follow_up' && styles.filterPillAlertTextActive,
                       ]}
                     >
                       Requieren ánimo ({metrics?.inactiveMembersCount ?? 0})
@@ -386,7 +394,7 @@ export function GroupSummaryModal({
                     <Text style={styles.emptyHint}>
                       {filterMode === 'follow_up'
                         ? 'Todos los integrantes han estado activos recientemente.'
-                        : 'Comparte el código de invitación para que puedan unirse desde su perfil.'}
+                        : 'Comparte el código de invitación para que puedan unirse desde Comunidad (+ Unirme).'}
                     </Text>
                   </View>
                 ) : (
@@ -697,6 +705,7 @@ function createStyles(colors: ThemeColors) {
     },
     filterPillText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
     filterPillTextActive: { color: colors.onPrimary },
+    filterPillAlertTextActive: { color: colors.onDanger },
     centerBox: { paddingVertical: 28, alignItems: 'center', gap: 10 },
     mutedText: { fontSize: 14, color: colors.textSecondary },
     errorBox: {

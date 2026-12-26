@@ -165,6 +165,19 @@ export async function uploadUserAvatar(
       return { data: null, error: `No se pudo subir la foto: ${uploadError.message}` };
     }
 
+    // Limpiar avatares previos con otra extensión (p. ej. avatar.jpg al subir avatar.png)
+    try {
+      const { data: existingFiles } = await supabase.storage.from(AVATARS_BUCKET).list(userId);
+      const stalePaths = (existingFiles ?? [])
+        .map((file) => `${userId}/${file.name}`)
+        .filter((filePath) => filePath !== storagePath);
+      if (stalePaths.length > 0) {
+        await supabase.storage.from(AVATARS_BUCKET).remove(stalePaths);
+      }
+    } catch {
+      // Best-effort: no interrumpir actualización del perfil
+    }
+
     const { data: publicUrlData } = supabase.storage
       .from(AVATARS_BUCKET)
       .getPublicUrl(storagePath);

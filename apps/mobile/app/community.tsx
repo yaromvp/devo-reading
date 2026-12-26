@@ -57,9 +57,12 @@ export default function CommunityScreen() {
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    setGroupsRefreshSignal((prev) => prev + 1);
-    await loadEncouragements();
-    setRefreshing(false);
+    try {
+      setGroupsRefreshSignal((prev) => prev + 1);
+      await loadEncouragements();
+    } finally {
+      setRefreshing(false);
+    }
   }, [loadEncouragements]);
 
   return (

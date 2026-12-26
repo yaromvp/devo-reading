@@ -134,7 +134,7 @@ export default function PlansScreen() {
 
   const filteredEnrollments = useMemo(() => {
     if (mineFilter === 'active') {
-      return enrollments.filter((item) => !item.completed_at);
+      return enrollments.filter((item) => item.is_active && !item.completed_at);
     }
     if (mineFilter === 'completed') {
       return enrollments.filter((item) => Boolean(item.completed_at));

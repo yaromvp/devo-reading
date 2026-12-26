@@ -144,7 +144,7 @@ export function CreateGroupModal({
               </View>
               <Text style={styles.successName}>{createdGroup.name}</Text>
               <Text style={styles.successHint}>
-                Comparte este código con los miembros de tu célula o congregación para que se unan desde la pestaña Perfil:
+                Comparte este código con los miembros de tu célula o congregación para que se unan desde Comunidad (+ Unirme):
               </Text>
 
               <View style={styles.codeBox}>

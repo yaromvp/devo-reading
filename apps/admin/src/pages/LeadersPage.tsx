@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatShortDateLabel,
+  normalizeSearchText,
   toLocalDateStringFromIsoOrTimestamp,
   type AdminLeaderRequestItem,
   type AdminManageableUser,
@@ -56,7 +57,10 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
     nextRole: 'user' | 'leader';
   } | null>(null);
 
+  const loadRequestIdRef = useRef(0);
+
   const loadAll = useCallback(async () => {
+    const requestId = ++loadRequestIdRef.current;
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -64,6 +68,7 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
         fetchLeaderRequests(null),
         fetchManageableUsers(null),
       ]);
+      if (loadRequestIdRef.current !== requestId) return;
 
       if (reqRes.error) {
         setErrorMessage(reqRes.error);
@@ -78,7 +83,9 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
       setUsers(usersRes.data);
       onPendingCountChange?.(reqRes.data.filter((item) => item.status === 'pending').length);
     } finally {
-      setLoading(false);
+      if (loadRequestIdRef.current === requestId) {
+        setLoading(false);
+      }
     }
   }, [onPendingCountChange]);
 
@@ -97,12 +104,13 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
   const visibleRequests = requestFilter === 'pending' ? pendingRequests : historyRequests;
 
   const filteredUsers = useMemo(() => {
-    const query = userSearch.trim().toLowerCase();
+    const query = normalizeSearchText(userSearch);
     return users.filter((u) => {
       if (roleFilter !== 'all' && u.role !== roleFilter) return false;
       if (!query) return true;
       return (
-        u.fullName.toLowerCase().includes(query) || u.email.toLowerCase().includes(query)
+        normalizeSearchText(u.fullName).includes(query) ||
+        normalizeSearchText(u.email).includes(query)
       );
     });
   }, [roleFilter, userSearch, users]);
@@ -198,7 +206,9 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
       <div className="grid-3">
         <div className={`card kpi-card ${pendingRequests.length > 0 ? 'kpi-card-alert' : ''}`}>
           <div className="muted">Solicitudes pendientes</div>
-          <div className="stat-value tabular-nums">{loading ? '—' : pendingRequests.length}</div>
+          <div className="stat-value tabular-nums">
+            {loading && requests.length === 0 && users.length === 0 ? '—' : pendingRequests.length}
+          </div>
           <div className="kpi-sub">
             {pendingRequests.length === 0
               ? 'Bandeja al día'
@@ -208,13 +218,17 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
 
         <div className="card kpi-card">
           <div className="muted">Líderes activos</div>
-          <div className="stat-value stat-success tabular-nums">{loading ? '—' : leadersCount}</div>
+          <div className="stat-value stat-success tabular-nums">
+            {loading && requests.length === 0 && users.length === 0 ? '—' : leadersCount}
+          </div>
           <div className="kpi-sub">Pueden crear y supervisar grupos</div>
         </div>
 
         <div className="card kpi-card">
           <div className="muted">Miembros</div>
-          <div className="stat-value tabular-nums">{loading ? '—' : membersCount}</div>
+          <div className="stat-value tabular-nums">
+            {loading && requests.length === 0 && users.length === 0 ? '—' : membersCount}
+          </div>
           <div className="kpi-sub">Usuarios estándar registrados</div>
         </div>
       </div>
@@ -263,8 +277,10 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
           </div>
         </div>
 
-        {loading ? (
-          <p className="muted mt-md">Cargando solicitudes...</p>
+        {loading && requests.length === 0 ? (
+          <p className="muted mt-md" role="status">
+            Cargando solicitudes...
+          </p>
         ) : visibleRequests.length === 0 ? (
           <div
             className={`empty-state ${requestFilter === 'pending' ? 'empty-state-success' : ''}`}
@@ -318,10 +334,17 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
                   <div className="leader-request-footer">
                     {item.status === 'pending' ? (
                       isRejecting ? (
-                        <div className="leader-reject-box">
+                        <form
+                          className="leader-reject-box"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void handleReview(item, 'rejected', rejectNote);
+                          }}
+                        >
                           <input
                             type="text"
                             className="search-input"
+                            aria-label="Motivo opcional del rechazo"
                             placeholder="Motivo opcional del rechazo (visible para el usuario)..."
                             maxLength={300}
                             value={rejectNote}
@@ -330,10 +353,9 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
                             onChange={(e) => setRejectNote(e.target.value)}
                           />
                           <button
-                            type="button"
+                            type="submit"
                             className="btn btn-sm btn-danger"
                             disabled={isBusy}
-                            onClick={() => void handleReview(item, 'rejected', rejectNote)}
                           >
                             {isBusy ? 'Procesando...' : 'Confirmar rechazo'}
                           </button>
@@ -348,7 +370,7 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
                           >
                             Cancelar
                           </button>
-                        </div>
+                        </form>
                       ) : (
                         <div className="row-actions" style={{ inlineSize: '100%' }}>
                           <button
@@ -400,10 +422,11 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
           </div>
         </div>
 
-        <div className="toolbar">
+        <search className="toolbar" aria-label="Buscar y filtrar usuarios y líderes">
           <input
             type="search"
             className="search-input"
+            enterKeyHint="search"
             placeholder="Buscar por nombre o correo..."
             value={userSearch}
             onChange={(e) => setUserSearch(e.target.value)}
@@ -435,10 +458,12 @@ export function LeadersPage({ onPendingCountChange }: LeadersPageProps) {
               Miembros ({membersCount})
             </button>
           </div>
-        </div>
+        </search>
 
-        {loading ? (
-          <p className="muted mt-md">Cargando directorio...</p>
+        {loading && users.length === 0 ? (
+          <p className="muted mt-md" role="status">
+            Cargando directorio...
+          </p>
         ) : filteredUsers.length === 0 ? (
           <div className="empty-state">No se encontraron usuarios con los filtros actuales.</div>
         ) : (

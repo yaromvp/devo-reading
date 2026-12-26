@@ -786,7 +786,7 @@ export default function BibleReaderScreen() {
       chapterData.translationShortName
     );
     router.navigate({
-      pathname: '/(tabs)',
+      pathname: '/today',
       params: {
         prefillSoapBook: currentBook.code,
         prefillSoapChapter: String(chapter),
@@ -805,7 +805,7 @@ export default function BibleReaderScreen() {
       chapterData.translationShortName
     );
     router.navigate({
-      pathname: '/(tabs)/prayers',
+      pathname: '/prayers',
       params: {
         openNew: String(Date.now()),
         prefillPassage: selectedRefLabel,
@@ -1006,7 +1006,13 @@ export default function BibleReaderScreen() {
       >
         <Pressable
           style={styles.iconBtn}
-          onPress={() => router.back()}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/');
+            }
+          }}
           hitSlop={8}
           accessibilityLabel="Volver"
         >
@@ -1147,8 +1153,19 @@ export default function BibleReaderScreen() {
               style={[styles.retryBtn, { backgroundColor: palette.accent }]}
               onPress={() => void loadChapter(bookCode, chapter, translationCode, true)}
             >
-              <Ionicons name="refresh-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.retryBtnText}>Reintentar</Text>
+              <Ionicons
+                name="refresh-outline"
+                size={16}
+                color={preferences.theme === 'dark' ? palette.background : '#FFFFFF'}
+              />
+              <Text
+                style={[
+                  styles.retryBtnText,
+                  preferences.theme === 'dark' ? { color: palette.background } : null,
+                ]}
+              >
+                Reintentar
+              </Text>
             </Pressable>
             <Pressable
               style={[

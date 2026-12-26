@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -82,38 +82,48 @@ function RootNavigator() {
   }, []);
 
   // Abrir "Hoy" al tocar un recordatorio (tanto en segundo plano como en arranque frío)
-  useEffect(() => {
-    if (Platform.OS === 'web' || !session) return;
+  const sessionUserId = session?.user?.id ?? null;
+  const lastHandledNotificationIdRef = useRef<string | null>(null);
 
-    let handled = false;
+  useEffect(() => {
+    if (Platform.OS === 'web' || !sessionUserId) return;
+
+    let cancelled = false;
     Notifications.getLastNotificationResponseAsync()
       .then((lastResponse) => {
-        if (handled || !lastResponse) return;
+        if (cancelled || !lastResponse) return;
+        const notifId = lastResponse.notification.request.identifier;
+        if (lastHandledNotificationIdRef.current === notifId) return;
         const target = lastResponse.notification.request.content.data?.targetRoute;
         if (target === '/today' || target === '/(tabs)') {
-          handled = true;
+          lastHandledNotificationIdRef.current = notifId;
           router.push('/today');
         }
       })
       .catch(() => undefined);
 
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const notifId = response.notification.request.identifier;
       const target = response.notification.request.content.data?.targetRoute;
       if (target === '/today' || target === '/(tabs)') {
+        lastHandledNotificationIdRef.current = notifId;
         router.push('/today');
       }
     });
 
     return () => {
+      cancelled = true;
       sub.remove();
     };
-  }, [router, session]);
+  }, [router, sessionUserId]);
 
   // Reconciliar recordatorio programado con `profiles.daily_reminder_time` cuando carga el perfil
+  const dailyReminderTime = profile?.daily_reminder_time;
+  const hasProfile = Boolean(profile);
   useEffect(() => {
-    if (!session || !profile) return;
-    void reconcileReminderWithProfile(profile.daily_reminder_time);
-  }, [profile?.daily_reminder_time, session]);
+    if (!sessionUserId || !hasProfile) return;
+    void reconcileReminderWithProfile(dailyReminderTime);
+  }, [dailyReminderTime, hasProfile, sessionUserId]);
 
   return (
     <View style={styles.root}>

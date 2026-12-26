@@ -878,7 +878,9 @@ export function parsePlanImportCsv(csvText: string): PlanImportParseResult {
   const colIndex: Partial<Record<keyof typeof CSV_HEADER_MAP | string, number>> = {};
 
   headers.forEach((header, idx) => {
-    const mapped = CSV_HEADER_MAP[header];
+    const mapped = Object.prototype.hasOwnProperty.call(CSV_HEADER_MAP, header)
+      ? CSV_HEADER_MAP[header]
+      : undefined;
     if (mapped && colIndex[mapped] === undefined) {
       colIndex[mapped] = idx;
     }

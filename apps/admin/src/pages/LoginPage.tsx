@@ -187,7 +187,7 @@ export function LoginPage() {
 }
 
 export function UnauthorizedAccessView() {
-  const { profile, user, signOut, refreshProfile } = useAdminAuth();
+  const { profile, user, profileLoading, signOut, refreshProfile } = useAdminAuth();
   const [signingOut, setSigningOut] = useState(false);
 
   async function handleSignOut() {
@@ -222,8 +222,9 @@ export function UnauthorizedAccessView() {
             type="button"
             className="btn btn-secondary"
             onClick={() => void refreshProfile()}
+            disabled={profileLoading || signingOut}
           >
-            Verificar rol de nuevo
+            {profileLoading ? 'Verificando...' : 'Verificar rol de nuevo'}
           </button>
           <button
             type="button"

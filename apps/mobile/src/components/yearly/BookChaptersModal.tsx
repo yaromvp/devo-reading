@@ -428,6 +428,7 @@ export function BookChaptersModal({
                         style={[
                           styles.confirmActionText,
                           action.tone === 'secondary' && styles.confirmSecondaryText,
+                          action.tone === 'danger' && styles.confirmDangerText,
                         ]}
                       >
                         {action.label}
@@ -831,6 +832,9 @@ function createStyles(colors: ThemeColors) {
     },
     confirmSecondaryText: {
       color: colors.primaryText,
+    },
+    confirmDangerText: {
+      color: colors.onDanger,
     },
     legendRow: {
       flexDirection: 'row',

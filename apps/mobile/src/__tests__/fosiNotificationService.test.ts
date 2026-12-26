@@ -232,4 +232,35 @@ describe('fosiNotificationService', () => {
     assert.equal(fake.scheduled.length, 1);
     assert.equal(fake.scheduled[0].identifier, 'daily-fixed-1');
   });
+
+  it('reschedules if stored fireAtMs differs (e.g. timezone shift)', async () => {
+    const fake = createFakeAdapter('granted');
+    fosiNotifService.__setFosiNotificationTestDeps({
+      adapter: fake.adapter,
+      storage: mockAsyncStorage,
+    });
+
+    const now = new Date(2026, 11, 22, 9, 0, 0);
+    const first = await fosiNotifService.reconcileFosiNotifications({
+      enabled: true,
+      hasReadToday: false,
+      currentStreak: 2,
+      now,
+    });
+    assert.equal(first.skippedUnchanged, false);
+
+    // Simular un corrimiento de zona horaria (+3h) en un aviso ya programado
+    const fosiItem = fake.scheduled.find((s) => s.content?.data?.kind === 'fosi_reading_nudge');
+    assert.ok(fosiItem?.content?.data);
+    fosiItem.content.data.fireAtMs = Number(fosiItem.content.data.fireAtMs) + 3 * 3600 * 1000;
+
+    const afterTzShift = await fosiNotifService.reconcileFosiNotifications({
+      enabled: true,
+      hasReadToday: false,
+      currentStreak: 2,
+      now,
+    });
+    assert.equal(afterTzShift.skippedUnchanged, false);
+    assert.equal(afterTzShift.scheduledCount, 16);
+  });
 });

@@ -102,6 +102,10 @@ export function ModalDialog({
     let pressedOutside = false;
 
     const handlePointerDown = (event: PointerEvent) => {
+      if (event.button !== 0 || event.target !== dialog) {
+        pressedOutside = false;
+        return;
+      }
       pressedOutside = isPointerOutsideDialog(event, dialog);
     };
 
@@ -128,6 +132,7 @@ export function ModalDialog({
   }, [closedBy]);
 
   const dialogClass = size === 'wide' ? 'modal-dialog modal-card-wide' : 'modal-dialog';
+  const shouldRender = open || renderContent;
 
   return (
     <dialog
@@ -136,7 +141,7 @@ export function ModalDialog({
       aria-labelledby={titleId}
       {...({ closedby: closedBy } as Record<string, string>)}
     >
-      {renderContent ? <div className="modal-surface">{children}</div> : null}
+      {shouldRender ? <div className="modal-surface">{children}</div> : null}
     </dialog>
   );
 }

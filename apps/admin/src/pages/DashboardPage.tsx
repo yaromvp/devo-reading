@@ -58,6 +58,9 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
 
       if (result.error) {
         setError(result.error);
+        if (result.groupMetrics.length === 0) {
+          return;
+        }
       }
 
       setGroupMetrics(result.groupMetrics);
@@ -101,17 +104,18 @@ export function DashboardPage({ onOpenGroup, onFollowUpCountChange }: DashboardP
   );
 
   const healthSegments = useMemo<CommunityHealthSegment[]>(() => {
-    const total = overview?.totalUniqueMembers ?? 0;
-    const active = overview?.activeMembersLast7Days ?? 0;
-    const inactive = overview?.membersNeedingFollowUpCount ?? 0;
-    const remaining = Math.max(0, total - active - inactive);
-    const moderate = remaining;
+    const counts = overview?.statusCounts ?? {
+      active: 0,
+      moderate: 0,
+      new_member: 0,
+      inactive: 0,
+    };
 
     return [
-      { key: 'active', label: 'Activos', count: active, color: '#1F8A5B' },
-      { key: 'moderate', label: 'Moderados', count: moderate, color: '#F59E0B' },
-      { key: 'new_member', label: 'Recién unidos', count: 0, color: '#0EA5A4' },
-      { key: 'inactive', label: 'Seguimiento +5d', count: inactive, color: '#E85D75' },
+      { key: 'active', label: 'Activos', count: counts.active, color: '#1F8A5B' },
+      { key: 'moderate', label: 'Moderados', count: counts.moderate, color: '#F59E0B' },
+      { key: 'new_member', label: 'Recién unidos', count: counts.new_member, color: '#0EA5A4' },
+      { key: 'inactive', label: 'Seguimiento +5d', count: counts.inactive, color: '#E85D75' },
     ];
   }, [overview]);
 

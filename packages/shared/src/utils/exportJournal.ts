@@ -2,6 +2,7 @@ import type { DevotionalNote, PrayerRequest } from '../types/database';
 import { formatPassageLabel, getLocalDateString } from './bible';
 import {
   addDaysToDateString,
+  compareIsoTimestampsDesc,
   formatIsoDateParts,
   formatLongDateLabel,
   formatMonthYearLabel,
@@ -122,10 +123,6 @@ export function resolveExportDateRange(
   };
 }
 
-function extractLocalDateIso(value?: string | null): string | null {
-  return toLocalDateStringFromIsoOrTimestamp(value);
-}
-
 function isDateWithinRange(
   dateIso: string | null,
   startDate: string | null,
@@ -136,15 +133,6 @@ function isDateWithinRange(
   if (startDate && dateIso < startDate) return false;
   if (endDate && dateIso > endDate) return false;
   return true;
-}
-
-function compareIsoTimestampsDesc(a: string, b: string): number {
-  const msA = Date.parse(a);
-  const msB = Date.parse(b);
-  if (Number.isFinite(msA) && Number.isFinite(msB) && msA !== msB) {
-    return msB - msA;
-  }
-  return b.localeCompare(a);
 }
 
 /**
@@ -179,8 +167,8 @@ export function filterExportDataset(params: {
           if (params.options.prayerStatusFilter === 'active' && prayer.is_answered) return false;
           if (params.options.prayerStatusFilter === 'answered' && !prayer.is_answered) return false;
 
-          const createdDate = extractLocalDateIso(prayer.created_at);
-          const answeredDate = extractLocalDateIso(prayer.answered_at);
+          const createdDate = toLocalDateStringFromIsoOrTimestamp(prayer.created_at);
+          const answeredDate = toLocalDateStringFromIsoOrTimestamp(prayer.answered_at);
           return (
             isDateWithinRange(createdDate, range.startDate, range.endDate) ||
             isDateWithinRange(answeredDate, range.startDate, range.endDate)
@@ -202,7 +190,7 @@ export function filterExportDataset(params: {
     userName: params.userName?.trim() || 'Mi Diario Espiritual',
     periodLabel: range.label,
     fileSlug: range.fileSlug,
-    generatedAtIso: extractLocalDateIso(params.generatedAtIso) ?? todayIso,
+    generatedAtIso: toLocalDateStringFromIsoOrTimestamp(params.generatedAtIso) ?? todayIso,
     includeSoapNotes: params.options.includeSoapNotes,
     includePrayers: params.options.includePrayers,
     notes: filteredNotes,
@@ -231,7 +219,8 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
   const formatIndentedMarkdown = (text: string) =>
     text.trim().replace(/\r\n/g, '\n').replace(/\n/g, '\n    ');
 
-  const generatedDateIso = extractLocalDateIso(dataset.generatedAtIso) ?? dataset.generatedAtIso;
+  const generatedDateIso =
+    toLocalDateStringFromIsoOrTimestamp(dataset.generatedAtIso) ?? dataset.generatedAtIso;
 
   lines.push('# Diario Espiritual — Lumbrera');
   lines.push('');
@@ -248,7 +237,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
   if (dataset.includePrayers) {
     const answeredCount = dataset.prayers.filter((p) => p.is_answered).length;
     summaryParts.push(
-      `${dataset.prayers.length} ${dataset.prayers.length === 1 ? 'petición de oración' : 'peticiones de oración'} (${answeredCount} contestadas)`
+      `${dataset.prayers.length} ${dataset.prayers.length === 1 ? 'petición de oración' : 'peticiones de oración'} (${answeredCount} ${answeredCount === 1 ? 'contestada' : 'contestadas'})`
     );
   }
   if (summaryParts.length > 0) {
@@ -329,7 +318,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
         lines.push(`### Peticiones activas (${activePrayers.length})`);
         lines.push('');
         for (const prayer of activePrayers) {
-          const createdDate = extractLocalDateIso(prayer.created_at);
+          const createdDate = toLocalDateStringFromIsoOrTimestamp(prayer.created_at);
           lines.push(`- **${prayer.title.trim()}**`);
           if (prayer.linked_passage?.trim()) {
             lines.push(`  - *Pasaje:* ${prayer.linked_passage.trim()}`);
@@ -348,7 +337,7 @@ export function buildJournalMarkdown(dataset: JournalExportDataset): string {
         lines.push(`### Oraciones contestadas (${answeredPrayers.length})`);
         lines.push('');
         for (const prayer of answeredPrayers) {
-          const answeredDate = extractLocalDateIso(prayer.answered_at);
+          const answeredDate = toLocalDateStringFromIsoOrTimestamp(prayer.answered_at);
           lines.push(`- ✅ **${prayer.title.trim()}**`);
           if (prayer.linked_passage?.trim()) {
             lines.push(`  - *Pasaje:* ${prayer.linked_passage.trim()}`);
@@ -439,8 +428,8 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
 
   const prayerCardsHtml = dataset.prayers
     .map((prayer) => {
-      const createdDate = extractLocalDateIso(prayer.created_at);
-      const answeredDate = extractLocalDateIso(prayer.answered_at);
+      const createdDate = toLocalDateStringFromIsoOrTimestamp(prayer.created_at);
+      const answeredDate = toLocalDateStringFromIsoOrTimestamp(prayer.answered_at);
       const statusBadge = prayer.is_answered
         ? `<span class="status-badge status-answered">✓ Contestada${answeredDate ? ` · ${escapeHtml(formatShortDateLabel(answeredDate))}` : ''}</span>`
         : '<span class="status-badge status-active">En oración</span>';
@@ -686,7 +675,7 @@ export function buildJournalHtml(dataset: JournalExportDataset): string {
     <h1>Diario Espiritual</h1>
     <p class="subtitle">${escapeHtml(dataset.userName)} · ${escapeHtml(dataset.periodLabel)}</p>
     <div class="meta-grid">
-      <div class="stat-pill">Generado: <strong>${escapeHtml(formatLongDateLabel(extractLocalDateIso(dataset.generatedAtIso) ?? dataset.generatedAtIso))}</strong></div>
+      <div class="stat-pill">Generado: <strong>${escapeHtml(formatLongDateLabel(toLocalDateStringFromIsoOrTimestamp(dataset.generatedAtIso) ?? dataset.generatedAtIso))}</strong></div>
       ${
         dataset.includeSoapNotes
           ? `<div class="stat-pill">Notas devocionales: <strong>${dataset.notes.length}</strong></div>`

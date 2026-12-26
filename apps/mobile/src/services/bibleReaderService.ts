@@ -12,7 +12,10 @@ import {
   type HelloAoChapterPayload,
 } from '@reading-devo/shared';
 import { getGlobalOnlineState } from '@/offline/networkErrors';
-import { readChapterFromOfflineBible } from '@/services/offlineBibleService';
+import {
+  readChapterFromOfflineBible,
+  subscribeOfflineBibleDeleted,
+} from '@/services/offlineBibleService';
 
 const CACHE_INDEX_KEY = 'rd:v1:bible_reader:index';
 const CACHE_ITEM_PREFIX = 'rd:v1:bible_reader:ch:';
@@ -201,7 +204,28 @@ interface CacheIndexEntry {
   touchedAt: number;
 }
 
+const MAX_MEMORY_CACHE_ENTRIES = 40;
 const memoryCache = new Map<string, BibleChapterContent>();
+
+function setMemoryCacheEntry(cacheKey: string, content: BibleChapterContent): void {
+  if (memoryCache.has(cacheKey)) {
+    memoryCache.delete(cacheKey);
+  }
+  memoryCache.set(cacheKey, content);
+  if (memoryCache.size > MAX_MEMORY_CACHE_ENTRIES) {
+    const oldestKey = memoryCache.keys().next().value;
+    if (oldestKey) memoryCache.delete(oldestKey);
+  }
+}
+
+subscribeOfflineBibleDeleted((code) => {
+  const prefix = `${code}:`;
+  for (const key of memoryCache.keys()) {
+    if (key.startsWith(prefix)) {
+      memoryCache.delete(key);
+    }
+  }
+});
 
 function buildChapterCacheKey(
   translationCode: ActiveBibleTranslationCode,
@@ -466,7 +490,7 @@ export async function fetchBibleChapter(
       params.chapter
     );
     if (offlinePackChapter) {
-      memoryCache.set(cacheKey, offlinePackChapter);
+      setMemoryCacheEntry(cacheKey, offlinePackChapter);
       return {
         data: offlinePackChapter,
         resolvedTranslation: translation,
@@ -490,6 +514,21 @@ export async function fetchBibleChapter(
   }
 
   if (!getGlobalOnlineState()) {
+    const offlinePackFallback = await readChapterFromOfflineBible(
+      translation,
+      book.code,
+      params.chapter
+    );
+    if (offlinePackFallback) {
+      setMemoryCacheEntry(cacheKey, offlinePackFallback);
+      return {
+        data: offlinePackFallback,
+        resolvedTranslation: translation,
+        fallbackNotice,
+        fromCache: true,
+        error: null,
+      };
+    }
     const staleCache = await readChapterFromCache(cacheKey);
     if (staleCache) {
       return {

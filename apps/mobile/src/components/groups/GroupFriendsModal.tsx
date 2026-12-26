@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,14 +33,6 @@ interface GroupFriendsModalProps {
   onClose: () => void;
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return (parts[0] ?? 'A').slice(0, 2).toUpperCase();
-}
-
 export function GroupFriendsModal({ visible, group, onClose }: GroupFriendsModalProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -57,12 +48,15 @@ export function GroupFriendsModal({ visible, group, onClose }: GroupFriendsModal
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const requestSeqRef = useRef(0);
 
   const loadFriends = useCallback(async (groupId: string) => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await fetchGroupFriendsActivity(groupId);
+      if (seq !== requestSeqRef.current) return;
       if (res.error) {
         setError(res.error);
         setFriends([]);
@@ -70,12 +64,17 @@ export function GroupFriendsModal({ visible, group, onClose }: GroupFriendsModal
       }
       setFriends(res.data);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (!visible || !group) return;
+    if (!visible || !group) {
+      requestSeqRef.current += 1;
+      return;
+    }
     setSelectedFriend(null);
     setMessageText('');
     setComposerFeedback(null);

@@ -27,10 +27,11 @@ function applyColorSchemeMeta(pref: ThemePreference): void {
 }
 
 /**
- * Selector tri-estado de esquema de color (Sistema / Claro / Oscuro) siguiendo Modern Web Guidance:
+ * Selector 2-estados de esquema de color (Sol / Luna) siguiendo Modern Web Guidance (`dark-mode-toggle`):
  * - Sincroniza `<meta name="color-scheme">` (que CSS refleja mediante `:has(> head > meta[...])`).
- * - Elimina la clave de `localStorage` al volver a `system` sin sobrescribirla cuando el SO cambia.
- * - Escucha `storage` entre pestañas y `prefers-color-scheme` para mostrar el estado actual del sistema.
+ * - Al seleccionar el tema que coincide con la preferencia actual del SO, elimina la clave en
+ *   `localStorage` y vuelve a `'system'` (`light dark`), sin fijar el tema innecesariamente.
+ * - Escucha `storage` entre pestañas y `prefers-color-scheme` sin borrar overrides cuando el SO cambia.
  */
 export function ThemeToggle() {
   const [preference, setPreference] = useState<ThemePreference>(() =>
@@ -66,7 +67,9 @@ export function ThemeToggle() {
     };
   }, []);
 
-  function selectPreference(next: ThemePreference) {
+  function selectScheme(target: 'light' | 'dark') {
+    const systemScheme: 'light' | 'dark' = systemDark ? 'dark' : 'light';
+    const next: ThemePreference = target === systemScheme ? 'system' : target;
     setPreference(next);
     try {
       if (next === 'system') {
@@ -90,7 +93,7 @@ export function ThemeToggle() {
           aria-pressed={!resolvedDark}
           aria-label="Tema claro"
           title="Tema claro"
-          onClick={() => selectPreference('light')}
+          onClick={() => selectScheme('light')}
         >
           <svg
             width="15"
@@ -120,7 +123,7 @@ export function ThemeToggle() {
           aria-pressed={resolvedDark}
           aria-label="Tema oscuro"
           title="Tema oscuro"
-          onClick={() => selectPreference('dark')}
+          onClick={() => selectScheme('dark')}
         >
           <svg
             width="15"

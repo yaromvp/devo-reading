@@ -39,6 +39,7 @@ export default function RegisterScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleSignUp() {
+    if (submitting) return;
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
 
@@ -155,7 +156,6 @@ export default function RegisterScreen() {
                 <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
                 <TextInput
                   ref={passwordRef}
-                  key={showPassword ? 'reg-pw-visible' : 'reg-pw-hidden'}
                   style={styles.input}
                   secureTextEntry={!showPassword}
                   multiline={false}
@@ -180,6 +180,7 @@ export default function RegisterScreen() {
                 <Pressable
                   style={styles.eyeBtn}
                   onPress={() => setShowPassword((prev) => !prev)}
+                  disabled={submitting}
                   hitSlop={8}
                   accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 >
@@ -198,7 +199,6 @@ export default function RegisterScreen() {
                 <Ionicons name="checkmark-circle-outline" size={18} color={colors.textMuted} />
                 <TextInput
                   ref={confirmPasswordRef}
-                  key={showConfirmPassword ? 'reg-cpw-visible' : 'reg-cpw-hidden'}
                   style={styles.input}
                   secureTextEntry={!showConfirmPassword}
                   multiline={false}
@@ -222,6 +222,7 @@ export default function RegisterScreen() {
                 <Pressable
                   style={styles.eyeBtn}
                   onPress={() => setShowConfirmPassword((prev) => !prev)}
+                  disabled={submitting}
                   hitSlop={8}
                   accessibilityLabel={
                     showConfirmPassword ? 'Ocultar confirmación' : 'Mostrar confirmación'

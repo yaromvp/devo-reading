@@ -67,6 +67,12 @@ export function DiscipleshipGroupsSection({
     text: string;
   } | null>(null);
 
+  useEffect(() => {
+    if (joinModalVisible) {
+      setJoinFeedback(null);
+    }
+  }, [joinModalVisible]);
+
   const [copiedGroupId, setCopiedGroupId] = useState<string | null>(null);
   const [leavingGroupId, setLeavingGroupId] = useState<string | null>(null);
   const [deletingGroupId, setDeletingGroupId] = useState<string | null>(null);

@@ -214,7 +214,8 @@ export function calculateCanonPaceProjection(
           bookCode,
           chapter,
         });
-        break;
+        covered.fill(0);
+        coveredCount = 0;
       }
     }
   }
@@ -387,7 +388,8 @@ export function calculateCanonOverview(
  */
 export function buildBookChaptersGrid(
   bookCode: string,
-  logs: DailyLog[]
+  logs: DailyLog[],
+  todayIso?: string
 ): BookChapterStatus[] {
   const book = BIBLE_BOOK_MAP.get(bookCode);
   if (!book) return [];
@@ -397,6 +399,9 @@ export function buildBookChaptersGrid(
   for (const log of logs) {
     if (log.book_code !== bookCode) continue;
     if (!Number.isInteger(log.chapter) || log.chapter < 1 || log.chapter > book.chapters) {
+      continue;
+    }
+    if (todayIso && (!parseIsoDateParts(log.log_date) || log.log_date > todayIso)) {
       continue;
     }
 
@@ -501,18 +506,4 @@ export function formatEstimatedCompletionDate(dateIso: string): string {
   if (!parts) return dateIso;
   const month = MONTHS_SHORT_ES[parts.month - 1] ?? '';
   return `${month} ${parts.year}`;
-}
-
-/**
- * Formatea una duración en días restantes en texto legible (días, semanas o meses).
- */
-export function formatRemainingDurationLabel(days: number): string {
-  if (days <= 1) return '~1 día';
-  if (days < 45) return `~${days} días`;
-  const months = Math.round(days / 30.4);
-  if (months < 24) {
-    return months === 1 ? '~1 mes' : `~${months} meses`;
-  }
-  const years = Number((days / 365.25).toFixed(1));
-  return `~${years} años`;
 }

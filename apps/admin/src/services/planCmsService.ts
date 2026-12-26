@@ -12,7 +12,7 @@ import {
   type PlanPortion,
   type ReadingPlan,
 } from '@reading-devo/shared';
-import { supabase, unwrapSingle } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 
 interface AdminPlanEditorPayload {
   plan: ReadingPlan;
@@ -35,7 +35,6 @@ interface RawPlanListRow {
   updated_at?: string;
   plan_days?: Array<{ count: number }> | null;
   user_reading_plans?: Array<{ count: number }> | null;
-  author?: { full_name: string | null } | Array<{ full_name: string | null }> | null;
 }
 
 interface RawPlanDetailRow extends ReadingPlan {
@@ -75,22 +74,21 @@ export async function fetchAdminPlans(): Promise<{
   data: PlanCmsSummary[];
   error: string | null;
 }> {
-  const { data, error } = await supabase
-    .from('reading_plans')
-    .select(
-      'id, title, description, category, total_days, cover_image_url, is_published, is_official, author_id, created_at, updated_at, plan_days(count), user_reading_plans(count), author:profiles!author_id(full_name)'
-    )
-    .order('updated_at', { ascending: false })
-    .order('created_at', { ascending: false });
+  try {
+    const { data, error } = await supabase
+      .from('reading_plans')
+      .select(
+        'id, title, description, category, total_days, cover_image_url, is_published, is_official, author_id, created_at, updated_at, plan_days(count), user_reading_plans(count)'
+      )
+      .order('updated_at', { ascending: false })
+      .order('created_at', { ascending: false });
 
-  if (error) {
-    return { data: [], error: mapCmsError(error.message) };
-  }
+    if (error) {
+      return { data: [], error: mapCmsError(error.message) };
+    }
 
-  const rows = (data ?? []) as unknown as RawPlanListRow[];
-  const mapped: PlanCmsSummary[] = rows.map((row) => {
-    const authorRel = unwrapSingle(row.author);
-    return {
+    const rows = (data ?? []) as unknown as RawPlanListRow[];
+    const mapped: PlanCmsSummary[] = rows.map((row) => ({
       id: row.id,
       title: row.title,
       description: row.description ?? '',
@@ -104,11 +102,18 @@ export async function fetchAdminPlans(): Promise<{
       updated_at: row.updated_at,
       configured_days_count: row.plan_days?.[0]?.count ?? 0,
       enrolled_users_count: row.user_reading_plans?.[0]?.count ?? 0,
-      author_name: authorRel?.full_name?.trim() || null,
-    };
-  });
+      author_name: null,
+    }));
 
-  return { data: mapped, error: null };
+    return { data: mapped, error: null };
+  } catch (err) {
+    return {
+      data: [],
+      error: mapCmsError(
+        err instanceof Error ? err.message : 'No se pudo cargar el catálogo de planes.'
+      ),
+    };
+  }
 }
 
 /**
@@ -118,75 +123,84 @@ export async function fetchAdminPlanDetail(planId: string): Promise<{
   data: AdminPlanEditorPayload | null;
   error: string | null;
 }> {
-  const { data, error } = await supabase
-    .from('reading_plans')
-    .select('*, plan_days(*, plan_portions(*)), user_reading_plans(count)')
-    .eq('id', planId)
-    .single();
+  try {
+    const { data, error } = await supabase
+      .from('reading_plans')
+      .select('*, plan_days(*, plan_portions(*)), user_reading_plans(count)')
+      .eq('id', planId)
+      .single();
 
-  if (error || !data) {
-    return {
-      data: null,
-      error: mapCmsError(error?.message ?? 'No se encontró el plan solicitado.'),
-    };
-  }
+    if (error || !data) {
+      return {
+        data: null,
+        error: mapCmsError(error?.message ?? 'No se encontró el plan solicitado.'),
+      };
+    }
 
-  const row = data as unknown as RawPlanDetailRow;
-  const sortedDays: PlanDayWithPortions[] = (row.plan_days ?? [])
-    .toSorted((a, b) => a.day_number - b.day_number)
-    .map((day) => ({
-      ...day,
-      plan_portions: sortPortionsCanonically(day.plan_portions),
+    const row = data as unknown as RawPlanDetailRow;
+    const sortedDays: PlanDayWithPortions[] = (row.plan_days ?? [])
+      .toSorted((a, b) => a.day_number - b.day_number)
+      .map((day) => ({
+        ...day,
+        plan_portions: sortPortionsCanonically(day.plan_portions),
+      }));
+
+    const days: PlanDayDraft[] = sortedDays.map((day) => ({
+      id: day.id,
+      tempId: createPlanTempId('day'),
+      day_number: day.day_number,
+      devotional_title: day.devotional_title ?? '',
+      devotional_text: day.devotional_text ?? '',
+      memory_verse: day.memory_verse ?? '',
+      portions: day.plan_portions.map((portion) => ({
+        id: portion.id,
+        tempId: createPlanTempId('por'),
+        book_code: portion.book_code,
+        start_chapter: portion.start_chapter,
+        end_chapter: portion.end_chapter,
+        start_verse: portion.start_verse ?? null,
+        end_verse: portion.end_verse ?? null,
+      })),
     }));
 
-  const days: PlanDayDraft[] = sortedDays.map((day) => ({
-    id: day.id,
-    tempId: createPlanTempId('day'),
-    day_number: day.day_number,
-    devotional_title: day.devotional_title ?? '',
-    devotional_text: day.devotional_text ?? '',
-    memory_verse: day.memory_verse ?? '',
-    portions: day.plan_portions.map((portion) => ({
-      id: portion.id,
-      tempId: createPlanTempId('por'),
-      book_code: portion.book_code,
-      start_chapter: portion.start_chapter,
-      end_chapter: portion.end_chapter,
-      start_verse: portion.start_verse ?? null,
-      end_verse: portion.end_verse ?? null,
-    })),
-  }));
+    const metadata: PlanMetadataDraft = {
+      title: row.title,
+      description: row.description ?? '',
+      category: row.category,
+      cover_image_url: row.cover_image_url ?? '',
+      is_published: row.is_published,
+      is_official: row.is_official,
+    };
 
-  const metadata: PlanMetadataDraft = {
-    title: row.title,
-    description: row.description ?? '',
-    category: row.category,
-    cover_image_url: row.cover_image_url ?? '',
-    is_published: row.is_published,
-    is_official: row.is_official,
-  };
-
-  return {
-    data: {
-      plan: {
-        id: row.id,
-        title: row.title,
-        description: row.description ?? '',
-        category: row.category,
-        total_days: row.total_days,
-        cover_image_url: row.cover_image_url ?? null,
-        is_published: row.is_published,
-        is_official: row.is_official,
-        author_id: row.author_id ?? null,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
+    return {
+      data: {
+        plan: {
+          id: row.id,
+          title: row.title,
+          description: row.description ?? '',
+          category: row.category,
+          total_days: row.total_days,
+          cover_image_url: row.cover_image_url ?? null,
+          is_published: row.is_published,
+          is_official: row.is_official,
+          author_id: row.author_id ?? null,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+        },
+        metadata,
+        days,
+        enrolledUsersCount: row.user_reading_plans?.[0]?.count ?? 0,
       },
-      metadata,
-      days,
-      enrolledUsersCount: row.user_reading_plans?.[0]?.count ?? 0,
-    },
-    error: null,
-  };
+      error: null,
+    };
+  } catch (err) {
+    return {
+      data: null,
+      error: mapCmsError(
+        err instanceof Error ? err.message : 'No se pudo cargar el detalle del plan.'
+      ),
+    };
+  }
 }
 
 interface SavePlanParams {
@@ -291,64 +305,70 @@ export async function togglePlanPublished(
   planId: string,
   nextPublished: boolean
 ): Promise<{ error: string | null }> {
-  let syncedTotalDays: number | null = null;
+  try {
+    let syncedTotalDays: number | null = null;
 
-  if (nextPublished) {
-    const { data: days, error: checkError } = await supabase
-      .from('plan_days')
-      .select('id, day_number, plan_portions(id)')
-      .eq('plan_id', planId)
-      .order('day_number', { ascending: true })
-      .returns<Array<{ id: string; day_number: number; plan_portions: Array<{ id: string }> }>>();
+    if (nextPublished) {
+      const { data: days, error: checkError } = await supabase
+        .from('plan_days')
+        .select('id, day_number, plan_portions(id)')
+        .eq('plan_id', planId)
+        .order('day_number', { ascending: true })
+        .returns<
+          Array<{ id: string; day_number: number; plan_portions: Array<{ id: string }> }>
+        >();
 
-    if (checkError) {
-      return { error: mapCmsError(checkError.message) };
+      if (checkError) {
+        return { error: mapCmsError(checkError.message) };
+      }
+
+      if (!days || days.length === 0) {
+        return {
+          error:
+            'No se puede publicar este plan porque aún no tiene días configurados. Edítalo y añade porciones primero.',
+        };
+      }
+
+      const emptyDay = days.find((day) => !day.plan_portions || day.plan_portions.length === 0);
+      if (emptyDay) {
+        return {
+          error: `No se puede publicar: el Día ${emptyDay.day_number} no tiene porciones bíblicas asignadas.`,
+        };
+      }
+
+      syncedTotalDays = days.length;
     }
 
-    if (!days || days.length === 0) {
-      return {
-        error:
-          'No se puede publicar este plan porque aún no tiene días configurados. Edítalo y añade porciones primero.',
-      };
+    const payload: Record<string, unknown> = {
+      is_published: nextPublished,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (syncedTotalDays !== null) {
+      payload.total_days = syncedTotalDays;
     }
 
-    const emptyDay = days.find((day) => !day.plan_portions || day.plan_portions.length === 0);
-    if (emptyDay) {
-      return {
-        error: `No se puede publicar: el Día ${emptyDay.day_number} no tiene porciones bíblicas asignadas.`,
-      };
+    const { error } = await supabase.from('reading_plans').update(payload).eq('id', planId);
+
+    if (error) {
+      return { error: mapCmsError(error.message) };
     }
 
-    syncedTotalDays = days.length;
+    return { error: null };
+  } catch (err) {
+    return {
+      error: mapCmsError(
+        err instanceof Error ? err.message : 'No se pudo actualizar el estado del plan.'
+      ),
+    };
   }
-
-  const payload: Record<string, unknown> = {
-    is_published: nextPublished,
-    updated_at: new Date().toISOString(),
-  };
-
-  if (syncedTotalDays !== null) {
-    payload.total_days = syncedTotalDays;
-  }
-
-  const { error } = await supabase
-    .from('reading_plans')
-    .update(payload)
-    .eq('id', planId);
-
-  if (error) {
-    return { error: mapCmsError(error.message) };
-  }
-
-  return { error: null };
 }
 
 /**
  * Duplica un plan existente (junto con todos sus días y porciones) como un nuevo Borrador.
  */
 export async function duplicatePlan(
-  planId: string,
-  authorId: string
+  planId: string
 ): Promise<{ planId: string | null; error: string | null }> {
   const detail = await fetchAdminPlanDetail(planId);
   if (detail.error || !detail.data) {
@@ -373,7 +393,6 @@ export async function duplicatePlan(
 
   return savePlanWithSchedule({
     planId: null,
-    authorId,
     metadata: {
       ...detail.data.metadata,
       title: `${detail.data.metadata.title} (Copia)`,
@@ -388,9 +407,15 @@ export async function duplicatePlan(
  * los `daily_logs` de usuarios conservan su historial intacto por `ON DELETE SET NULL`).
  */
 export async function deletePlan(planId: string): Promise<{ error: string | null }> {
-  const { error } = await supabase.from('reading_plans').delete().eq('id', planId);
-  if (error) {
-    return { error: mapCmsError(error.message) };
+  try {
+    const { error } = await supabase.from('reading_plans').delete().eq('id', planId);
+    if (error) {
+      return { error: mapCmsError(error.message) };
+    }
+    return { error: null };
+  } catch (err) {
+    return {
+      error: mapCmsError(err instanceof Error ? err.message : 'No se pudo eliminar el plan.'),
+    };
   }
-  return { error: null };
 }

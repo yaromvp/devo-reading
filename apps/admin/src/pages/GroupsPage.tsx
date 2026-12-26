@@ -75,9 +75,11 @@ export function GroupsPage({
   const membersRequestIdRef = useRef(0);
   const pendingInitialGroupIdRef = useRef<string | null>(initialSelectedGroupId ?? null);
 
-  if (initialSelectedGroupId) {
-    pendingInitialGroupIdRef.current = initialSelectedGroupId;
-  }
+  useEffect(() => {
+    if (initialSelectedGroupId) {
+      pendingInitialGroupIdRef.current = initialSelectedGroupId;
+    }
+  }, [initialSelectedGroupId]);
 
   const loadGroups = useCallback(
     async (preferredGroupId?: string | null) => {
@@ -148,6 +150,9 @@ export function GroupsPage({
       }
 
       setMembers(res.data);
+      setGroups((prev) =>
+        prev.map((g) => (g.id === groupId ? { ...g, memberCount: res.data.length } : g))
+      );
     } catch (err) {
       if (membersRequestIdRef.current !== requestId) return;
       setMembersError(
@@ -163,6 +168,7 @@ export function GroupsPage({
 
   useEffect(() => {
     if (!selectedGroupId) {
+      membersRequestIdRef.current += 1;
       setMembers([]);
       return;
     }
@@ -504,9 +510,10 @@ export function GroupsPage({
                       setPendingConfirm({ kind: 'regenerate_code', group: selectedGroup })
                     }
                     disabled={regeneratingCode}
+                    aria-label="Regenerar código de invitación"
                     title="Regenerar código de invitación"
                   >
-                    {regeneratingCode ? '...' : '↻'}
+                    <span aria-hidden="true">{regeneratingCode ? '...' : '↻'}</span>
                   </button>
                 </div>
               </div>
@@ -514,11 +521,11 @@ export function GroupsPage({
               {/* Barra proporcional de Salud del grupo */}
               {metrics && metrics.totalMembers > 0 ? (() => {
                 const total = metrics.totalMembers;
-                const activePct = Math.round((statusCounts.active / total) * 100);
-                const moderatePct = Math.round(
-                  ((statusCounts.moderate + statusCounts.new_member) / total) * 100
+                const activePct = Number(((statusCounts.active / total) * 100).toFixed(1));
+                const moderatePct = Number(
+                  (((statusCounts.moderate + statusCounts.new_member) / total) * 100).toFixed(1)
                 );
-                const inactivePct = Math.max(0, 100 - activePct - moderatePct);
+                const inactivePct = Number(((statusCounts.inactive / total) * 100).toFixed(1));
 
                 return (
                   <div style={{ marginBlockEnd: '1rem' }}>
@@ -614,17 +621,17 @@ export function GroupsPage({
                 <div className="empty-state">
                   Este grupo todavía no tiene integrantes. Comparte el código{' '}
                   <strong className="mono">{selectedGroup.inviteCode}</strong> para que los
-                  miembros se unan desde la app móvil (<strong>Perfil → Grupos</strong>).
+                  miembros se unan desde la app móvil (<strong>Comunidad → Grupos</strong>).
                 </div>
               ) : filteredMembers.length === 0 ? (
                 <div className="empty-state">
                   No se encontraron miembros que coincidan con el filtro seleccionado.
                 </div>
               ) : (
-                <div className="member-cards-stack" aria-labelledby={membersTableCaptionId}>
-                  <span id={membersTableCaptionId} className="visually-hidden">
+                <section className="member-cards-stack" aria-labelledby={membersTableCaptionId}>
+                  <h3 id={membersTableCaptionId} className="visually-hidden">
                     Integrantes y métricas de lectura del grupo {selectedGroup.name}
-                  </span>
+                  </h3>
                   {filteredMembers.map((member) => {
                     const statusMeta = getStatusBadgeMeta(member);
                     const avatarTone =
@@ -733,7 +740,7 @@ export function GroupsPage({
                       </div>
                     );
                   })}
-                </div>
+                </section>
               )}
             </section>
           ) : null}

@@ -12,7 +12,7 @@ import {
   type PlanImportMeta,
   type PlanMetadataDraft,
 } from '@reading-devo/shared';
-import { downloadTextFile, slugifyFileName } from '../../lib/files';
+import { downloadTextFile, isSafeHttpUrl, slugifyFileName } from '../../lib/files';
 import {
   fetchAdminPlanDetail,
   savePlanWithSchedule,
@@ -26,10 +26,10 @@ import { PlanMobilePreviewModal } from './PlanMobilePreviewModal';
 
 interface PlanEditorViewProps {
   planId: string | null;
-  authorId: string;
   openImportOnMount?: boolean;
   onBack: () => void;
   onSaved: (info: { planId: string; title: string; isPublished: boolean }) => void;
+  onPublishStateChanged?: (info: { planId: string; title: string; isPublished: boolean }) => void;
 }
 
 const DEFAULT_METADATA: PlanMetadataDraft = {
@@ -45,10 +45,10 @@ const CATEGORY_ENTRIES = Object.entries(PLAN_CATEGORY_LABELS) as Array<[PlanCate
 
 export function PlanEditorView({
   planId,
-  authorId,
   openImportOnMount = false,
   onBack,
   onSaved,
+  onPublishStateChanged,
 }: PlanEditorViewProps) {
   const titleInputId = useId();
   const titleErrorId = useId();
@@ -131,7 +131,20 @@ export function PlanEditorView({
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
+    const titleInvalid = metadata.title.length > 0 && metadata.title.trim().length < 3;
+  const coverUrlInvalid =
+    metadata.cover_image_url.trim().length > 0 && !isSafeHttpUrl(metadata.cover_image_url);
+
+  function jumpToDay(dayNumber: number) {
+    if (highlightedDayNumber === dayNumber) {
+      setHighlightedDayNumber(null);
+      window.requestAnimationFrame(() => setHighlightedDayNumber(dayNumber));
+      return;
+    }
+    setHighlightedDayNumber(dayNumber);
+  }
+
+  return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [isDirty]);
@@ -257,7 +270,7 @@ export function PlanEditorView({
             ? 'Plan cambiado a Borrador. Aún tienes cambios sin guardar en el editor.'
             : 'Plan cambiado a Borrador. Se ocultó del catálogo de la app móvil.'
       );
-      onSaved({
+      (onPublishStateChanged ?? onSaved)({
         planId: currentPlanId,
         title: metadata.title.trim(),
         isPublished: nextPublished,
@@ -297,7 +310,6 @@ export function PlanEditorView({
     try {
       const res = await savePlanWithSchedule({
         planId: currentPlanId,
-        authorId,
         metadata: effectiveMeta,
         days,
       });
@@ -353,7 +365,20 @@ export function PlanEditorView({
   }
 
   if (loading) {
-    return (
+    const titleInvalid = metadata.title.length > 0 && metadata.title.trim().length < 3;
+  const coverUrlInvalid =
+    metadata.cover_image_url.trim().length > 0 && !isSafeHttpUrl(metadata.cover_image_url);
+
+  function jumpToDay(dayNumber: number) {
+    if (highlightedDayNumber === dayNumber) {
+      setHighlightedDayNumber(null);
+      window.requestAnimationFrame(() => setHighlightedDayNumber(dayNumber));
+      return;
+    }
+    setHighlightedDayNumber(dayNumber);
+  }
+
+  return (
       <div className="card" role="status">
         <p className="muted">Cargando editor del plan...</p>
       </div>
@@ -361,7 +386,20 @@ export function PlanEditorView({
   }
 
   if (loadError) {
-    return (
+    const titleInvalid = metadata.title.length > 0 && metadata.title.trim().length < 3;
+  const coverUrlInvalid =
+    metadata.cover_image_url.trim().length > 0 && !isSafeHttpUrl(metadata.cover_image_url);
+
+  function jumpToDay(dayNumber: number) {
+    if (highlightedDayNumber === dayNumber) {
+      setHighlightedDayNumber(null);
+      window.requestAnimationFrame(() => setHighlightedDayNumber(dayNumber));
+      return;
+    }
+    setHighlightedDayNumber(dayNumber);
+  }
+
+  return (
       <div className="card">
         <div className="alert-error" role="alert">
           {loadError}
@@ -373,6 +411,19 @@ export function PlanEditorView({
         </div>
       </div>
     );
+  }
+
+  const titleInvalid = metadata.title.length > 0 && metadata.title.trim().length < 3;
+  const coverUrlInvalid =
+    metadata.cover_image_url.trim().length > 0 && !isSafeHttpUrl(metadata.cover_image_url);
+
+  function jumpToDay(dayNumber: number) {
+    if (highlightedDayNumber === dayNumber) {
+      setHighlightedDayNumber(null);
+      window.requestAnimationFrame(() => setHighlightedDayNumber(dayNumber));
+      return;
+    }
+    setHighlightedDayNumber(dayNumber);
   }
 
   return (
@@ -535,14 +586,8 @@ export function PlanEditorView({
               onChange={(e) => updateMeta('title', e.target.value)}
               minLength={3}
               maxLength={120}
-              aria-invalid={
-                metadata.title.length > 0 && metadata.title.trim().length < 3 ? 'true' : 'false'
-              }
-              aria-describedby={
-                metadata.title.length > 0 && metadata.title.trim().length < 3
-                  ? titleErrorId
-                  : undefined
-              }
+              aria-invalid={titleInvalid ? 'true' : undefined}
+              aria-describedby={titleInvalid ? titleErrorId : undefined}
               disabled={saving}
               required
             />
@@ -595,18 +640,8 @@ export function PlanEditorView({
               placeholder="https://..."
               value={metadata.cover_image_url}
               onChange={(e) => updateMeta('cover_image_url', e.target.value)}
-              aria-invalid={
-                metadata.cover_image_url.trim().length > 0 &&
-                !/^https?:\/\/\S+/.test(metadata.cover_image_url.trim())
-                  ? 'true'
-                  : 'false'
-              }
-              aria-describedby={
-                metadata.cover_image_url.trim().length > 0 &&
-                !/^https?:\/\/\S+/.test(metadata.cover_image_url.trim())
-                  ? coverErrorId
-                  : undefined
-              }
+              aria-invalid={coverUrlInvalid ? 'true' : undefined}
+              aria-describedby={coverUrlInvalid ? coverErrorId : undefined}
               disabled={saving}
             />
             <span id={coverErrorId} className="field-error-msg">
@@ -674,7 +709,7 @@ export function PlanEditorView({
                   <button
                     type="button"
                     className="cms-jump-link"
-                    onClick={() => setHighlightedDayNumber(issue.dayNumber!)}
+                    onClick={() => jumpToDay(issue.dayNumber!)}
                   >
                     Ir al Día {issue.dayNumber}
                   </button>
@@ -708,6 +743,7 @@ export function PlanEditorView({
       <PlanImportModal
         open={importOpen}
         existingDaysCount={days.length}
+        enrolledUsersCount={enrolledUsersCount}
         onClose={() => setImportOpen(false)}
         onApply={handleApplyImport}
       />

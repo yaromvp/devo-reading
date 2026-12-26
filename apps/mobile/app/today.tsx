@@ -225,6 +225,7 @@ export default function DailyScreen() {
     if (consumedSoapPrefillRef.current === key) return;
     consumedSoapPrefillRef.current = key;
 
+    setEditingNote(null);
     if (rawBook) {
       const book = BIBLE_BOOK_MAP.get(rawBook.toUpperCase());
       if (book) {
@@ -674,7 +675,7 @@ export default function DailyScreen() {
   }
 
   async function handleLogReading() {
-    if (!userId) return;
+    if (!userId || savingReading) return;
 
     const parsedStart = Math.min(selectedBook.chapters, Math.max(1, startChapter));
     const isChapterRange = endChapter !== null && endChapter > parsedStart;
@@ -710,27 +711,26 @@ export default function DailyScreen() {
     setReadingFeedback(null);
     setSavingReading(true);
 
-    const todayDate = getLocalDateString();
-    const result = await logFreeReadingRange({
-      userId,
-      bookCode: selectedBook.code,
-      startChapter: parsedStart,
-      endChapter: parsedEnd,
-      startVerse: finalStartVerse,
-      endVerse: finalEndVerse,
-      logDate: todayDate,
-      existingSignatures: Array.from(readSignaturesToday),
-    });
-
-    setSavingReading(false);
-
-    if (result.error) {
-      setReadingFeedback({
-        type: 'error',
-        text: `No se pudo registrar la lectura: ${result.error}`,
+    try {
+      const todayDate = getLocalDateString();
+      const result = await logFreeReadingRange({
+        userId,
+        bookCode: selectedBook.code,
+        startChapter: parsedStart,
+        endChapter: parsedEnd,
+        startVerse: finalStartVerse,
+        endVerse: finalEndVerse,
+        logDate: todayDate,
+        existingSignatures: Array.from(readSignaturesToday),
       });
-      return;
-    }
+
+      if (result.error) {
+        setReadingFeedback({
+          type: 'error',
+          text: `No se pudo registrar la lectura: ${result.error}`,
+        });
+        return;
+      }
 
     const verseSuffix = formatVerseRangeSuffix(finalStartVerse, finalEndVerse);
 
@@ -818,6 +818,9 @@ export default function DailyScreen() {
     setEndChapter(null);
     setStartVerse(null);
     setEndVerse(null);
+    } finally {
+      setSavingReading(false);
+    }
   }
 
   async function handleRemoveLog(log: DailyLog) {
@@ -932,6 +935,7 @@ export default function DailyScreen() {
   ) {
     const book = BIBLE_BOOK_MAP.get(bookCode);
     if (!book) return;
+    setEditingNote(null);
     setLinkedBook(book);
     setLinkedChapter(String(chapter));
     if (verseStart != null && !scripture.trim()) {
@@ -1417,9 +1421,9 @@ export default function DailyScreen() {
           </View>
         </ScrollView>
 
-        {/* Bottom Sheet Modal guiado SOAP */}
+        {/* Bottom Sheet Modal guiado SOAP (oculta temporalmente mientras abre BookPicker para evitar modales apilados en iOS) */}
         <SoapGuidedModal
-          visible={soapModalVisible}
+          visible={soapModalVisible && bookPickerTarget !== 'soap'}
           initialStep={soapInitialStep}
           editingNote={editingNote}
           linkedBook={linkedBook}
@@ -1434,9 +1438,14 @@ export default function DailyScreen() {
           isFavorite={isFavorite}
           saving={savingSoap}
           feedback={soapFeedback}
-          onClose={() => setSoapModalVisible(false)}
+          onClose={() => {
+            if (!savingSoap) setSoapModalVisible(false);
+          }}
           onOpenPassageBookPicker={() => setBookPickerTarget('soap')}
           onChangeLinkedChapter={(value) => {
+            if (!linkedBook && value.trim()) {
+              setLinkedBook(soapSuggestedBook);
+            }
             setLinkedChapter(value);
             if (soapFeedback) setSoapFeedback(null);
           }}

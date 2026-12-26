@@ -270,6 +270,7 @@ export interface PastoralDashboardOverview {
   totalChaptersLast7Days: number;
   totalChaptersLast30Days: number;
   membersNeedingFollowUpCount: number;
+  statusCounts: Record<PastoralMemberStatus, number>;
   followUpAlerts: PastoralFollowUpAlert[];
 }
 

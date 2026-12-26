@@ -239,7 +239,14 @@ function decodeHtmlEntities(input: string): string {
       return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
     }
     if (name) {
-      return SPANISH_HTML_ENTITIES[name] ?? NAMED_HTML_ENTITIES[name.toLowerCase()] ?? full;
+      if (Object.prototype.hasOwnProperty.call(SPANISH_HTML_ENTITIES, name)) {
+        return SPANISH_HTML_ENTITIES[name];
+      }
+      const lower = name.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(NAMED_HTML_ENTITIES, lower)) {
+        return NAMED_HTML_ENTITIES[lower];
+      }
+      return full;
     }
     return full;
   });

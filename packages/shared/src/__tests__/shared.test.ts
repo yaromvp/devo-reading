@@ -5,27 +5,34 @@ import {
   applyPendingDailyLogMutations,
   applyPendingPrayerMutations,
   applyPendingSoapNoteMutations,
+  buildBookChaptersGrid,
   buildCalendarDaySummaries,
   buildChapterSequenceFromSelection,
+  buildEncouragementMessage,
   buildExportFilename,
   buildJournalHtml,
   buildJournalMarkdown,
   buildMemberBookBreakdowns,
-  buildPeerEncouragementMessage,
   calculateActiveStreakStatus,
   calculateCanonOverview,
   calculateCanonPaceProjection,
+  calculateCanonProgress,
   calculateGroupPastoralMetrics,
+  calculateMonthlySummary,
   calculatePastoralDashboardOverview,
   calculatePlanProgress,
+  calculatePlanScheduleStatus,
   collectChapterReadVerses,
   collectPendingEntityIds,
   diffCalendarDays,
+  ENCOURAGEMENT_MAX_LENGTH,
   enqueueAndCoalesceMutation,
   evaluateChapterCompletionFast,
   evaluateChapterVerseCoverage,
+  expandPlanPortionChapters,
   filterAndSortPrayers,
   filterExportDataset,
+  formatReminderTime,
   generatePlanDaysFromSelection,
   getAdjacentChapter,
   getMonthGrid,
@@ -37,6 +44,7 @@ import {
   mapGroupFriendActivityRow,
   mapPastoralSummaryRow,
   mergeGeneratedDays,
+  normalizeVerseRange,
   parseBiblePassageString,
   parseBollsChapterResponse,
   parseHelloAoChapterResponse,
@@ -898,10 +906,178 @@ test('pastoral: group friends activity, encouragement mapping, streak fallback &
   assert.equal(streakPresets.length, 3);
   assert.ok(streakPresets[0].text.includes('5 días'));
   assert.ok(
-    buildPeerEncouragementMessage({
+    getPeerEncouragementPresets({
       friendName: 'Carlos',
       hasReadToday: false,
       currentStreak: 0,
-    }).includes('Carlos')
+    })[0].text.includes('Carlos')
   );
+});
+
+test('regression: offline coalescing preserves prior keys when incoming update has undefined', () => {
+  const q1 = enqueueAndCoalesceMutation([], {
+    queueId: 'q-1',
+    userId: 'u-1',
+    entityId: 'u-1',
+    createdAt: '2026-03-10T10:00:00.000Z',
+    attempts: 0,
+    status: 'pending',
+    lastError: null,
+    type: 'PROFILE_UPDATE',
+    payload: { full_name: 'Ana María', avatar_url: 'https://example.com/a.png' },
+  });
+  const q2 = enqueueAndCoalesceMutation(q1, {
+    queueId: 'q-2',
+    userId: 'u-1',
+    entityId: 'u-1',
+    createdAt: '2026-03-10T10:01:00.000Z',
+    attempts: 0,
+    status: 'pending',
+    lastError: null,
+    type: 'PROFILE_UPDATE',
+    payload: { full_name: undefined, preferred_translation: 'NTV' },
+  });
+  assert.equal(q2.length, 1);
+  assert.equal(q2[0].type, 'PROFILE_UPDATE');
+  if (q2[0].type === 'PROFILE_UPDATE') {
+    assert.equal(q2[0].payload.full_name, 'Ana María');
+    assert.equal(q2[0].payload.avatar_url, 'https://example.com/a.png');
+    assert.equal(q2[0].payload.preferred_translation, 'NTV');
+  }
+});
+
+test('regression: cross-chapter verse range, prototype entity lookup, reminder NaN, partial re-read & pastoral caps', () => {
+  // Cross-chapter verse range must NOT swallow chapter 6 as endVerse
+  const cross = parseBiblePassageString('Mateo 5:1-6:4');
+  assert.equal(cross?.book.code, 'MAT');
+  assert.equal(cross?.chapter, 5);
+  assert.equal(cross?.startVerse, 1);
+  assert.equal(cross?.endVerse, null);
+
+  // Prototype keys in HTML entity decoder & CSV headers
+  const sanitized = sanitizeBollsVerseHtml('Hola &constructor; y &toString;');
+  assert.equal(sanitized.text, 'Hola &constructor; y &toString;');
+  const csvRes = parsePlanImportCsv('constructor,day_number,book_code,start_chapter\nx,1,GEN,1');
+  assert.equal(csvRes.errors.length, 0);
+  assert.equal(csvRes.days.length, 1);
+
+  // formatReminderTime rejects NaN and truncates floats
+  assert.equal(formatReminderTime(Number.NaN, 0), '07:00');
+  assert.equal(formatReminderTime(7, 30.8), '07:30');
+
+  // Partial re-read in 2026 after partial completion in 2024 stays active in pace projection
+  const paceLogs: DailyLog[] = [
+    makeLog({ id: 'p1', book_code: 'PSA', chapter: 117, start_verse: 1, end_verse: 1, log_date: '2024-01-01' }),
+    makeLog({ id: 'p2', book_code: 'PSA', chapter: 117, start_verse: 2, end_verse: 2, log_date: '2024-01-02' }),
+    makeLog({ id: 'p3', book_code: 'PSA', chapter: 117, start_verse: 1, end_verse: 1, log_date: '2026-03-08' }),
+    makeLog({ id: 'p4', book_code: 'PSA', chapter: 117, start_verse: 2, end_verse: 2, log_date: '2026-03-09' }),
+  ];
+  const pace = calculateCanonPaceProjection(paceLogs, 1, '2026-03-10');
+  assert.equal(pace.status, 'active');
+
+  // Future logs excluded when todayIso is passed to calculateCanonProgress & buildBookChaptersGrid
+  const futureLog = makeLog({ id: 'fut', book_code: 'GEN', chapter: 1, log_date: '2026-03-20' });
+  assert.equal(calculateCanonProgress([futureLog], '2026-03-10').totalChaptersCompleted, 0);
+  const grid = buildBookChaptersGrid('GEN', [futureLog], '2026-03-10');
+  assert.equal(grid[0].isRead, false);
+
+  // Auto-generated encouragement always stays <= 280 chars even with long names/titles
+  const longMsg = buildEncouragementMessage({
+    memberName: 'María Guadalupe Fernández',
+    groupName: 'Jóvenes Universitarios Zona Norte Central',
+    daysSinceLastReading: 8,
+    activePlanTitle: 'Evangelio de Marcos en 16 Días — Edición Especial Comunitaria',
+    needsFollowUp: true,
+  });
+  assert.ok(longMsg.length <= ENCOURAGEMENT_MAX_LENGTH, `length was ${longMsg.length}`);
+
+  // Dashboard overview computes mutually exclusive statusCounts
+  const mInactiveRecent = mapPastoralSummaryRow(
+    {
+      user_id: 'u-inactive-5d',
+      full_name: 'Pedro',
+      chapters_last_7_days: 2,
+      chapters_last_30_days: 2,
+      active_days_last_7_days: 1,
+      last_reading_date: '2026-03-05',
+      uses_free_reading: true,
+    },
+    '2026-03-10'
+  );
+  const mNew = mapPastoralSummaryRow(
+    {
+      user_id: 'u-new',
+      full_name: 'Lucía',
+      joined_at: '2026-03-09T10:00:00Z',
+      chapters_last_7_days: 0,
+      chapters_last_30_days: 0,
+      active_days_last_7_days: 0,
+      last_reading_date: null,
+      uses_free_reading: false,
+    },
+    '2026-03-10'
+  );
+  const gm = calculateGroupPastoralMetrics(
+    { id: 'g-1', name: 'Grupo', inviteCode: 'ABC123', leaderName: 'Líder', activePlanTitle: null },
+    [mInactiveRecent, mNew]
+  );
+  const ov = calculatePastoralDashboardOverview([gm]);
+  assert.deepEqual(ov.statusCounts, { active: 0, moderate: 0, new_member: 1, inactive: 1 });
+  assert.equal(
+    ov.statusCounts.active + ov.statusCounts.moderate + ov.statusCounts.new_member + ov.statusCounts.inactive,
+    ov.totalUniqueMembers
+  );
+
+  // buildMemberBookBreakdowns skips invalid book/chapter
+  const bd = buildMemberBookBreakdowns([
+    makeLog({ id: 'bad1', book_code: 'XXX', chapter: 1 }),
+    makeLog({ id: 'bad2', book_code: 'GEN', chapter: 99 }),
+    makeLog({ id: 'ok1', book_code: 'GEN', chapter: 1 }),
+  ]);
+  assert.equal(bd.length, 1);
+  assert.equal(bd[0].bookCode, 'GEN');
+});
+
+test('coverage: normalizeVerseRange, calculatePlanScheduleStatus, calculateMonthlySummary & expandPlanPortionChapters', () => {
+  assert.deepEqual(normalizeVerseRange(null, null, 6), {
+    startVerse: null,
+    endVerse: null,
+    error: null,
+  });
+  assert.deepEqual(normalizeVerseRange(4, 2, 6), {
+    startVerse: 2,
+    endVerse: 4,
+    error: null,
+  });
+  assert.ok(normalizeVerseRange(null, 3, 6).error);
+  assert.ok(normalizeVerseRange(1, 9, 6).error);
+
+  const expanded = expandPlanPortionChapters([
+    { id: 'p-1', plan_day_id: 'd-1', book_code: 'GEN', start_chapter: 1, end_chapter: 3 },
+  ]);
+  assert.deepEqual(
+    expanded.map((e) => e.chapter),
+    [1, 2, 3]
+  );
+
+  const schedule = calculatePlanScheduleStatus('2026-03-01', 2, 10, '2026-03-05');
+  assert.equal(schedule.expectedDay, 5);
+  assert.equal(schedule.behindDays, 3);
+  assert.equal(schedule.isBehind, true);
+
+  const summaries = buildCalendarDaySummaries({
+    dates: ['2026-03-01', '2026-03-02', '2026-03-03'],
+    todayIso: '2026-03-03',
+    logs: [makeLog({ id: 'm1', log_date: '2026-03-01' }), makeLog({ id: 'm2', log_date: '2026-03-03' })],
+    notes: [],
+  });
+  const monthly = calculateMonthlySummary(
+    2026,
+    2,
+    ['2026-03-01', '2026-03-02', '2026-03-03'],
+    summaries,
+    '2026-03-03'
+  );
+  assert.equal(monthly.activeDays, 2);
+  assert.equal(monthly.consistencyPercentage, 67);
 });

@@ -8,6 +8,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import type { PlanCategory } from '@reading-devo/shared';
+import { useTheme } from '@/context/ThemeContext';
 
 interface PlanCoverIllustrationProps {
   category: PlanCategory;
@@ -27,6 +28,7 @@ export function PlanCoverIllustration({
   variant = 'banner',
   height,
 }: PlanCoverIllustrationProps) {
+  const { colors } = useTheme();
   const resolvedHeight = height ?? (variant === 'banner' ? 140 : 96);
 
   if (coverImageUrl && coverImageUrl.trim().length > 0) {
@@ -35,7 +37,7 @@ export function PlanCoverIllustration({
         style={[
           styles.wrapper,
           variant === 'thumbnail' ? styles.thumbBox : styles.bannerBox,
-          { height: resolvedHeight },
+          { height: resolvedHeight, backgroundColor: colors.primaryLight },
         ]}
       >
         <Image
@@ -219,7 +221,6 @@ function renderCategorySvg(category: PlanCategory) {
 const styles = StyleSheet.create({
   wrapper: {
     overflow: 'hidden',
-    backgroundColor: '#E4F5EC',
   },
   bannerBox: {
     width: '100%',

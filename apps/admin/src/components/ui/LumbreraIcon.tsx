@@ -1,28 +1,29 @@
 interface LumbreraIconProps {
   size?: number;
   variant?: 'framed' | 'bare';
-  tone?: 'light' | 'dark';
+  tone?: 'auto' | 'light' | 'dark';
   className?: string;
 }
 
 export function LumbreraIcon({
   size = 32,
   variant = 'framed',
-  tone = 'light',
+  tone = 'auto',
   className,
 }: LumbreraIconProps) {
   const isDark = tone === 'dark';
+  const isAuto = tone === 'auto';
 
-  const bg = isDark ? '#192420' : '#FBF9F4';
-  const border = isDark ? '#2B3A34' : '#EAE4D8';
-  const haloOuter = isDark ? '#F7C45F' : '#FEF3C7';
-  const haloOuterOpacity = isDark ? 0.16 : 1;
-  const haloInner = isDark ? '#F7C45F' : '#FDE68A';
-  const haloInnerOpacity = isDark ? 0.14 : 0.45;
-  const emerald = isDark ? '#47C98A' : '#1F8A5B';
-  const emeraldDeep = isDark ? '#7AE0AE' : '#176E48';
-  const gold = isDark ? '#F7C45F' : '#F59E0B';
-  const core = isDark ? '#FFFDF5' : '#FBF9F4';
+  const bg = isAuto ? 'var(--bg)' : isDark ? '#192420' : '#FBF9F4';
+  const border = isAuto ? 'var(--border)' : isDark ? '#2B3A34' : '#EAE4D8';
+  const haloOuter = isAuto ? 'var(--warning-bg)' : isDark ? '#F7C45F' : '#FEF3C7';
+  const haloOuterOpacity = isDark ? 0.16 : isAuto ? 0.65 : 1;
+  const haloInner = isAuto ? 'var(--accent-decor)' : isDark ? '#F7C45F' : '#FDE68A';
+  const haloInnerOpacity = isDark ? 0.14 : isAuto ? 0.22 : 0.45;
+  const emerald = isAuto ? 'var(--primary)' : isDark ? '#47C98A' : '#1F8A5B';
+  const emeraldDeep = isAuto ? 'var(--primary-hover)' : isDark ? '#7AE0AE' : '#176E48';
+  const gold = isAuto ? 'var(--accent-decor)' : isDark ? '#F7C45F' : '#F59E0B';
+  const core = isAuto ? 'var(--bg)' : isDark ? '#FFFDF5' : '#FBF9F4';
 
   return (
     <svg

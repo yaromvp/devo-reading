@@ -49,12 +49,23 @@ export function PlansCmsPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<PlanCategory | 'all'>('all');
 
-  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
-  const [busyActionLabel, setBusyActionLabel] = useState<string | null>(null);
+  const [busyActions, setBusyActions] = useState<Record<string, string>>({});
   const [planToDelete, setPlanToDelete] = useState<PlanCmsSummary | null>(null);
   const [previewPlanId, setPreviewPlanId] = useState<string | null>(null);
 
   const loadRequestIdRef = useRef(0);
+
+  function setPlanBusy(planId: string, action: string | null) {
+    setBusyActions((prev) => {
+      const next = { ...prev };
+      if (action === null) {
+        delete next[planId];
+      } else {
+        next[planId] = action;
+      }
+      return next;
+    });
+  }
 
   const loadPlans = useCallback(async () => {
     const requestId = ++loadRequestIdRef.current;
@@ -111,8 +122,7 @@ export function PlansCmsPage() {
 
   async function handleTogglePublished(plan: PlanCmsSummary) {
     const nextPublished = !plan.is_published;
-    setBusyPlanId(plan.id);
-    setBusyActionLabel('publish');
+    setPlanBusy(plan.id, 'publish');
     setFeedback(null);
 
     try {
@@ -145,19 +155,17 @@ export function PlansCmsPage() {
         text: err instanceof Error ? err.message : 'No se pudo actualizar el estado del plan.',
       });
     } finally {
-      setBusyPlanId(null);
-      setBusyActionLabel(null);
+      setPlanBusy(plan.id, null);
     }
   }
 
   async function handleDuplicate(plan: PlanCmsSummary) {
     if (!profile) return;
-    setBusyPlanId(plan.id);
-    setBusyActionLabel('duplicate');
+    setPlanBusy(plan.id, 'duplicate');
     setFeedback(null);
 
     try {
-      const res = await duplicatePlan(plan.id, profile.id);
+      const res = await duplicatePlan(plan.id);
       if (res.error || !res.planId) {
         setFeedback({ type: 'error', text: res.error ?? 'No se pudo duplicar el plan.' });
         return;
@@ -174,14 +182,13 @@ export function PlansCmsPage() {
         text: err instanceof Error ? err.message : 'No se pudo duplicar el plan.',
       });
     } finally {
-      setBusyPlanId(null);
-      setBusyActionLabel(null);
+      setPlanBusy(plan.id, null);
     }
   }
 
   async function handleExportJson(plan: PlanCmsSummary) {
-    setBusyPlanId(plan.id);
-    setBusyActionLabel('export');
+    setPlanBusy(plan.id, 'export');
+    setFeedback(null);
     try {
       const res = await fetchAdminPlanDetail(plan.id);
       if (res.error || !res.data) {
@@ -202,15 +209,13 @@ export function PlansCmsPage() {
         text: err instanceof Error ? err.message : 'No se pudo exportar el plan.',
       });
     } finally {
-      setBusyPlanId(null);
-      setBusyActionLabel(null);
+      setPlanBusy(plan.id, null);
     }
   }
 
   async function executeDeletePlan(plan: PlanCmsSummary) {
     setPlanToDelete(null);
-    setBusyPlanId(plan.id);
-    setBusyActionLabel('delete');
+    setPlanBusy(plan.id, 'delete');
     setFeedback(null);
 
     try {
@@ -231,8 +236,7 @@ export function PlansCmsPage() {
         text: err instanceof Error ? err.message : 'No se pudo eliminar el plan.',
       });
     } finally {
-      setBusyPlanId(null);
-      setBusyActionLabel(null);
+      setPlanBusy(plan.id, null);
     }
   }
 
@@ -240,7 +244,6 @@ export function PlansCmsPage() {
     return (
       <PlanEditorView
         planId={view.planId}
-        authorId={profile.id}
         openImportOnMount={view.openImportOnMount}
         onBack={() => {
           setView({ kind: 'catalog' });
@@ -252,6 +255,15 @@ export function PlansCmsPage() {
             text: info.isPublished
               ? `"${info.title}" guardado y publicado en el catálogo móvil.`
               : `Borrador "${info.title}" guardado correctamente.`,
+          });
+          void loadPlans();
+        }}
+        onPublishStateChanged={(info) => {
+          setFeedback({
+            type: 'success',
+            text: info.isPublished
+              ? `"${info.title}" fue publicado y ya aparece en la pestaña Planes de la app móvil.`
+              : `"${info.title}" pasó a Borrador y se ocultó del catálogo móvil.`,
           });
           void loadPlans();
         }}
@@ -425,21 +437,22 @@ export function PlansCmsPage() {
             filteredPlans.find((p) => p.id === previewPlanId) ?? filteredPlans[0];
 
           return (
-            <div className="cms-split-layout mt-md" aria-labelledby={plansTableCaptionId}>
-              <span id={plansTableCaptionId} className="visually-hidden">
+            <section className="cms-split-layout mt-md" aria-labelledby={plansTableCaptionId}>
+              <h2 id={plansTableCaptionId} className="visually-hidden">
                 Catálogo visual de planes de lectura bíblica del CMS
-              </span>
+              </h2>
 
               <div className="cms-plan-cards-list">
                 {filteredPlans.map((plan) => {
-                  const isBusy = busyPlanId === plan.id;
+                  const busyAction = busyActions[plan.id] ?? null;
+                  const isBusy = busyAction !== null;
                   const isSelected = previewPlan?.id === plan.id;
+                  const displayDays = plan.configured_days_count;
 
                   return (
                     <article
                       key={plan.id}
                       className={`cms-plan-card ${isSelected ? 'selected' : ''}`}
-                      onClick={() => setPreviewPlanId(plan.id)}
                     >
                       <PlanCoverSvg
                         category={plan.category}
@@ -453,7 +466,10 @@ export function PlansCmsPage() {
                               {getPlanCategoryLabel(plan.category)}
                             </span>
                             <span className="muted tabular-nums" style={{ fontSize: '0.78rem' }}>
-                              · {plan.total_days} {plan.total_days === 1 ? 'día' : 'días'}
+                              ·{' '}
+                              {displayDays === 0
+                                ? 'Sin días configurados'
+                                : `${displayDays} ${displayDays === 1 ? 'día' : 'días'}`}
                             </span>
                             {plan.is_official ? (
                               <span className="badge badge-info">Oficial</span>
@@ -465,9 +481,14 @@ export function PlansCmsPage() {
                           </span>
                         </div>
 
-                        <strong style={{ fontSize: '1.05rem', color: 'var(--text)' }}>
+                        <button
+                          type="button"
+                          className="cms-plan-title-btn"
+                          aria-pressed={isSelected}
+                          onClick={() => setPreviewPlanId(plan.id)}
+                        >
                           {plan.title}
-                        </strong>
+                        </button>
 
                         {plan.description ? (
                           <p className="muted" style={{ fontSize: '0.84rem', lineHeight: 1.45 }}>
@@ -485,7 +506,6 @@ export function PlansCmsPage() {
                             marginTop: 'auto',
                             paddingTop: '0.35rem',
                           }}
-                          onClick={(e) => e.stopPropagation()}
                         >
                           <span className="muted tabular-nums" style={{ fontSize: '0.8rem' }}>
                             👥 {plan.enrolled_users_count}{' '}
@@ -510,7 +530,7 @@ export function PlansCmsPage() {
                               onClick={() => void handleDuplicate(plan)}
                               disabled={isBusy}
                             >
-                              {isBusy && busyActionLabel === 'duplicate' ? '...' : 'Duplicar'}
+                              {busyAction === 'duplicate' ? '...' : 'Duplicar'}
                             </button>
                             <button
                               type="button"
@@ -518,7 +538,7 @@ export function PlansCmsPage() {
                               onClick={() => void handleTogglePublished(plan)}
                               disabled={isBusy}
                             >
-                              {isBusy && busyActionLabel === 'publish'
+                              {busyAction === 'publish'
                                 ? '...'
                                 : plan.is_published
                                   ? 'Ocultar'
@@ -574,7 +594,12 @@ export function PlansCmsPage() {
                             fontWeight: 700,
                           }}
                         >
-                          {getPlanCategoryLabel(previewPlan.category)} · {previewPlan.total_days} días
+                          {getPlanCategoryLabel(previewPlan.category)} ·{' '}
+                          {previewPlan.configured_days_count === 0
+                            ? 'Sin días'
+                            : `${previewPlan.configured_days_count} ${
+                                previewPlan.configured_days_count === 1 ? 'día' : 'días'
+                              }`}
                         </span>
                         <strong style={{ fontSize: '0.98rem', lineHeight: 1.2 }}>
                           {previewPlan.title}
@@ -586,11 +611,16 @@ export function PlansCmsPage() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
                         <span className="muted">Avance del plan</span>
                         <strong style={{ color: 'var(--primary-text)' }}>
-                          Día 1 de {previewPlan.total_days}
+                          {previewPlan.configured_days_count > 0
+                            ? `Día 1 de ${previewPlan.configured_days_count}`
+                            : 'Sin días configurados'}
                         </strong>
                       </div>
                       <div className="group-bar-track" style={{ blockSize: '6px' }}>
-                        <div className="group-bar-fill group-bar-fill--emerald" style={{ width: '10%' }} />
+                        <div
+                          className="group-bar-fill group-bar-fill--emerald"
+                          style={{ width: previewPlan.configured_days_count > 0 ? '10%' : '0%' }}
+                        />
                       </div>
 
                       <div
@@ -635,7 +665,7 @@ export function PlansCmsPage() {
                   </p>
                 </aside>
               ) : null}
-            </div>
+            </section>
           );
         })()}
       </section>

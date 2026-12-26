@@ -426,7 +426,8 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
     },
     fontFamilyDescSelected: {
-      color: '#D7E8E0',
+      color: colors.onPrimary,
+      opacity: 0.85,
     },
     fontRow: {
       flexDirection: 'row',

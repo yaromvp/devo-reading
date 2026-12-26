@@ -30,13 +30,6 @@ export interface Group {
   created_at: string;
 }
 
-export interface GroupMember {
-  id: string;
-  group_id: string;
-  user_id: string;
-  joined_at: string;
-}
-
 export interface ReadingPlan {
   id: string;
   title: string;

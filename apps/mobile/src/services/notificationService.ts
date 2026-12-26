@@ -22,6 +22,16 @@ export interface ReminderRuntimeInfo {
 }
 
 let runtimeConfigured = false;
+let reminderOperationQueue: Promise<unknown> = Promise.resolve();
+
+function serializeReminderOp<T>(fn: () => Promise<T>): Promise<T> {
+  const run = reminderOperationQueue.catch(() => undefined).then(fn);
+  reminderOperationQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
 
 /**
  * Configura el manejador global de notificaciones en primer plano y el canal de Android.
@@ -103,7 +113,7 @@ export async function getReminderRuntimeInfo(): Promise<ReminderRuntimeInfo> {
   }
 }
 
-export async function requestReminderPermissions(): Promise<ReminderPermissionState> {
+async function requestReminderPermissions(): Promise<ReminderPermissionState> {
   if (Platform.OS === 'web') return 'unsupported';
 
   try {
@@ -124,7 +134,7 @@ export async function requestReminderPermissions(): Promise<ReminderPermissionSt
  * Cancela únicamente las notificaciones locales programadas por Reading Devo
  * para el recordatorio devocional diario, evitando duplicados.
  */
-export async function cancelDailyReadingReminders(): Promise<void> {
+async function cancelDailyReadingRemindersInternal(): Promise<void> {
   if (Platform.OS === 'web') return;
 
   try {
@@ -140,11 +150,22 @@ export async function cancelDailyReadingReminders(): Promise<void> {
   }
 }
 
+export function cancelDailyReadingReminders(): Promise<void> {
+  return serializeReminderOp(cancelDailyReadingRemindersInternal);
+}
+
 /**
  * Programa un recordatorio diario recurrente (`DAILY`) a la hora indicada ("HH:MM").
  * Solicita permisos si `promptForPermission` es `true`.
  */
-export async function scheduleDailyReadingReminder(
+export function scheduleDailyReadingReminder(
+  timeHHMM: string,
+  options?: { promptForPermission?: boolean }
+): Promise<ReminderScheduleResult> {
+  return serializeReminderOp(() => scheduleDailyReadingReminderInternal(timeHHMM, options));
+}
+
+async function scheduleDailyReadingReminderInternal(
   timeHHMM: string,
   options?: { promptForPermission?: boolean }
 ): Promise<ReminderScheduleResult> {
@@ -183,7 +204,7 @@ export async function scheduleDailyReadingReminder(
       };
     }
 
-    await cancelDailyReadingReminders();
+    await cancelDailyReadingRemindersInternal();
 
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -287,34 +308,42 @@ export async function sendTestReadingNotification(): Promise<ReminderScheduleRes
  * Sincroniza silenciosamente el recordatorio programado con el horario guardado en `profiles`
  * sin mostrar diálogos intrusivos de permiso al arrancar la app.
  */
-export async function reconcileReminderWithProfile(
+export function reconcileReminderWithProfile(
   dailyReminderTime?: string | null
 ): Promise<void> {
-  if (Platform.OS === 'web') return;
+  return serializeReminderOp(async () => {
+    if (Platform.OS === 'web') return;
 
-  const parsed = parseReminderTime(dailyReminderTime);
-  if (!parsed) {
-    await cancelDailyReadingReminders();
-    return;
-  }
-
-  const info = await getReminderRuntimeInfo();
-  if (info.permissionState === 'granted') {
-    const hhmm = `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`;
-    try {
-      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-      const matching = scheduled.filter(
-        (req) => req.content?.data?.kind === DAILY_REMINDER_KIND
-      );
-      if (matching.length === 1) {
-        const trigger = matching[0].trigger as { hour?: number; minute?: number } | null;
-        if (trigger?.hour === parsed.hour && trigger?.minute === parsed.minute) {
-          return;
-        }
-      }
-    } catch {
-      // Si falla la inspección, reprogramar normalmente
+    const parsed = parseReminderTime(dailyReminderTime);
+    if (!parsed) {
+      await cancelDailyReadingRemindersInternal();
+      return;
     }
-    await scheduleDailyReadingReminder(hhmm, { promptForPermission: false });
-  }
+
+    const info = await getReminderRuntimeInfo();
+    if (info.permissionState === 'granted') {
+      const hhmm = `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`;
+      try {
+        const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+        const matching = scheduled.filter(
+          (req) => req.content?.data?.kind === DAILY_REMINDER_KIND
+        );
+        if (matching.length === 1) {
+          const trigger = matching[0].trigger as {
+            hour?: number;
+            minute?: number;
+            dateComponents?: { hour?: number; minute?: number };
+          } | null;
+          const scheduledHour = trigger?.hour ?? trigger?.dateComponents?.hour;
+          const scheduledMinute = trigger?.minute ?? trigger?.dateComponents?.minute;
+          if (scheduledHour === parsed.hour && scheduledMinute === parsed.minute) {
+            return;
+          }
+        }
+      } catch {
+        // Si falla la inspección, reprogramar normalmente
+      }
+      await scheduleDailyReadingReminderInternal(hhmm, { promptForPermission: false });
+    }
+  });
 }

@@ -93,6 +93,8 @@ export function ConfirmDialog({
     };
   }, []);
 
+  const shouldRender = open || renderContent;
+
   return (
     <dialog
       ref={dialogRef}
@@ -101,7 +103,7 @@ export function ConfirmDialog({
       aria-describedby={descId}
       {...({ closedby: 'closerequest' } as Record<string, string>)}
     >
-      {renderContent ? (
+      {shouldRender ? (
         <form method="dialog" className="modal-surface">
           <div className="modal-header">
             <h2 id={titleId}>{title}</h2>

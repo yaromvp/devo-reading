@@ -32,11 +32,18 @@ export function CopyButton({
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [announcement, setAnnouncement] = useState('');
   const timerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
+      }
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
       }
     };
   }, []);
@@ -47,6 +54,10 @@ export function CopyButton({
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
+    }
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
 
     let ok = false;
@@ -59,6 +70,8 @@ export function CopyButton({
       ok = false;
     }
 
+    if (!mountedRef.current) return;
+
     const nextStatus = ok ? 'copied' : 'failed';
     let message = ok ? copiedMessage : failedMessage;
     // Evita que VoiceOver omita anuncios consecutivos idénticos
@@ -69,11 +82,15 @@ export function CopyButton({
 
     setStatus(nextStatus);
     setAnnouncement('');
-    requestAnimationFrame(() => {
-      setAnnouncement(message);
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      if (mountedRef.current) {
+        setAnnouncement(message);
+      }
     });
 
     timerRef.current = window.setTimeout(() => {
+      if (!mountedRef.current) return;
       setStatus('idle');
       setAnnouncement('');
       timerRef.current = null;

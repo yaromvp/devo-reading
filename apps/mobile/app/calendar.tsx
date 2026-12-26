@@ -126,6 +126,10 @@ export default function CalendarScreen() {
   const hasLoadedOnceRef = useRef<boolean>(false);
   const rangeRequestSeqRef = useRef<number>(0);
   const metaRequestSeqRef = useRef<number>(0);
+  const [currentWeekLogs, setCurrentWeekLogs] = useState<DailyLog[]>([]);
+  const [currentWeekPriorLogs, setCurrentWeekPriorLogs] = useState<DailyLog[]>([]);
+  const [currentWeekPortionToDay, setCurrentWeekPortionToDay] = useState<Record<string, string>>({});
+  const [currentWeekPlanReqs, setCurrentWeekPlanReqs] = useState<Record<string, PlanDayRequirement>>({});
 
   const monthBounds = useMemo(
     () => getMonthDateBounds(visibleYear, visibleMonth),
@@ -203,13 +207,22 @@ export default function CalendarScreen() {
       setAllReadingDates([]);
       setActivePlansCount(0);
       setBehindPlans([]);
+      setCurrentWeekLogs([]);
+      setCurrentWeekPriorLogs([]);
+      setCurrentWeekPortionToDay({});
+      setCurrentWeekPlanReqs({});
       return;
     }
 
+    const currentWeekDates = getWeekDates(getWeekStartMonday(currentToday));
+    const weekStart = currentWeekDates[0];
+    const weekEnd = currentWeekDates[currentWeekDates.length - 1];
+
     const seq = ++metaRequestSeqRef.current;
-    const [streakRes, graceRes] = await Promise.all([
+    const [streakRes, graceRes, weekRangeRes] = await Promise.all([
       fetchUserReadingDatesForStreak(userId),
       fetchGraceCatchUpPlans(userId, currentToday),
+      fetchCalendarRangeData(userId, weekStart, weekEnd),
     ]);
 
     if (seq !== metaRequestSeqRef.current) return;
@@ -221,6 +234,13 @@ export default function CalendarScreen() {
     if (!graceRes.error) {
       setActivePlansCount(graceRes.activePlansCount);
       setBehindPlans(graceRes.behindPlans);
+    }
+
+    if (!weekRangeRes.error) {
+      setCurrentWeekLogs(weekRangeRes.logs);
+      setCurrentWeekPriorLogs(weekRangeRes.priorPlanLogs);
+      setCurrentWeekPortionToDay(weekRangeRes.portionToPlanDayId);
+      setCurrentWeekPlanReqs(weekRangeRes.planDayRequirements);
     }
   }, [userId]);
 
@@ -594,10 +614,22 @@ export default function CalendarScreen() {
     });
   }
 
+  const currentWeekSummariesByDate = useMemo(() => {
+    const currentWeekDates = getWeekDates(getWeekStartMonday(todayIso));
+    return buildCalendarDaySummaries({
+      dates: currentWeekDates,
+      todayIso,
+      logs: [...currentWeekPriorLogs, ...currentWeekLogs],
+      notes: [],
+      portionToPlanDayId: currentWeekPortionToDay,
+      planDayRequirements: currentWeekPlanReqs,
+    });
+  }, [todayIso, currentWeekPriorLogs, currentWeekLogs, currentWeekPortionToDay, currentWeekPlanReqs]);
+
   const weeklyBarDays = useMemo<WeeklyBarDayItem[]>(() => {
     const currentWeekDates = getWeekDates(getWeekStartMonday(todayIso));
     return currentWeekDates.map((dateIso, idx) => {
-      const summary = summariesByDate[dateIso];
+      const summary = currentWeekSummariesByDate[dateIso] ?? summariesByDate[dateIso];
       return {
         dateIso,
         label: WEEKDAY_NARROW_MON_ES[idx] ?? '',
@@ -607,7 +639,7 @@ export default function CalendarScreen() {
         isSelected: dateIso === selectedDate,
       };
     });
-  }, [selectedDate, summariesByDate, todayIso]);
+  }, [currentWeekSummariesByDate, selectedDate, summariesByDate, todayIso]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -646,7 +678,14 @@ export default function CalendarScreen() {
         {/* Gráfico de barras semanal */}
         <WeeklyBarChart
           days={weeklyBarDays}
-          onSelectDate={(dateIso) => setSelectedDate(dateIso)}
+          onSelectDate={(dateIso) => {
+            setSelectedDate(dateIso);
+            const parts = parseIsoDateParts(dateIso);
+            if (parts && (parts.year !== visibleYear || parts.month - 1 !== visibleMonth)) {
+              setVisibleYear(parts.year);
+              setVisibleMonth(parts.month - 1);
+            }
+          }}
         />
 
         <MonthlyHeatmapCard

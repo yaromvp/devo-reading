@@ -81,7 +81,7 @@ export function GroupFormModal({
     event.preventDefault();
     if (name.trim().length < 3) {
       setNameInvalid(true);
-      setError('El nombre del grupo debe tener al menos 3 caracteres.');
+      setError(null);
       return;
     }
 
@@ -163,7 +163,7 @@ export function GroupFormModal({
             aria-invalid={nameInvalid ? 'true' : undefined}
             aria-describedby={nameInvalid ? nameErrorId : undefined}
             onBlur={() => {
-              if (name.trim().length > 0 && name.trim().length < 3) {
+              if (name.length > 0 && name.trim().length < 3) {
                 setNameInvalid(true);
               }
             }}

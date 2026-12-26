@@ -7,15 +7,6 @@ import { useThemedStyles } from '@/context/ThemeContext';
 import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
 
-function getInitials(name?: string | null, email?: string | null): string {
-  const source = name?.trim() || email?.trim() || 'U';
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
-}
-
 function getFirstName(name?: string | null): string | null {
   const trimmed = name?.trim();
   if (!trimmed) return null;

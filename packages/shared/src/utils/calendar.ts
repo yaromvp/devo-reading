@@ -56,6 +56,18 @@ const STRICT_ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const GRACE_CATCHUP_MIDNIGHT_TOLERANCE_MS = 30 * 1000;
 
+/**
+ * Ordena dos timestamps ISO de más reciente a más antiguo tolerando zonas/formatos mixtos.
+ */
+export function compareIsoTimestampsDesc(a: string, b: string): number {
+  const msA = Date.parse(a);
+  const msB = Date.parse(b);
+  if (Number.isFinite(msA) && Number.isFinite(msB) && msA !== msB) {
+    return msB - msA;
+  }
+  return b.localeCompare(a);
+}
+
 export interface PlanDayRequirement {
   planDayId: string;
   planId: string;

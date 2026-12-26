@@ -72,12 +72,7 @@ function getUnknownErrorMessage(err: unknown, fallback: string): string {
 function isMissingRpcSignatureError(error: { code?: string; message: string }): boolean {
   if (error.code === 'PGRST202') return true;
   const lower = error.message.toLowerCase();
-  return (
-    lower.includes('could not find the function') ||
-    lower.includes('function public.get_groups_pastoral_summary') ||
-    lower.includes('function public.get_group_pastoral_summary') ||
-    lower.includes('schema cache')
-  );
+  return lower.includes('could not find the function') && lower.includes('schema cache');
 }
 
 async function fetchPaginatedRpc<TRow>(
@@ -110,47 +105,54 @@ export async function fetchPastoralGroups(
   role: UserRole,
   scope: AdminGroupScope = 'all'
 ): Promise<{ data: GroupWithMeta[]; error: string | null }> {
-  let query = supabase
-    .from('groups')
-    .select(
-      'id, name, description, leader_id, invite_code, active_plan_id, created_at, leader:profiles!leader_id(full_name), active_plan:reading_plans!active_plan_id(title), group_members(count)'
-    )
-    .order('created_at', { ascending: false });
+  try {
+    let query = supabase
+      .from('groups')
+      .select(
+        'id, name, description, leader_id, invite_code, active_plan_id, created_at, leader:profiles!leader_id(full_name), active_plan:reading_plans!active_plan_id(title), group_members(count)'
+      )
+      .order('created_at', { ascending: false });
 
-  if (role !== 'admin' || scope === 'mine') {
-    query = query.eq('leader_id', userId);
-  }
+    if (role !== 'admin' || scope === 'mine') {
+      query = query.eq('leader_id', userId);
+    }
 
-  const { data, error } = await query;
+    const { data, error } = await query;
 
-  if (error) {
-    return { data: [], error: mapAdminError(error.message) };
-  }
+    if (error) {
+      return { data: [], error: mapAdminError(error.message) };
+    }
 
-  const rows = (data ?? []) as unknown as RawGroupRelationRow[];
+    const rows = (data ?? []) as unknown as RawGroupRelationRow[];
 
-  const mapped: GroupWithMeta[] = rows.map((row) => {
-    const leaderRel = unwrapSingle(row.leader);
-    const planRel = unwrapSingle(row.active_plan);
-    const memberCount = row.group_members?.[0]?.count ?? 0;
+    const mapped: GroupWithMeta[] = rows.map((row) => {
+      const leaderRel = unwrapSingle(row.leader);
+      const planRel = unwrapSingle(row.active_plan);
+      const memberCount = row.group_members?.[0]?.count ?? 0;
 
+      return {
+        id: row.id,
+        name: row.name,
+        description: row.description ?? null,
+        leaderId: row.leader_id,
+        leaderName: leaderRel?.full_name?.trim() || 'Líder del grupo',
+        inviteCode: row.invite_code,
+        activePlanId: row.active_plan_id ?? null,
+        activePlanTitle: planRel?.title ?? null,
+        memberCount,
+        isLeader: row.leader_id === userId,
+        joinedAt: null,
+        createdAt: row.created_at,
+      };
+    });
+
+    return { data: mapped, error: null };
+  } catch (err) {
     return {
-      id: row.id,
-      name: row.name,
-      description: row.description ?? null,
-      leaderId: row.leader_id,
-      leaderName: leaderRel?.full_name?.trim() || 'Líder del grupo',
-      inviteCode: row.invite_code,
-      activePlanId: row.active_plan_id ?? null,
-      activePlanTitle: planRel?.title ?? null,
-      memberCount,
-      isLeader: row.leader_id === userId,
-      joinedAt: null,
-      createdAt: row.created_at,
+      data: [],
+      error: getUnknownErrorMessage(err, 'No se pudieron cargar los grupos pastorales.'),
     };
-  });
-
-  return { data: mapped, error: null };
+  }
 }
 
 /**
@@ -181,9 +183,11 @@ export async function fetchGroupPastoralSummary(groupId: string): Promise<{
     }
 
     const mapped = rpcRes.data.map((row) => mapPastoralSummaryRow(row, todayIso));
-    const missingAvatarIds = mapped.filter((m) => !m.avatarUrl).map((m) => m.userId);
-    if (missingAvatarIds.length > 0) {
-      const avatarsById = await fetchProfileAvatarsByIds(missingAvatarIds);
+    const missingAvatarColumnIds = rpcRes.data
+      .filter((row) => !('avatar_url' in row))
+      .map((row) => row.user_id);
+    if (missingAvatarColumnIds.length > 0) {
+      const avatarsById = await fetchProfileAvatarsByIds(missingAvatarColumnIds);
       for (const m of mapped) {
         if (!m.avatarUrl && avatarsById[m.userId]) {
           m.avatarUrl = avatarsById[m.userId];
@@ -248,11 +252,13 @@ export async function fetchPastoralOverview(
     );
 
     if (!batchRes.error) {
-      const missingAvatarIds = batchRes.data
-        .filter((row) => !row.avatar_url?.trim())
+      const missingAvatarColumnIds = batchRes.data
+        .filter((row) => !('avatar_url' in row))
         .map((row) => row.user_id);
       const avatarsById =
-        missingAvatarIds.length > 0 ? await fetchProfileAvatarsByIds(missingAvatarIds) : {};
+        missingAvatarColumnIds.length > 0
+          ? await fetchProfileAvatarsByIds(missingAvatarColumnIds)
+          : {};
 
       const membersByGroupId = new Map<string, MemberPastoralSummary[]>();
       for (const row of batchRes.data) {
@@ -605,7 +611,7 @@ export async function sendGroupEncouragement(params: {
     });
 
     if (error) {
-      if (error.code === 'PGRST202' || error.message.toLowerCase().includes('send_group_encouragement')) {
+      if (isMissingRpcSignatureError(error)) {
         return {
           error: 'Falta aplicar la migración SQL 0009 en Supabase para enviar ánimos dentro de la app.',
         };

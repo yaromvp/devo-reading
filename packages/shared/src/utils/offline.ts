@@ -4,6 +4,7 @@ import type {
   PlanPortion,
   PrayerRequest,
 } from '../types/database';
+import { compareIsoTimestampsDesc } from './calendar';
 
 export type OfflineMutationStatus = 'pending' | 'failed';
 
@@ -77,6 +78,7 @@ export interface OfflinePrayerDeletePayload {
 
 export interface OfflineProfileUpdatePayload {
   full_name?: string;
+  avatar_url?: string | null;
   preferred_translation?: string;
   daily_reminder_time?: string | null;
 }
@@ -103,13 +105,12 @@ export type OfflineQueueItem = OfflineMutationBody & {
   lastError: string | null;
 };
 
-function compareIsoTimestampsDesc(a: string, b: string): number {
-  const msA = Date.parse(a);
-  const msB = Date.parse(b);
-  if (Number.isFinite(msA) && Number.isFinite(msB) && msA !== msB) {
-    return msB - msA;
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const key of Object.keys(obj) as Array<keyof T>) {
+    if (obj[key] !== undefined) out[key] = obj[key];
   }
-  return b.localeCompare(a);
+  return out;
 }
 
 /**
@@ -148,6 +149,7 @@ export function enqueueAndCoalesceMutation(
 
   // 2. Notas SOAP (devotional_notes)
   if (incoming.type === 'SOAP_NOTE_UPDATE') {
+    const cleanUpdates = stripUndefined(incoming.payload.updates) as OfflineSoapNoteUpdatePayload['updates'];
     const createIdx = next.findIndex(
       (item) => sameEntity(item) && item.type === 'SOAP_NOTE_CREATE'
     );
@@ -163,7 +165,7 @@ export function enqueueAndCoalesceMutation(
           payload: {
             note: {
               ...existing.payload.note,
-              ...incoming.payload.updates,
+              ...cleanUpdates,
             },
           },
         };
@@ -187,7 +189,7 @@ export function enqueueAndCoalesceMutation(
             noteId: existing.payload.noteId,
             updates: {
               ...existing.payload.updates,
-              ...incoming.payload.updates,
+              ...cleanUpdates,
             },
           },
         };
@@ -195,7 +197,10 @@ export function enqueueAndCoalesceMutation(
       }
     }
 
-    next.push(incoming);
+    next.push({
+      ...incoming,
+      payload: { noteId: incoming.payload.noteId, updates: cleanUpdates },
+    });
     return next;
   }
 
@@ -226,6 +231,7 @@ export function enqueueAndCoalesceMutation(
 
   // 3. Peticiones de Oración (prayer_requests)
   if (incoming.type === 'PRAYER_UPDATE') {
+    const cleanUpdates = stripUndefined(incoming.payload.updates) as OfflinePrayerUpdatePayload['updates'];
     const createIdx = next.findIndex(
       (item) => sameEntity(item) && item.type === 'PRAYER_CREATE'
     );
@@ -241,7 +247,7 @@ export function enqueueAndCoalesceMutation(
           payload: {
             prayer: {
               ...existing.payload.prayer,
-              ...incoming.payload.updates,
+              ...cleanUpdates,
             },
           },
         };
@@ -265,7 +271,7 @@ export function enqueueAndCoalesceMutation(
             prayerId: existing.payload.prayerId,
             updates: {
               ...existing.payload.updates,
-              ...incoming.payload.updates,
+              ...cleanUpdates,
             },
           },
         };
@@ -273,7 +279,10 @@ export function enqueueAndCoalesceMutation(
       }
     }
 
-    next.push(incoming);
+    next.push({
+      ...incoming,
+      payload: { prayerId: incoming.payload.prayerId, updates: cleanUpdates },
+    });
     return next;
   }
 
@@ -304,6 +313,7 @@ export function enqueueAndCoalesceMutation(
 
   // 4. Perfil (profiles): fusionar múltiples actualizaciones de perfil en una sola
   if (incoming.type === 'PROFILE_UPDATE') {
+    const cleanPayload = stripUndefined(incoming.payload as Record<string, unknown>) as OfflineProfileUpdatePayload;
     const profileIdx = next.findIndex(
       (item) => item.type === 'PROFILE_UPDATE' && sameEntity(item)
     );
@@ -318,13 +328,16 @@ export function enqueueAndCoalesceMutation(
           lastError: null,
           payload: {
             ...existing.payload,
-            ...incoming.payload,
+            ...cleanPayload,
           },
         };
         return next;
       }
     }
-    next.push(incoming);
+    next.push({
+      ...incoming,
+      payload: cleanPayload,
+    });
     return next;
   }
 
@@ -382,7 +395,7 @@ export function applyPendingSoapNoteMutations(
       if (existing) {
         byId.set(item.payload.noteId, {
           ...existing,
-          ...item.payload.updates,
+          ...stripUndefined(item.payload.updates),
         });
       }
     } else if (item.type === 'SOAP_NOTE_DELETE') {
@@ -418,7 +431,7 @@ export function applyPendingPrayerMutations(
       if (existing) {
         byId.set(item.payload.prayerId, {
           ...existing,
-          ...item.payload.updates,
+          ...stripUndefined(item.payload.updates),
         });
       }
     } else if (item.type === 'PRAYER_DELETE') {

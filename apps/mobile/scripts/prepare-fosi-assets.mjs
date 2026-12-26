@@ -51,7 +51,7 @@ async function main() {
         throw new Error(`No existe el archivo de entrada para ${variant.key}: ${inputPath}`);
       }
       const normalized = await generateImageAsync(
-        { projectRoot: mobileRoot, cacheType: `fosi-normalize-${Date.now()}` },
+        { projectRoot: mobileRoot, cacheType: `fosi-normalize-${variant.key}` },
         {
           src: inputPath,
           width: 1024,
@@ -72,7 +72,7 @@ async function main() {
 
   const [iconImg, adaptiveImg, splashImg, faviconImg] = await Promise.all([
     generateImageAsync(
-      { projectRoot: mobileRoot, cacheType: `fosi-base-icon-${Date.now()}` },
+      { projectRoot: mobileRoot, cacheType: 'fosi-base-icon' },
       {
         src: morningPath,
         width: 1024,
@@ -83,7 +83,7 @@ async function main() {
       }
     ),
     generateImageAsync(
-      { projectRoot: mobileRoot, cacheType: `fosi-base-adaptive-${Date.now()}` },
+      { projectRoot: mobileRoot, cacheType: 'fosi-base-adaptive' },
       {
         src: morningPath,
         width: 1024,
@@ -94,7 +94,7 @@ async function main() {
       }
     ),
     generateImageAsync(
-      { projectRoot: mobileRoot, cacheType: `fosi-base-splash-${Date.now()}` },
+      { projectRoot: mobileRoot, cacheType: 'fosi-base-splash' },
       {
         src: morningPath,
         width: 1024,
@@ -105,7 +105,7 @@ async function main() {
       }
     ),
     generateImageAsync(
-      { projectRoot: mobileRoot, cacheType: `fosi-base-favicon-${Date.now()}` },
+      { projectRoot: mobileRoot, cacheType: 'fosi-base-favicon' },
       {
         src: morningPath,
         width: 48,

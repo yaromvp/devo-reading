@@ -32,6 +32,7 @@ import {
   readCachedDevotionalNotes,
 } from '../offline/offlineCache';
 import { readOfflineQueue } from '../offline/offlineQueue';
+import { waitForActiveUserSync } from '../offline/syncEngine';
 
 export interface CalendarRangeDataResult {
   logs: DailyLog[];
@@ -132,6 +133,7 @@ export async function fetchCalendarRangeData(
   }
 
   try {
+    await waitForActiveUserSync(userId);
     const [logsRes, notesRes] = await Promise.all([
       supabase
         .from('daily_logs')
@@ -172,11 +174,6 @@ export async function fetchCalendarRangeData(
     const remoteLogs = logsRes.data ?? [];
     const remoteNotes = notesRes.data ?? [];
 
-    await Promise.all([
-      mergeCachedDailyLogs(userId, remoteLogs, { startDate, endDate }),
-      mergeCachedDevotionalNotes(userId, remoteNotes, { startDate, endDate }),
-    ]);
-
     const latestQueue = await readOfflineQueue(userId);
     const logs = applyPendingDailyLogMutations(remoteLogs, latestQueue, userId).filter(
       (log) => log.log_date >= startDate && log.log_date <= endDate
@@ -184,6 +181,11 @@ export async function fetchCalendarRangeData(
     const notes = applyPendingSoapNoteMutations(remoteNotes, latestQueue, userId).filter(
       (note) => note.note_date >= startDate && note.note_date <= endDate
     );
+
+    await Promise.all([
+      mergeCachedDailyLogs(userId, logs, { startDate, endDate }),
+      mergeCachedDevotionalNotes(userId, notes, { startDate, endDate }),
+    ]);
 
     const uniquePortionIds = Array.from(
       new Set(

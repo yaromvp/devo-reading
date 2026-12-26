@@ -47,6 +47,20 @@ export interface SyncRunResult {
 
 const activeSyncByUser = new Map<string, Promise<SyncRunResult>>();
 
+/**
+ * Si existe una sincronización en curso para `userId`, espera a que finalice antes de
+ * ejecutar lecturas remotas que reemplacen rangos en caché.
+ */
+export async function waitForActiveUserSync(userId: string): Promise<void> {
+  const active = activeSyncByUser.get(userId);
+  if (!active) return;
+  try {
+    await active;
+  } catch {
+    // No bloquear lecturas si la sincronización previa falló
+  }
+}
+
 function isDuplicateKeyError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   return error.code === '23505' || (error.message?.toLowerCase().includes('duplicate key') ?? false);

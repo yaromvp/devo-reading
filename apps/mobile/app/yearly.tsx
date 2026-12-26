@@ -247,42 +247,44 @@ export default function YearlyCanonScreen() {
   }
 
   async function handleMarkChapter(book: BookProgress, chapter: number) {
-    if (!userId) return;
+    if (!userId || busyChapter !== null || markingRemaining) return;
     setBusyChapter(chapter);
     setModalFeedback(null);
 
-    const logDate = getLocalDateString();
-    const { data, error, queuedOffline } = await markCanonChaptersRead({
-      userId,
-      bookCode: book.code,
-      chapters: [chapter],
-      logDate,
-    });
-
-    setBusyChapter(null);
-
-    if (error) {
-      setModalFeedback({
-        type: 'error',
-        text: `No se pudo marcar ${book.name} ${chapter}: ${error}`,
+    try {
+      const logDate = getLocalDateString();
+      const { data, error, queuedOffline } = await markCanonChaptersRead({
+        userId,
+        bookCode: book.code,
+        chapters: [chapter],
+        logDate,
       });
-      return;
-    }
 
-    if (data.length > 0) {
-      setAllLogs((prev) => [...data, ...prev]);
-      setModalFeedback({
-        type: 'success',
-        text: queuedOffline
-          ? `${book.name} ${chapter} guardado sin conexión. Se sincronizará al reconectar.`
-          : `${book.name} ${chapter} marcado como leído hoy.`,
-      });
-    } else {
-      setModalFeedback({
-        type: 'info',
-        text: `${book.name} ${chapter} ya estaba registrado hoy.`,
-      });
-      void loadCanonData(false, true);
+      if (error) {
+        setModalFeedback({
+          type: 'error',
+          text: `No se pudo marcar ${book.name} ${chapter}: ${error}`,
+        });
+        return;
+      }
+
+      if (data.length > 0) {
+        setAllLogs((prev) => [...data, ...prev]);
+        setModalFeedback({
+          type: 'success',
+          text: queuedOffline
+            ? `${book.name} ${chapter} guardado sin conexión. Se sincronizará al reconectar.`
+            : `${book.name} ${chapter} marcado como leído hoy.`,
+        });
+      } else {
+        setModalFeedback({
+          type: 'info',
+          text: `${book.name} ${chapter} ya estaba registrado hoy.`,
+        });
+        void loadCanonData(false, true);
+      }
+    } finally {
+      setBusyChapter(null);
     }
   }
 
@@ -292,67 +294,71 @@ export default function YearlyCanonScreen() {
     logIds: string[],
     label: string
   ) {
-    if (!userId || logIds.length === 0) return;
+    if (!userId || logIds.length === 0 || busyChapter !== null || markingRemaining) return;
     setBusyChapter(chapter);
     setModalFeedback(null);
 
-    const { error, queuedOffline } = await unmarkCanonChapterLogs(userId, logIds);
+    try {
+      const { error, queuedOffline } = await unmarkCanonChapterLogs(userId, logIds);
 
-    setBusyChapter(null);
+      if (error) {
+        setModalFeedback({
+          type: 'error',
+          text: `No se pudo desmarcar ${label}: ${error}`,
+        });
+        return;
+      }
 
-    if (error) {
+      const removedSet = new Set(logIds);
+      setAllLogs((prev) => prev.filter((log) => !removedSet.has(log.id)));
       setModalFeedback({
-        type: 'error',
-        text: `No se pudo desmarcar ${label}: ${error}`,
+        type: 'info',
+        text: queuedOffline
+          ? `${label} desmarcado sin conexión. Se sincronizará al reconectar.`
+          : `${label} se desmarcó correctamente.`,
       });
-      return;
+    } finally {
+      setBusyChapter(null);
     }
-
-    const removedSet = new Set(logIds);
-    setAllLogs((prev) => prev.filter((log) => !removedSet.has(log.id)));
-    setModalFeedback({
-      type: 'info',
-      text: queuedOffline
-        ? `${label} desmarcado sin conexión. Se sincronizará al reconectar.`
-        : `${label} se desmarcó correctamente.`,
-    });
   }
 
   async function handleMarkRemaining(book: BookProgress, chapters: number[]) {
-    if (!userId || chapters.length === 0) return;
+    if (!userId || chapters.length === 0 || markingRemaining || busyChapter !== null) return;
     setMarkingRemaining(true);
     setModalFeedback(null);
 
-    const logDate = getLocalDateString();
-    const { data, error, queuedOffline } = await markCanonChaptersRead({
-      userId,
-      bookCode: book.code,
-      chapters,
-      logDate,
-    });
-
-    setMarkingRemaining(false);
-
-    if (error) {
-      setModalFeedback({
-        type: 'error',
-        text: `No se pudieron marcar los capítulos faltantes de ${book.name}: ${error}`,
+    try {
+      const logDate = getLocalDateString();
+      const { data, error, queuedOffline } = await markCanonChaptersRead({
+        userId,
+        bookCode: book.code,
+        chapters,
+        logDate,
       });
-      return;
-    }
 
-    if (data.length > 0) {
-      setAllLogs((prev) => [...data, ...prev]);
-      const offlineSuffix = queuedOffline ? ' (guardado sin conexión · se sincronizará al reconectar)' : '';
-      setModalFeedback({
-        type: 'success',
-        text:
-          data.length === 1
-            ? `¡${book.name} completado! Se registró el capítulo faltante${offlineSuffix}.`
-            : `¡${book.name} completado! Se registraron ${data.length} capítulos${offlineSuffix}.`,
-      });
-    } else {
-      void loadCanonData(false, true);
+      if (error) {
+        setModalFeedback({
+          type: 'error',
+          text: `No se pudieron marcar los capítulos faltantes de ${book.name}: ${error}`,
+        });
+        return;
+      }
+
+      if (data.length > 0) {
+        setAllLogs((prev) => [...data, ...prev]);
+        const offlineSuffix = queuedOffline ? ' (guardado sin conexión · se sincronizará al reconectar)' : '';
+        setModalFeedback({
+          type: 'success',
+          text:
+            data.length === 1
+              ? `¡${book.name} completado! Se registró el capítulo faltante${offlineSuffix}.`
+              : `¡${book.name} completado! Se registraron ${data.length} capítulos${offlineSuffix}.`,
+        });
+      } else {
+        void loadCanonData(false, true);
+      }
+    } finally {
+      setMarkingRemaining(false);
     }
   }
 

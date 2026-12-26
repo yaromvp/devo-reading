@@ -19,6 +19,8 @@ import {
   type UpdateProfilePayload,
 } from '../services/profileService';
 import { cancelDailyReadingReminders } from '../services/notificationService';
+import { cancelFosiReadingNotifications } from '../services/fosiNotificationService';
+import { syncNativeFosiIconState } from '../services/fosiIconNative';
 import { cleanupExportedTempFiles } from '../services/exportService';
 import { getGlobalOnlineState, isLikelyNetworkError } from '../offline/networkErrors';
 import {
@@ -365,7 +367,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     activeUserIdRef.current = null;
     profileLoadGenRef.current += 1;
     try {
-      await cancelDailyReadingReminders();
+      await Promise.allSettled([
+        cancelDailyReadingReminders(),
+        cancelFosiReadingNotifications(),
+        syncNativeFosiIconState(null, false),
+      ]);
       cleanupExportedTempFiles();
       if (signingOutUserId) {
         // Cancelar cualquier sincronización en vuelo ANTES de limpiar AsyncStorage
@@ -417,6 +423,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const optimistic: UserProfile = {
             ...baseProfile,
             ...(updates.full_name !== undefined ? { full_name: updates.full_name.trim() } : {}),
+            ...(updates.avatar_url !== undefined ? { avatar_url: updates.avatar_url } : {}),
             ...(updates.preferred_translation !== undefined
               ? { preferred_translation: updates.preferred_translation.trim() }
               : {}),

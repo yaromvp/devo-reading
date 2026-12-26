@@ -115,12 +115,15 @@ object FosiIconController {
         PackageManager.DONT_KILL_APP
       )
 
-      // 2. Deshabilitar los demás alias.
+      // 2. Deshabilitar únicamente los demás alias que estén realmente activos (2 IPCs en vez de 5).
       for (state in FosiIconState.values()) {
         if (state == target) continue
         val otherComponent = ComponentName(packageName, "$packageName${state.aliasSuffix}")
         val setting = pm.getComponentEnabledSetting(otherComponent)
-        if (setting != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+        val isCurrentlyEnabled =
+          setting == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+            (state == FosiIconState.MORNING && setting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+        if (isCurrentlyEnabled) {
           pm.setComponentEnabledSetting(
             otherComponent,
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED,

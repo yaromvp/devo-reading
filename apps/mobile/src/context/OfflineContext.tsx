@@ -119,7 +119,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
           scheduleClearSyncMessage();
         } else if (!options?.silent && result.abortedOffline) {
           setSyncError('Sin conexión a internet. Tus cambios permanecen guardados en este dispositivo.');
-        } else if (result.failedCount > 0 && result.lastError) {
+        } else if ((result.failedCount > 0 || result.remainingCount > 0) && result.lastError) {
           setSyncError(result.lastError);
         }
 
@@ -271,6 +271,27 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     () => queue.filter((item) => item.status === 'pending').length,
     [queue]
   );
+
+  // Reintentar con backoff si hay mutaciones pendientes mientras el dispositivo reporta `isOnline`
+  // (p. ej. fallo transitorio de Wi-Fi donde `isOnline` nunca cambió de false a true).
+  const retryAttemptRef = useRef(0);
+  useEffect(() => {
+    if (!isOnline || !userId || pendingCount === 0) {
+      retryAttemptRef.current = 0;
+      return;
+    }
+    if (isSyncing) return;
+
+    const delayMs = Math.min(60_000, 5_000 * Math.pow(2, Math.min(retryAttemptRef.current, 4)));
+    const timer = setTimeout(() => {
+      retryAttemptRef.current += 1;
+      void triggerSyncRef.current({ silent: true });
+    }, delayMs);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isOnline, isSyncing, pendingCount, userId]);
 
   const failedCount = useMemo(
     () => queue.filter((item) => item.status === 'failed').length,

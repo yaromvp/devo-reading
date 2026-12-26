@@ -54,11 +54,22 @@ enum class FosiIconState(
       }
     }
 
-    fun nextTransitionTimeMillis(now: Calendar = Calendar.getInstance()): Long {
+    fun nextTransitionTimeMillis(
+      lastReadDateIso: String? = null,
+      now: Calendar = Calendar.getInstance()
+    ): Long {
       val next = (now.clone() as Calendar).apply {
         set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
+      }
+
+      // Si el usuario ya leyó hoy, el ícono permanece en `completed` hasta la medianoche local.
+      val todayIso = formatLocalDateIso(now)
+      if (!lastReadDateIso.isNullOrBlank() && lastReadDateIso == todayIso) {
+        next.add(Calendar.DAY_OF_MONTH, 1)
+        next.set(Calendar.HOUR_OF_DAY, 0)
+        return next.timeInMillis + 3_000L
       }
 
       val hour = now.get(Calendar.HOUR_OF_DAY)

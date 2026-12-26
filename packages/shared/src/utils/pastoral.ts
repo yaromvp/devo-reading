@@ -313,14 +313,6 @@ export function getPeerEncouragementPresets(params: {
   ];
 }
 
-export function buildPeerEncouragementMessage(params: {
-  friendName: string;
-  hasReadToday: boolean;
-  currentStreak: number;
-}): string {
-  return getPeerEncouragementPresets(params)[0].text;
-}
-
 /**
  * Calcula métricas agregadas para un grupo a partir de los resúmenes de sus miembros.
  */
@@ -406,8 +398,15 @@ export function calculatePastoralDashboardOverview(
   let totalChaptersLast7Days = 0;
   let totalChaptersLast30Days = 0;
   let membersNeedingFollowUpCount = 0;
+  const statusCounts: Record<PastoralMemberStatus, number> = {
+    active: 0,
+    moderate: 0,
+    new_member: 0,
+    inactive: 0,
+  };
 
   for (const member of uniqueMembersById.values()) {
+    statusCounts[member.status] += 1;
     if (member.activeDaysLast7Days > 0) {
       activeMembersLast7Days += 1;
     }
@@ -432,6 +431,7 @@ export function calculatePastoralDashboardOverview(
     totalChaptersLast7Days,
     totalChaptersLast30Days,
     membersNeedingFollowUpCount,
+    statusCounts,
     followUpAlerts,
   };
 }
@@ -451,8 +451,15 @@ export function formatLastReadingLabel(
   return `Hace ${daysSinceLastReading} días`;
 }
 
+function truncateLabel(value: string, maxLen: number): string {
+  const clean = value.trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
 /**
  * Genera un mensaje pastoral cálido (sin tono de culpa) para animar a un miembro.
+ * Garantiza mantenerse dentro de `ENCOURAGEMENT_MAX_LENGTH` (280 caracteres).
  */
 export function buildEncouragementMessage(params: {
   memberName: string;
@@ -461,21 +468,23 @@ export function buildEncouragementMessage(params: {
   activePlanTitle?: string | null;
   needsFollowUp?: boolean;
 }): string {
-  const firstName = params.memberName.trim().split(/\s+/)[0] || 'hola';
+  const firstName = truncateLabel(params.memberName.trim().split(/\s+/)[0] || 'hola', 24);
+  const groupLabel = truncateLabel(params.groupName || 'tu grupo', 40);
+  const planLabel = params.activePlanTitle ? truncateLabel(params.activePlanTitle, 44) : null;
 
   if (params.needsFollowUp === false) {
-    return `¡Hola ${firstName}! Quería animarte y felicitarte por tu constancia leyendo la Palabra esta semana en nuestro grupo "${params.groupName}". ¡Seguimos caminando juntos en la fe!`;
+    return `¡Hola ${firstName}! Qué bendición tu constancia leyendo la Palabra esta semana en "${groupLabel}". ¡Seguimos caminando juntos en la fe!`;
   }
 
-  const planHint = params.activePlanTitle
-    ? ` cuando puedas retomar "${params.activePlanTitle}" o leer un capítulo libre`
-    : ' cuando puedas retomar con un capítulo a tu propio ritmo';
+  const planHint = planLabel
+    ? ` cuando puedas retomar "${planLabel}" o leer un capítulo libre`
+    : ' cuando puedas retomar con un capítulo a tu ritmo';
 
   if (params.daysSinceLastReading === null) {
-    return `¡Hola ${firstName}! Qué alegría tenerte en el grupo "${params.groupName}". Te envío un abrazo y te animo a comenzar tu primera lectura esta semana${planHint}. ¡Estoy orando por ti!`;
+    return `¡Hola ${firstName}! Qué alegría tenerte en "${groupLabel}". Te animo a comenzar tu primera lectura esta semana${planHint}. ¡Estoy orando por ti!`;
   }
 
-  return `¡Hola ${firstName}! Te saludo con mucho cariño desde el grupo "${params.groupName}". Pensaba en ti hoy y quería saber cómo estás; recuerda que Dios camina contigo por gracia, así que sin presión${planHint}. ¡Cuentas conmigo si necesitas oración!`;
+  return `¡Hola ${firstName}! Te saludo con cariño desde "${groupLabel}". Dios camina contigo por gracia, sin presión${planHint}. ¡Cuentas conmigo en oración!`;
 }
 
 /**
@@ -485,7 +494,7 @@ export function buildInviteShareMessage(params: {
   groupName: string;
   inviteCode: string;
 }): string {
-  return `Te invito a unirte a nuestro grupo de discipulado "${params.groupName}" en Lumbrera.\n\nCódigo de invitación: ${params.inviteCode}\n\nIngresa a la app → pestaña Perfil → Grupos de Discipulado y escribe este código. (Tus notas devocionales y oraciones siempre serán 100% privadas).`;
+  return `Te invito a unirte a nuestro grupo de discipulado "${params.groupName}" en Lumbrera.\n\nCódigo de invitación: ${params.inviteCode}\n\nIngresa a la app → Comunidad → Grupos de Discipulado (+ Unirme) y escribe este código. (Tus notas devocionales y oraciones siempre serán 100% privadas).`;
 }
 
 /**
@@ -581,6 +590,10 @@ export function buildMemberBookBreakdowns(logs: DailyLog[]): MemberBookReadingBr
   >();
 
   for (const log of logs) {
+    const book = BIBLE_BOOK_MAP.get(log.book_code);
+    if (!book || !Number.isInteger(log.chapter) || log.chapter < 1 || log.chapter > book.chapters) {
+      continue;
+    }
     let entry = byBook.get(log.book_code);
     if (!entry) {
       entry = { logsByChapter: new Map(), planLogsCount: 0, freeLogsCount: 0 };

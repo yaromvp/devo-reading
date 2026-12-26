@@ -102,6 +102,14 @@ export function App() {
     setSelectedGroupId(null);
   }, []);
 
+  useEffect(() => {
+    if (!session) {
+      setActiveTab('dashboard');
+      setSelectedGroupId(null);
+      setFollowUpCount(0);
+    }
+  }, [session]);
+
   async function handleSignOut() {
     setSigningOut(true);
     try {

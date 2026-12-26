@@ -193,6 +193,7 @@ function buildScheduledSignature(fosiRequests: ScheduledFosiRequestLike[]): stri
     slotMood: string;
     title: string;
     body: string;
+    fireAtMs: number;
   }> = [];
 
   for (const req of fosiRequests) {
@@ -200,16 +201,40 @@ function buildScheduledSignature(fosiRequests: ScheduledFosiRequestLike[]): stri
     const slotDateIso = typeof data?.slotDateIso === 'string' ? data.slotDateIso : null;
     const hour = typeof data?.hour === 'number' ? data.hour : null;
     const slotMood = typeof data?.slotMood === 'string' ? data.slotMood : null;
+    const fireAtMs = typeof data?.fireAtMs === 'number' ? data.fireAtMs : null;
     const title = typeof req.content?.title === 'string' ? req.content.title : null;
     const body = typeof req.content?.body === 'string' ? req.content.body : null;
 
-    if (!slotDateIso || hour === null || !slotMood || !title || !body) {
+    if (!slotDateIso || hour === null || !slotMood || fireAtMs === null || !title || !body) {
       return null;
     }
-    entries.push({ slotDateIso, hour, slotMood, title, body });
+    entries.push({ slotDateIso, hour, slotMood, title, body, fireAtMs });
   }
 
-  return buildFosiNotificationPlanSignature(entries);
+  return entries
+    .map((e) => `${e.slotDateIso}|${e.hour}|${e.fireAtMs}|${e.slotMood}|${e.title}|${e.body}`)
+    .sort()
+    .join('\n');
+}
+
+function buildDesiredPlanSignature(
+  plan: ReadonlyArray<{
+    slotDateIso: string;
+    hour: number;
+    slotMood: string;
+    title: string;
+    body: string;
+    fireDate: Date;
+  }>
+): string {
+  // Incluye el instante exacto (`fireDate.getTime()`) para reprogramar si cambia la zona horaria
+  return plan
+    .map(
+      (e) =>
+        `${e.slotDateIso}|${e.hour}|${e.fireDate.getTime()}|${e.slotMood}|${e.title}|${e.body}`
+    )
+    .sort()
+    .join('\n');
 }
 
 export async function getFosiNotificationRuntimeInfo(): Promise<FosiNotificationRuntimeInfo> {
@@ -325,7 +350,7 @@ export function reconcileFosiNotifications(params: {
         currentStreak: params.currentStreak,
       });
 
-      const desiredSignature = buildFosiNotificationPlanSignature(plan);
+      const desiredSignature = buildDesiredPlanSignature(plan);
       const existingFosi = filterFosiNudges(await activeAdapter.getAllScheduled());
       const existingSignature = buildScheduledSignature(existingFosi);
 
@@ -356,6 +381,7 @@ export function reconcileFosiNotifications(params: {
             slotMood: item.slotMood,
             slotDateIso: item.slotDateIso,
             hour: item.hour,
+            fireAtMs: item.fireDate.getTime(),
             targetRoute: '/today',
           },
         });

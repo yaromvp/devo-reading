@@ -79,27 +79,31 @@ export function DailyReminderCard({
     enabled && timeInput.trim() !== normalizedSaved;
 
   async function applyReminderSchedule(nextEnabled: boolean, targetTime: string) {
+    if (saving) return;
     setFeedback(null);
 
     if (!nextEnabled) {
       setSaving(true);
-      await cancelDailyReadingReminders();
-      const saveRes = await onSaveReminderTime(null);
-      await refreshRuntimeInfo();
-      setSaving(false);
+      try {
+        await cancelDailyReadingReminders();
+        const saveRes = await onSaveReminderTime(null);
+        await refreshRuntimeInfo();
 
-      if (saveRes.error) {
-        setFeedback({ type: 'error', text: `No se pudo desactivar: ${saveRes.error}` });
-        setEnabled(true);
-        return;
+        if (saveRes.error) {
+          setFeedback({ type: 'error', text: `No se pudo desactivar: ${saveRes.error}` });
+          setEnabled(true);
+          return;
+        }
+
+        setFeedback({
+          type: 'info',
+          text: saveRes.queuedOffline
+            ? 'Recordatorio desactivado localmente. Se sincronizará al reconectar.'
+            : 'Recordatorio diario desactivado.',
+        });
+      } finally {
+        setSaving(false);
       }
-
-      setFeedback({
-        type: 'info',
-        text: saveRes.queuedOffline
-          ? 'Recordatorio desactivado localmente. Se sincronizará al reconectar.'
-          : 'Recordatorio diario desactivado.',
-      });
       return;
     }
 
@@ -113,45 +117,49 @@ export function DailyReminderCard({
     }
 
     setSaving(true);
-    const scheduleRes = await scheduleDailyReadingReminder(trimmed, {
-      promptForPermission: true,
-    });
-    const saveRes = await onSaveReminderTime(trimmed);
-    await refreshRuntimeInfo();
-    setSaving(false);
-
-    if (saveRes.error) {
-      setFeedback({ type: 'error', text: `No se pudo guardar el horario: ${saveRes.error}` });
-      return;
-    }
-
-    if (scheduleRes.unsupportedOnWeb) {
-      setFeedback({
-        type: 'info',
-        text: `Horario guardado (${trimmed}). Las notificaciones locales se activan en la app móvil (Android / iOS).`,
+    try {
+      const scheduleRes = await scheduleDailyReadingReminder(trimmed, {
+        promptForPermission: true,
       });
-      return;
-    }
+      const saveRes = await onSaveReminderTime(trimmed);
+      await refreshRuntimeInfo();
 
-    if (!scheduleRes.ok) {
+      if (saveRes.error) {
+        setFeedback({ type: 'error', text: `No se pudo guardar el horario: ${saveRes.error}` });
+        return;
+      }
+
+      if (scheduleRes.unsupportedOnWeb) {
+        setFeedback({
+          type: 'info',
+          text: `Horario guardado (${trimmed}). Las notificaciones locales se activan en la app móvil (Android / iOS).`,
+        });
+        return;
+      }
+
+      if (!scheduleRes.ok) {
+        setFeedback({
+          type: 'error',
+          text:
+            scheduleRes.error ??
+            'Se guardó tu horario, pero el dispositivo no tiene permisos de notificación.',
+        });
+        return;
+      }
+
       setFeedback({
-        type: 'error',
-        text:
-          scheduleRes.error ??
-          'Se guardó tu horario, pero el dispositivo no tiene permisos de notificación.',
+        type: 'success',
+        text: saveRes.queuedOffline
+          ? `Recordatorio local programado todos los días a las ${trimmed} (pendiente de sincronizar en tu perfil).`
+          : `Recordatorio diario programado todos los días a las ${trimmed} (${formatReminderTimeDisplay(trimmed)}).`,
       });
-      return;
+    } finally {
+      setSaving(false);
     }
-
-    setFeedback({
-      type: 'success',
-      text: saveRes.queuedOffline
-        ? `Recordatorio local programado todos los días a las ${trimmed} (pendiente de sincronizar en tu perfil).`
-        : `Recordatorio diario programado todos los días a las ${trimmed} (${formatReminderTimeDisplay(trimmed)}).`,
-    });
   }
 
   async function handleToggleSwitch(nextValue: boolean) {
+    if (saving) return;
     setEnabled(nextValue);
     const effectiveTime = timeInput.trim() || DEFAULT_REMINDER_TIME;
     if (nextValue && !timeInput.trim()) {
@@ -161,24 +169,28 @@ export function DailyReminderCard({
   }
 
   async function handleSendTest() {
+    if (sendingTest) return;
     setFeedback(null);
     setSendingTest(true);
-    const res = await sendTestReadingNotification();
-    await refreshRuntimeInfo();
-    setSendingTest(false);
+    try {
+      const res = await sendTestReadingNotification();
+      await refreshRuntimeInfo();
 
-    if (!res.ok) {
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: res.error ?? 'No se pudo enviar la notificación de prueba.',
+        });
+        return;
+      }
+
       setFeedback({
-        type: 'error',
-        text: res.error ?? 'No se pudo enviar la notificación de prueba.',
+        type: 'success',
+        text: '¡Notificación de prueba enviada! Deberías verla en 2 segundos.',
       });
-      return;
+    } finally {
+      setSendingTest(false);
     }
-
-    setFeedback({
-      type: 'success',
-      text: '¡Notificación de prueba enviada! Deberías verla en 2 segundos.',
-    });
   }
 
   return (

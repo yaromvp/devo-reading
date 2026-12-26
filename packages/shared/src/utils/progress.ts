@@ -52,12 +52,15 @@ export function groupValidLogsByBookChapter(
  * Un capítulo cuenta como completado si tiene al menos un registro de capítulo completo
  * o si la suma de sus lecturas parciales por versículos cubre el 100% del capítulo.
  */
-export function calculateCanonProgress(logs: DailyLog[]): {
+export function calculateCanonProgress(
+  logs: DailyLog[],
+  todayIso?: string
+): {
   books: BookProgress[];
   totalChaptersCompleted: number;
   overallPercentage: number;
 } {
-  const logsByBookChapter = groupValidLogsByBookChapter(logs);
+  const logsByBookChapter = groupValidLogsByBookChapter(logs, todayIso);
 
   let totalChaptersCompleted = 0;
 

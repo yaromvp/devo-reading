@@ -12,8 +12,9 @@ import { withUserQueueLock } from './offlineQueue';
 
 const CACHE_PREFIX = 'rd:v1';
 
-// Límites por clave para evitar superar CursorWindow (2 MB Android) o cuota localStorage Web (5 MB)
-const MAX_CACHED_DAILY_LOGS = 600;
+// Límites por clave para evitar superar CursorWindow (2 MB Android) o cuota localStorage Web (5 MB).
+// 2,000 logs (~450 KB) cubren toda la Biblia (1,189 capítulos) + historial reciente offline.
+const MAX_CACHED_DAILY_LOGS = 2000;
 const MAX_CACHED_DEVOTIONAL_NOTES = 250;
 const MAX_CACHED_PRAYER_REQUESTS = 300;
 const MAX_CACHED_PLAN_DAY_REQUIREMENTS = 400;
@@ -57,6 +58,16 @@ export function subscribeDailyLogsCacheChanged(
   return () => {
     dailyLogsChangeListeners.delete(listener);
   };
+}
+
+export function clearCachedActivePlans(userId: string): Promise<void> {
+  return withCacheLock(userId, 'active_plans', async () => {
+    try {
+      await AsyncStorage.removeItem(buildKey(userId, 'active_plans'));
+    } catch {
+      // No bloquear flujos principales si falla limpieza de caché
+    }
+  });
 }
 
 function notifyDailyLogsCacheChanged(userId: string): void {

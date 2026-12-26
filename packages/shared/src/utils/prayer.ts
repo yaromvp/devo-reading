@@ -1,6 +1,7 @@
 import { BIBLE_BOOK_MAP, type BibleBook } from '../data/bibleCanon';
 import type { PrayerRequest } from '../types/database';
 import { getChapterVerseCount, normalizeSearchText } from './bible';
+import { compareIsoTimestampsDesc } from './calendar';
 import { resolveBibleBookCode } from './planCms';
 
 export interface ParsedBiblePassage {
@@ -11,16 +12,7 @@ export interface ParsedBiblePassage {
 }
 
 const PASSAGE_WITH_CHAPTER_REGEX =
-  /^((?:[1-3]\s*)?[a-zA-ZÀ-ÿ.\s]+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(\d+))?)?(?:\s*[-–]\s*\d+)?(?:[\s,.;:—–-].*)?$/;
-
-function compareIsoTimestampsDesc(a: string, b: string): number {
-  const msA = Date.parse(a);
-  const msB = Date.parse(b);
-  if (Number.isFinite(msA) && Number.isFinite(msB) && msA !== msB) {
-    return msB - msA;
-  }
-  return b.localeCompare(a);
-}
+  /^((?:[1-3]\s*)?[a-zA-ZÀ-ÿ.\s]+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(\d+)(?!:))?)?(?:\s*[-–]\s*\d+(?::\d+)?)?(?:[\s,.;:—–-].*)?$/;
 
 /**
  * Parsea una cadena de pasaje bíblico formateada (p. ej. "Filipenses 4:6–7", "Salmo 23",
@@ -174,7 +166,12 @@ export function parseReminderTime(value?: string | null): ParsedReminderTime | n
  * Formatea `{ hour, minute }` en formato 24h "HH:MM".
  */
 export function formatReminderTime(hour: number, minute: number): string {
-  const normalizedMinutes = ((hour * 60 + minute) % 1440 + 1440) % 1440;
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) {
+    return '07:00';
+  }
+  const safeHour = Math.floor(hour);
+  const safeMinute = Math.floor(minute);
+  const normalizedMinutes = (((safeHour * 60 + safeMinute) % 1440) + 1440) % 1440;
   const h = Math.floor(normalizedMinutes / 60);
   const m = normalizedMinutes % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;

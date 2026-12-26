@@ -26,10 +26,13 @@ registerHooks({
 });
 
 const { supabase } = await import('../lib/supabase');
-const { savePlanWithSchedule, togglePlanPublished } = await import('../services/planCmsService');
-const { createGroup, fetchMemberReadingDetail, fetchPastoralOverview } = await import(
-  '../services/pastoralService'
+const { isSafeHttpUrl, slugifyFileName } = await import('../lib/files');
+const { fetchProfileAvatarsByIds } = await import('../services/avatarService');
+const { duplicatePlan, savePlanWithSchedule, togglePlanPublished } = await import(
+  '../services/planCmsService'
 );
+const { createGroup, fetchMemberReadingDetail, fetchPastoralOverview, sendGroupEncouragement } =
+  await import('../services/pastoralService');
 const { fetchLeaderRequests, reviewLeaderRequest, setUserLeaderRole } = await import(
   '../services/leaderRequestsService'
 );
@@ -471,4 +474,289 @@ test('leaderRequestsService: reviewLeaderRequest, setUserLeaderRole y detección
     fn: 'admin_set_user_role',
     args: { p_target_user_id: 'user-1', p_new_role: 'leader' },
   });
+});
+
+test('pastoralService: fetchPastoralOverview usa fallback por grupo ante PGRST202 y evita consultar profiles si avatar_url viene presente', async (t) => {
+  let profilesQueried = 0;
+  const rpcNames: string[] = [];
+
+  t.mock.method(
+    supabase,
+    'from',
+    ((table: string) => {
+      if (table === 'profiles') {
+        profilesQueried += 1;
+        throw new Error('No debe consultar profiles si la RPC ya devuelve avatar_url');
+      }
+      assert.equal(table, 'groups');
+      const builder = {
+        select: () => builder,
+        order: () =>
+          Promise.resolve({
+            data: [
+              {
+                id: 'group-1',
+                name: 'Grupo Sur',
+                description: null,
+                leader_id: 'admin-1',
+                invite_code: 'SUR123',
+                active_plan_id: null,
+                created_at: '2026-01-01T00:00:00Z',
+                leader: { full_name: 'Líder Ana' },
+                active_plan: null,
+                group_members: [{ count: 1 }],
+              },
+            ],
+            error: null,
+          }),
+      };
+      return builder;
+    }) as unknown as typeof supabase.from
+  );
+
+  t.mock.method(
+    supabase,
+    'rpc',
+    ((fn: string) => {
+      rpcNames.push(fn);
+      if (fn === 'get_groups_pastoral_summary') {
+        return {
+          range: () =>
+            Promise.resolve({
+              data: null,
+              error: { code: 'PGRST202', message: 'Could not find the function in the schema cache' },
+            }),
+        };
+      }
+      if (fn === 'get_group_pastoral_summary') {
+        return {
+          range: () =>
+            Promise.resolve({
+              data: [
+                {
+                  user_id: 'u-1',
+                  full_name: 'Carlos',
+                  email: 'carlos@example.com',
+                  avatar_url: null,
+                  joined_at: new Date().toISOString(),
+                  last_reading_date: null,
+                  chapters_last_7_days: 0,
+                  chapters_last_30_days: 0,
+                  active_plan_title: null,
+                  active_plan_current_day: null,
+                  active_plan_total_days: null,
+                },
+              ],
+              error: null,
+            }),
+        };
+      }
+      throw new Error(`RPC inesperada: ${fn}`);
+    }) as unknown as typeof supabase.rpc
+  );
+
+  const res = await fetchPastoralOverview('admin-1', 'admin', 'all');
+  assert.equal(res.error, null);
+  assert.deepEqual(rpcNames, ['get_groups_pastoral_summary', 'get_group_pastoral_summary']);
+  assert.equal(profilesQueried, 0);
+  assert.equal(res.overview.totalUniqueMembers, 1);
+  assert.equal(res.overview.statusCounts.new_member, 1);
+});
+
+test('pastoralService: sendGroupEncouragement valida longitud y distingue PGRST202 de errores internos', async (t) => {
+  let rpcCount = 0;
+  let mode: 'pgrst202' | 'rate_limit' = 'pgrst202';
+
+  t.mock.method(
+    supabase,
+    'rpc',
+    (() => {
+      rpcCount += 1;
+      if (mode === 'pgrst202') {
+        return Promise.resolve({
+          data: null,
+          error: { code: 'PGRST202', message: 'Could not find the function in the schema cache' },
+        });
+      }
+      return Promise.resolve({
+        data: null,
+        error: {
+          code: 'P0001',
+          message: 'send_group_encouragement: ya enviaste un ánimo hoy a este miembro.',
+        },
+      });
+    }) as unknown as typeof supabase.rpc
+  );
+
+  const emptyRes = await sendGroupEncouragement({ groupId: 'g1', recipientId: 'u1', message: '   ' });
+  assert.match(emptyRes.error ?? '', /escribe un breve mensaje/i);
+  assert.equal(rpcCount, 0);
+
+  const longRes = await sendGroupEncouragement({
+    groupId: 'g1',
+    recipientId: 'u1',
+    message: 'a'.repeat(281),
+  });
+  assert.match(longRes.error ?? '', /máximo 280/i);
+  assert.equal(rpcCount, 0);
+
+  const missingRes = await sendGroupEncouragement({
+    groupId: 'g1',
+    recipientId: 'u1',
+    message: '¡Sigue adelante!',
+  });
+  assert.match(missingRes.error ?? '', /migración SQL 0009/i);
+
+  mode = 'rate_limit';
+  const internalRes = await sendGroupEncouragement({
+    groupId: 'g1',
+    recipientId: 'u1',
+    message: '¡Sigue adelante!',
+  });
+  assert.match(internalRes.error ?? '', /ya enviaste un ánimo hoy/i);
+});
+
+test('avatarService: fetchProfileAvatarsByIds deduplica y divide consultas en bloques de 200', async (t) => {
+  const chunkSizes: number[] = [];
+
+  t.mock.method(
+    supabase,
+    'from',
+    ((table: string) => {
+      assert.equal(table, 'profiles');
+      return {
+        select: () => ({
+          in: (_col: string, ids: string[]) => {
+            chunkSizes.push(ids.length);
+            return Promise.resolve({
+              data: ids.slice(0, 1).map((id) => ({ id, avatar_url: `https://cdn.example.com/${id}.jpg` })),
+              error: null,
+            });
+          },
+        }),
+      };
+    }) as unknown as typeof supabase.from
+  );
+
+  const ids = [
+    ...Array.from({ length: 205 }, (_, i) => `user-${i}`),
+    'user-0',
+    '  ',
+  ];
+  const map = await fetchProfileAvatarsByIds(ids);
+  assert.deepEqual(chunkSizes, [200, 5]);
+  assert.equal(map['user-0'], 'https://cdn.example.com/user-0.jpg');
+  assert.equal(map['user-200'], 'https://cdn.example.com/user-200.jpg');
+});
+
+test('planCmsService: togglePlanPublished actualiza total_days al publicar y duplicatePlan crea copia en borrador', async (t) => {
+  let updatedPayload: Record<string, unknown> | null = null;
+  const rpcCalls: RpcCall[] = [];
+
+  t.mock.method(
+    supabase,
+    'from',
+    ((table: string) => {
+      if (table === 'plan_days') {
+        const builder = {
+          select: () => builder,
+          eq: () => builder,
+          order: () => builder,
+          returns: () =>
+            Promise.resolve({
+              data: [
+                { id: 'd1', day_number: 1, plan_portions: [{ id: 'p1' }] },
+                { id: 'd2', day_number: 2, plan_portions: [{ id: 'p2' }] },
+              ],
+              error: null,
+            }),
+        };
+        return builder;
+      }
+      if (table === 'reading_plans') {
+        return {
+          update: (payload: Record<string, unknown>) => {
+            updatedPayload = payload;
+            return { eq: () => Promise.resolve({ error: null }) };
+          },
+          select: () => ({
+            eq: () => ({
+              single: () =>
+                Promise.resolve({
+                  data: {
+                    id: 'plan-orig',
+                    title: 'Salmos',
+                    description: 'Oración diaria',
+                    category: 'thematic',
+                    total_days: 1,
+                    cover_image_url: null,
+                    is_published: true,
+                    is_official: true,
+                    author_id: 'admin-1',
+                    created_at: '2026-01-01T00:00:00Z',
+                    plan_days: [
+                      {
+                        id: 'd1',
+                        plan_id: 'plan-orig',
+                        day_number: 1,
+                        devotional_title: 'Día 1',
+                        devotional_text: null,
+                        memory_verse: null,
+                        plan_portions: [
+                          {
+                            id: 'p1',
+                            plan_day_id: 'd1',
+                            book_code: 'PSA',
+                            start_chapter: 1,
+                            end_chapter: 1,
+                            start_verse: null,
+                            end_verse: null,
+                          },
+                        ],
+                      },
+                    ],
+                    user_reading_plans: [{ count: 3 }],
+                  },
+                  error: null,
+                }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Tabla inesperada: ${table}`);
+    }) as unknown as typeof supabase.from
+  );
+
+  t.mock.method(
+    supabase,
+    'rpc',
+    ((fn: string, args: Record<string, unknown>) => {
+      rpcCalls.push({ fn, args });
+      return Promise.resolve({ data: 'plan-copy', error: null });
+    }) as unknown as typeof supabase.rpc
+  );
+
+  const pubRes = await togglePlanPublished('plan-orig', true);
+  assert.equal(pubRes.error, null);
+  assert.equal(updatedPayload?.['is_published'], true);
+  assert.equal(updatedPayload?.['total_days'], 2);
+
+  const dupRes = await duplicatePlan('plan-orig');
+  assert.equal(dupRes.error, null);
+  assert.equal(dupRes.planId, 'plan-copy');
+  assert.equal(rpcCalls.length, 1);
+  assert.equal((rpcCalls[0].args.p_metadata as Record<string, unknown>).title, 'Salmos (Copia)');
+  assert.equal((rpcCalls[0].args.p_metadata as Record<string, unknown>).is_published, false);
+});
+
+test('files: isSafeHttpUrl bloquea esquemas inseguros y slugifyFileName normaliza nombres', () => {
+  assert.equal(isSafeHttpUrl('https://cdn.example.com/avatar.png'), true);
+  assert.equal(isSafeHttpUrl('http://localhost:3000/img.webp'), true);
+  assert.equal(isSafeHttpUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeHttpUrl('data:image/svg+xml,<svg/>'), false);
+  assert.equal(isSafeHttpUrl('not a url'), false);
+  assert.equal(isSafeHttpUrl(''), false);
+
+  assert.equal(slugifyFileName('  Éxodo & Números (2026)! '), 'exodo-numeros-2026');
+  assert.equal(slugifyFileName('   ', 'plan-base'), 'plan-base');
 });

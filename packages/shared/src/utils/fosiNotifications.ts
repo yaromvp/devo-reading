@@ -1,5 +1,5 @@
 import { getLocalDateString } from './bible';
-import type { MascotMood } from './mascot';
+import { MASCOT_HOUR_THRESHOLDS, type MascotMood } from './mascot';
 
 export type FosiNotificationSlotMood =
   | 'afternoon'
@@ -8,10 +8,10 @@ export type FosiNotificationSlotMood =
   | 'gentle_return';
 
 export const FOSI_NOTIFICATION_HOURS: Record<FosiNotificationSlotMood, number> = {
-  afternoon: 13,
-  evening: 18,
-  late_night: 21,
-  gentle_return: 18,
+  afternoon: MASCOT_HOUR_THRESHOLDS.afternoon,
+  evening: MASCOT_HOUR_THRESHOLDS.evening,
+  late_night: MASCOT_HOUR_THRESHOLDS.lateNight,
+  gentle_return: MASCOT_HOUR_THRESHOLDS.evening,
 };
 
 export const FOSI_INTENSIVE_DAYS = 3;
@@ -116,9 +116,10 @@ const GENTLE_RETURN_VARIANTS: readonly FosiNotificationCopy[] = [
 ];
 
 function getDayOfYear(date: Date): number {
-  const startOfYear = new Date(date.getFullYear(), 0, 1);
-  const diffMs = date.getTime() - startOfYear.getTime();
-  return Math.max(0, Math.floor(diffMs / 86_400_000));
+  if (!Number.isFinite(date.getTime())) return 0;
+  const utcDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const utcStart = Date.UTC(date.getFullYear(), 0, 1);
+  return Math.max(0, Math.floor((utcDay - utcStart) / 86_400_000));
 }
 
 function getSlotRotationOffset(slotMood: FosiNotificationSlotMood): number {
@@ -201,6 +202,9 @@ export function buildFosiNotificationPlan(params: {
   minLeadTimeMs?: number;
 }): PlannedFosiNotification[] {
   const now = params.now;
+  if (!now || !Number.isFinite(now.getTime())) {
+    return [];
+  }
   const horizonDays = Math.max(1, Math.floor(params.horizonDays ?? FOSI_HORIZON_DAYS));
   const intensiveDays = Math.max(1, Math.floor(params.intensiveDays ?? FOSI_INTENSIVE_DAYS));
   const minLeadTimeMs = Math.max(0, params.minLeadTimeMs ?? FOSI_MIN_LEAD_TIME_MS);

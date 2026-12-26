@@ -206,6 +206,7 @@ export async function exportJournalAsMarkdown(
       };
     }
 
+    cleanupExportedTempFiles();
     const targetFile = new File(Paths.cache, filename);
     try {
       targetFile.create({ overwrite: true });
@@ -213,6 +214,7 @@ export async function exportJournalAsMarkdown(
 
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
+        safeDeleteTempFile(targetFile);
         await Clipboard.setStringAsync(markdown);
         return {
           success: true,
@@ -221,6 +223,8 @@ export async function exportJournalAsMarkdown(
         };
       }
 
+      // No borrar `targetFile` inmediatamente en Android: apps externas (Gmail/WhatsApp/Drive)
+      // leen el URI `content://` de forma asíncrona después de que `shareAsync` resuelve.
       await Sharing.shareAsync(targetFile.uri, {
         mimeType: 'text/markdown',
         dialogTitle: `Exportar diario (${dataset.periodLabel})`,
@@ -231,8 +235,9 @@ export async function exportJournalAsMarkdown(
         success: true,
         message: `Archivo ${filename} listo para guardar o compartir.`,
       };
-    } finally {
+    } catch (shareErr) {
       safeDeleteTempFile(targetFile);
+      throw shareErr;
     }
   } catch (err) {
     return {
@@ -336,6 +341,7 @@ export async function exportJournalAsPdf(
       };
     }
 
+    cleanupExportedTempFiles();
     const { uri, base64 } = await Print.printToFileAsync({
       html,
       base64: true,
@@ -374,9 +380,11 @@ export async function exportJournalAsPdf(
         success: true,
         message: `PDF de ${dataset.periodLabel} generado correctamente.`,
       };
+    } catch (shareErr) {
+      safeDeleteTempFile(targetFile);
+      throw shareErr;
     } finally {
       safeDeleteTempFile(uri);
-      safeDeleteTempFile(targetFile);
     }
   } catch (err) {
     return {

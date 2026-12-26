@@ -36,6 +36,7 @@ export interface ThemeColors {
   warningBorder: string;
   danger: string;
   dangerSolid: string;
+  onDanger: string;
   dangerSoft: string;
   dangerBorder: string;
   switchTrackFalse: string;
@@ -79,6 +80,7 @@ export const LightColors: ThemeColors = {
   warningBorder: '#F5D88A',
   danger: '#D14343',
   dangerSolid: '#D14343',
+  onDanger: '#FFFFFF',
   dangerSoft: '#FDF2F2',
   dangerBorder: '#F2C6C6',
   switchTrackFalse: '#DDD7CB',
@@ -122,6 +124,7 @@ export const DarkColors: ThemeColors = {
   warningBorder: '#5E4924',
   danger: '#F28B8B',
   dangerSolid: '#D64545',
+  onDanger: '#FFFFFF',
   dangerSoft: '#351A1B',
   dangerBorder: '#693434',
   switchTrackFalse: '#32423B',

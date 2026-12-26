@@ -604,17 +604,19 @@ export function PlanDaysEditor({
     }
   }, [page, totalPages]);
 
-  // Navega una sola vez al día resaltado y desplaza la tarjeta a la vista sin secuestrar ediciones futuras
+  // Navega al día resaltado y desplaza la tarjeta a la vista respetando `prefers-reduced-motion`
+  const pendingScrollDayRef = useRef<number | null>(null);
+
   useEffect(() => {
-    if (highlightedDayNumber === null) return;
+    if (highlightedDayNumber === null) {
+      pendingScrollDayRef.current = null;
+      return;
+    }
+    pendingScrollDayRef.current = highlightedDayNumber;
     setSearchTerm('');
     const targetIdx = daysRef.current.findIndex((d) => d.day_number === highlightedDayNumber);
     if (targetIdx >= 0) {
       setPage(Math.floor(targetIdx / DAYS_PER_PAGE) + 1);
-      window.requestAnimationFrame(() => {
-        const el = document.querySelector(`[data-plan-day-number="${highlightedDayNumber}"]`);
-        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
     }
     const timer = window.setTimeout(() => {
       onClearHighlightRef.current?.();
@@ -623,6 +625,21 @@ export function PlanDaysEditor({
       window.clearTimeout(timer);
     };
   }, [highlightedDayNumber]);
+
+  useEffect(() => {
+    const targetDay = pendingScrollDayRef.current;
+    if (targetDay === null || deferredSearchTerm !== '') return;
+    const el = document.querySelector(`[data-plan-day-number="${targetDay}"]`);
+    if (!el) return;
+    pendingScrollDayRef.current = null;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+  }, [highlightedDayNumber, safePage, deferredSearchTerm]);
 
   const visibleDays = useMemo(() => {
     const start = (safePage - 1) * DAYS_PER_PAGE;

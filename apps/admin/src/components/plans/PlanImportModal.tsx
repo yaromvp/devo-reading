@@ -17,6 +17,7 @@ const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
 interface PlanImportModalProps {
   open: boolean;
   existingDaysCount: number;
+  enrolledUsersCount?: number;
   onClose: () => void;
   onApply: (params: {
     days: PlanDayDraft[];
@@ -31,6 +32,7 @@ type ImportFormat = 'csv' | 'json';
 export function PlanImportModal({
   open,
   existingDaysCount,
+  enrolledUsersCount = 0,
   onClose,
   onApply,
 }: PlanImportModalProps) {
@@ -85,6 +87,11 @@ export function PlanImportModal({
       setFormat('json');
     } else if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
       setFormat('csv');
+    } else {
+      setFileName(null);
+      setFileReadError('Solo se admiten archivos .csv, .txt o .json.');
+      input.value = '';
+      return;
     }
 
     setFileName(file.name);
@@ -92,6 +99,11 @@ export function PlanImportModal({
     try {
       const content = await file.text();
       if (!isOpenRef.current) return;
+      if (content.includes('\0')) {
+        setFileName(null);
+        setFileReadError('El archivo parece binario y no contiene texto CSV/JSON válido.');
+        return;
+      }
       setRawText(content);
     } catch {
       if (!isOpenRef.current) return;
@@ -247,7 +259,16 @@ export function PlanImportModal({
                 : '{"title": "Mi Plan", "days": [{"day_number": 1, "portions": [{"book_code": "PHP", "start_chapter": 1, "end_chapter": 1}]}]}'
             }
             value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              if (nextVal.length > MAX_IMPORT_FILE_BYTES) {
+                setFileReadError('El contenido pegado supera el límite máximo de 2 MB.');
+                setRawText(nextVal.slice(0, MAX_IMPORT_FILE_BYTES));
+                return;
+              }
+              setFileReadError(null);
+              setRawText(nextVal);
+            }}
           />
         </div>
 
@@ -300,6 +321,14 @@ export function PlanImportModal({
                     </div>
                   </label>
                 </div>
+                {applyMode === 'replace' && enrolledUsersCount > 0 ? (
+                  <div className="cms-warning-box mt-xs" role="status">
+                    Este plan tiene {enrolledUsersCount}{' '}
+                    {enrolledUsersCount === 1 ? 'usuario inscrito' : 'usuarios inscritos'}. Al
+                    reemplazar días y guardar, los identificadores de porciones cambian y el
+                    progreso actual podría reajustarse al total de días resultante.
+                  </div>
+                ) : null}
               </fieldset>
             ) : null}
 

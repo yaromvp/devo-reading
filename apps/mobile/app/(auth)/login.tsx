@@ -32,6 +32,7 @@ export default function LoginScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleSignIn() {
+    if (submitting) return;
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
       setErrorMessage('Ingresa tu correo electrónico y contraseña.');
@@ -98,7 +99,6 @@ export default function LoginScreen() {
                 <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
                 <TextInput
                   ref={passwordRef}
-                  key={showPassword ? 'login-pw-visible' : 'login-pw-hidden'}
                   style={styles.input}
                   secureTextEntry={!showPassword}
                   multiline={false}
@@ -122,6 +122,7 @@ export default function LoginScreen() {
                 <Pressable
                   style={styles.eyeBtn}
                   onPress={() => setShowPassword((prev) => !prev)}
+                  disabled={submitting}
                   hitSlop={8}
                   accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 >

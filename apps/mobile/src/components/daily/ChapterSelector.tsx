@@ -152,7 +152,7 @@ export function ChapterSelector({
         effectiveEndVerse != null ? effectiveEndVerse - effectiveStartVerse + 1 : 1;
       return `${book.name} ${clampedStartChapter}${verseSuffix} · ${verseSpan} de ${chapterVerseCount} ${chapterVerseCount === 1 ? 'versículo' : 'versículos'}`;
     }
-    return `${book.name} ${clampedStartChapter} · Capítulo completo (${chapterVerseCount} ${chapterVerseCount === 1 ? 'vers.' : 'vers.'})`;
+    return `${book.name} ${clampedStartChapter} · Capítulo completo (${chapterVerseCount} vers.)`;
   }, [
     book.name,
     chapterCount,

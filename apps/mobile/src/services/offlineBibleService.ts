@@ -227,7 +227,8 @@ export async function downloadOfflineBible(
     onProgress?.({ phase: 'saving', percent: 90 });
     const serialized = JSON.stringify(built.pack);
     const file = getPackFile(code);
-    file.write(serialized);
+    file.create({ overwrite: true });
+    await file.write(serialized);
 
     touchLoadedPack(code, built.pack);
     onProgress?.({ phase: 'saving', percent: 100 });
@@ -249,6 +250,17 @@ export async function downloadOfflineBible(
   }
 }
 
+const offlineBibleDeletedListeners = new Set<(code: ActiveBibleTranslationCode) => void>();
+
+export function subscribeOfflineBibleDeleted(
+  listener: (code: ActiveBibleTranslationCode) => void
+): () => void {
+  offlineBibleDeletedListeners.add(listener);
+  return () => {
+    offlineBibleDeletedListeners.delete(listener);
+  };
+}
+
 /**
  * Elimina un paquete descargado para liberar espacio en el dispositivo.
  */
@@ -260,6 +272,13 @@ export async function deleteOfflineBible(
   }
 
   loadedPacksCache.delete(code);
+  for (const listener of offlineBibleDeletedListeners) {
+    try {
+      listener(code);
+    } catch {
+      // No bloquear eliminación por listeners
+    }
+  }
 
   if (Platform.OS === 'web') {
     return { error: null };

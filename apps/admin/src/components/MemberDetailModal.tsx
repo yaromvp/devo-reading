@@ -244,7 +244,9 @@ export function MemberDetailModal({
                       ? 'badge-danger'
                       : member.status === 'active'
                         ? 'badge-success'
-                        : 'badge-info'
+                        : member.status === 'new_member'
+                          ? 'badge-neutral'
+                          : 'badge-info'
                   }`}
                 >
                   {member.needsFollowUp
@@ -546,6 +548,9 @@ export function MemberDetailModal({
                     <span className="legend-item">
                       <span className="legend-dot cal-status-free_only" aria-hidden="true" />{' '}
                       Lectura libre
+                    </span>
+                    <span className="legend-item">
+                      <span className="legend-dot cal-status-partial" aria-hidden="true" /> Parcial
                     </span>
                     <span className="legend-item">
                       <span className="legend-dot cal-status-grace_catchup" aria-hidden="true" />{' '}

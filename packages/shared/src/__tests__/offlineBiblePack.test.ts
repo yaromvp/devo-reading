@@ -80,5 +80,8 @@ describe('offlineBiblePack', () => {
     assert.equal(chapter.verses.length, 1);
     assert.equal(chapter.verses[0].heading, 'Jehová es mi pastor');
     assert.equal(chapter.verses[0].text, 'Jehová es mi pastor; nada me faltará.');
+
+    const rvr = getBibleTranslationOption('RVR1960')!;
+    assert.equal(extractChapterFromOfflinePack(pack, rvr, 'PSA', 23), null);
   });
 });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { GroupEncouragementItem } from '@reading-devo/shared';
@@ -18,10 +19,12 @@ export function ReceivedEncouragementsBanner({
 }: ReceivedEncouragementsBannerProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const [expanded, setExpanded] = useState(false);
 
   if (items.length === 0) return null;
 
   const latest = items[0];
+  const visibleItems = expanded ? items : [latest];
 
   return (
     <View style={styles.card} accessibilityRole="summary">
@@ -34,38 +37,59 @@ export function ReceivedEncouragementsBanner({
               : `Recibiste ${items.length} ánimos`}
           </Text>
         </View>
-        <Text style={styles.groupName} numberOfLines={1}>
-          {latest.groupName}
-        </Text>
-      </View>
-
-      <Text style={styles.message}>“{latest.message}”</Text>
-
-      <View style={styles.footer}>
-        <Text style={styles.sender} numberOfLines={1}>
-          — {latest.senderName}
-        </Text>
-        <View style={styles.actions}>
-          {items.length > 1 ? (
-            <Pressable
-              style={styles.secondaryBtn}
-              onPress={onDismissAll}
-              accessibilityRole="button"
-              accessibilityLabel="Marcar todos los ánimos como leídos"
-            >
-              <Text style={styles.secondaryBtnText}>Ver todos ({items.length}) ✓</Text>
-            </Pressable>
-          ) : null}
+        {items.length > 1 ? (
           <Pressable
-            style={styles.ackBtn}
-            onPress={() => onDismissOne(latest.id)}
+            onPress={() => setExpanded((prev) => !prev)}
+            hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel="Agradecer y ocultar ánimo"
+            accessibilityLabel={expanded ? 'Contraer lista de ánimos' : `Ver todos los ${items.length} ánimos`}
           >
-            <Text style={styles.ackBtnText}>Gracias ✓</Text>
+            <Text style={styles.toggleLink}>
+              {expanded ? 'Ver solo 1' : `Ver todos (${items.length})`}
+            </Text>
           </Pressable>
-        </View>
+        ) : (
+          <Text style={styles.groupName} numberOfLines={1}>
+            {latest.groupName}
+          </Text>
+        )}
       </View>
+
+      {visibleItems.map((item, idx) => (
+        <View key={item.id} style={idx > 0 ? styles.extraItem : undefined}>
+          {items.length > 1 ? (
+            <Text style={styles.groupName} numberOfLines={1}>
+              {item.groupName}
+            </Text>
+          ) : null}
+          <Text style={styles.message}>“{item.message}”</Text>
+          <View style={styles.footer}>
+            <Text style={styles.sender} numberOfLines={1}>
+              — {item.senderName}
+            </Text>
+            <View style={styles.actions}>
+              {idx === 0 && items.length > 1 ? (
+                <Pressable
+                  style={styles.secondaryBtn}
+                  onPress={onDismissAll}
+                  accessibilityRole="button"
+                  accessibilityLabel="Marcar todos los ánimos como leídos"
+                >
+                  <Text style={styles.secondaryBtnText}>Marcar todos ✓</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                style={styles.ackBtn}
+                onPress={() => onDismissOne(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Agradecer y ocultar ánimo de ${item.senderName}`}
+              >
+                <Text style={styles.ackBtnText}>Gracias ✓</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -79,6 +103,12 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 16,
       padding: 14,
       gap: 8,
+    },
+    extraItem: {
+      borderTopWidth: 1,
+      borderTopColor: colors.accentBorder,
+      paddingTop: 10,
+      gap: 6,
     },
     topRow: {
       flexDirection: 'row',
@@ -96,6 +126,13 @@ function createStyles(colors: ThemeColors) {
       fontSize: 12,
       fontWeight: '700',
       color: colors.accentText,
+    },
+    toggleLink: {
+      fontFamily: Fonts.bodySemiBold,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.accentText,
+      textDecorationLine: 'underline',
     },
     groupName: {
       fontFamily: Fonts.bodyMedium,

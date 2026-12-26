@@ -9,9 +9,12 @@ class FosiIconWorker(
   workerParams: WorkerParameters
 ) : Worker(appContext, workerParams) {
   override fun doWork(): Result {
-    FosiIconController.reconcile(applicationContext)
     if (FosiIconPrefs.isDynamicEnabled(applicationContext)) {
+      FosiIconController.reconcile(applicationContext)
       FosiIconScheduler.scheduleNext(applicationContext)
+    } else {
+      FosiIconController.flushPendingIfBackground(applicationContext)
+      FosiIconScheduler.cancelAll(applicationContext)
     }
     return Result.success()
   }

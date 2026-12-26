@@ -232,6 +232,12 @@ internalModule._load = function patchedLoad(
   if (request === '../services/notificationService') {
     return { cancelDailyReadingReminders: async () => undefined };
   }
+  if (request === '../services/fosiNotificationService') {
+    return { cancelFosiReadingNotifications: async () => undefined };
+  }
+  if (request === '../services/fosiIconNative') {
+    return { syncNativeFosiIconState: async () => null };
+  }
   if (request === '../services/exportService') {
     return { cleanupExportedTempFiles: () => undefined };
   }

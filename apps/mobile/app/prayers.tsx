@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   calculatePrayerStats,
@@ -56,6 +56,7 @@ export default function PrayersTabScreen() {
   const { user, profile } = useAuth();
   const { pendingEntityIds, syncVersion } = useOffline();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{
     openNew?: string;
@@ -186,146 +187,157 @@ export default function PrayersTabScreen() {
   }
 
   async function handleSubmitForm(values: PrayerFormSubmitValues) {
-    if (!userId) return;
+    if (!userId || savingForm) return;
     setSavingForm(true);
     setFeedback(null);
 
-    if (editingPrayer) {
-      const res = await updatePrayerRequest(userId, editingPrayer.id, {
+    try {
+      if (editingPrayer) {
+        const res = await updatePrayerRequest(userId, editingPrayer.id, {
+          title: values.title,
+          details: values.details || null,
+          linked_passage: values.linkedPassage || null,
+        });
+
+        if (res.error || !res.data) {
+          setFeedback({
+            type: 'error',
+            text: `No se pudo actualizar la petición: ${res.error ?? 'Error desconocido'}`,
+          });
+          return;
+        }
+
+        const updated = res.data;
+        setPrayers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        setFormVisible(false);
+        setEditingPrayer(null);
+        setFeedback({
+          type: 'success',
+          text: res.queuedOffline
+            ? 'Petición actualizada sin conexión. Se sincronizará al reconectar.'
+            : 'Petición actualizada correctamente.',
+        });
+        return;
+      }
+
+      const res = await createPrayerRequest({
+        userId,
         title: values.title,
         details: values.details || null,
-        linked_passage: values.linkedPassage || null,
+        linkedPassage: values.linkedPassage || null,
       });
-      setSavingForm(false);
 
       if (res.error || !res.data) {
         setFeedback({
           type: 'error',
-          text: `No se pudo actualizar la petición: ${res.error ?? 'Error desconocido'}`,
+          text: `No se pudo guardar la petición: ${res.error ?? 'Error desconocido'}`,
+        });
+        return;
+      }
+
+      const created = res.data;
+      setPrayers((prev) => [created, ...prev]);
+      setFormVisible(false);
+      setPrefillData(null);
+      setFeedback({
+        type: 'success',
+        text: res.queuedOffline
+          ? 'Petición guardada sin conexión. Se sincronizará automáticamente al volver a tener internet.'
+          : 'Tu petición quedó guardada en tu cuaderno privado.',
+      });
+    } finally {
+      setSavingForm(false);
+    }
+  }
+
+  async function handleConfirmAnswered(params: { answeredAtIso: string; testimony: string }) {
+    if (!userId || !answeringPrayer || savingAnswer) return;
+    setSavingAnswer(true);
+    setFeedback(null);
+
+    try {
+      const res = await markPrayerAnswered(userId, answeringPrayer.id, {
+        answeredAtIso: params.answeredAtIso,
+        testimony: params.testimony || null,
+      });
+
+      if (res.error || !res.data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo guardar el testimonio: ${res.error ?? 'Error desconocido'}`,
         });
         return;
       }
 
       const updated = res.data;
       setPrayers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      setFormVisible(false);
-      setEditingPrayer(null);
+      setAnsweringPrayer(null);
       setFeedback({
         type: 'success',
         text: res.queuedOffline
-          ? 'Petición actualizada sin conexión. Se sincronizará al reconectar.'
-          : 'Petición actualizada correctamente.',
+          ? '¡Testimonio guardado sin conexión! Se sincronizará al reconectar.'
+          : '¡Gloria a Dios! Tu oración contestada y testimonio quedaron guardados.',
       });
-      return;
+    } finally {
+      setSavingAnswer(false);
     }
-
-    const res = await createPrayerRequest({
-      userId,
-      title: values.title,
-      details: values.details || null,
-      linkedPassage: values.linkedPassage || null,
-    });
-    setSavingForm(false);
-
-    if (res.error || !res.data) {
-      setFeedback({
-        type: 'error',
-        text: `No se pudo guardar la petición: ${res.error ?? 'Error desconocido'}`,
-      });
-      return;
-    }
-
-    const created = res.data;
-    setPrayers((prev) => [created, ...prev]);
-    setFormVisible(false);
-    setPrefillData(null);
-    setFeedback({
-      type: 'success',
-      text: res.queuedOffline
-        ? 'Petición guardada sin conexión. Se sincronizará automáticamente al volver a tener internet.'
-        : 'Tu petición quedó guardada en tu cuaderno privado.',
-    });
-  }
-
-  async function handleConfirmAnswered(params: { answeredAtIso: string; testimony: string }) {
-    if (!userId || !answeringPrayer) return;
-    setSavingAnswer(true);
-    setFeedback(null);
-
-    const res = await markPrayerAnswered(userId, answeringPrayer.id, {
-      answeredAtIso: params.answeredAtIso,
-      testimony: params.testimony || null,
-    });
-    setSavingAnswer(false);
-
-    if (res.error || !res.data) {
-      setFeedback({
-        type: 'error',
-        text: `No se pudo guardar el testimonio: ${res.error ?? 'Error desconocido'}`,
-      });
-      return;
-    }
-
-    const updated = res.data;
-    setPrayers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-    setAnsweringPrayer(null);
-    setFeedback({
-      type: 'success',
-      text: res.queuedOffline
-        ? '¡Testimonio guardado sin conexión! Se sincronizará al reconectar.'
-        : '¡Gloria a Dios! Tu oración contestada y testimonio quedaron guardados.',
-    });
   }
 
   async function handleReopenPrayer(prayer: PrayerRequest) {
-    if (!userId) return;
+    if (!userId || busyPrayerId) return;
     setBusyPrayerId(prayer.id);
     setFeedback(null);
 
-    const res = await reopenPrayerRequest(userId, prayer.id);
-    setBusyPrayerId(null);
+    try {
+      const res = await reopenPrayerRequest(userId, prayer.id);
 
-    if (res.error || !res.data) {
+      if (res.error || !res.data) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo reabrir la petición: ${res.error ?? 'Error desconocido'}`,
+        });
+        return;
+      }
+
+      const updated = res.data;
+      setPrayers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       setFeedback({
-        type: 'error',
-        text: `No se pudo reabrir la petición: ${res.error ?? 'Error desconocido'}`,
+        type: 'info',
+        text: res.queuedOffline
+          ? 'Petición movida a activas (pendiente de sincronizar).'
+          : 'Petición devuelta a tus peticiones activas.',
       });
-      return;
+    } finally {
+      setBusyPrayerId(null);
     }
-
-    const updated = res.data;
-    setPrayers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-    setFeedback({
-      type: 'info',
-      text: res.queuedOffline
-        ? 'Petición movida a activas (pendiente de sincronizar).'
-        : 'Petición devuelta a tus peticiones activas.',
-    });
   }
 
   async function handleDeletePrayer(prayer: PrayerRequest) {
-    if (!userId) return;
+    if (!userId || busyPrayerId) return;
     setBusyPrayerId(prayer.id);
     setFeedback(null);
 
-    const res = await deletePrayerRequest(userId, prayer.id);
-    setBusyPrayerId(null);
+    try {
+      const res = await deletePrayerRequest(userId, prayer.id);
 
-    if (res.error) {
+      if (res.error) {
+        setFeedback({
+          type: 'error',
+          text: `No se pudo eliminar la petición: ${res.error}`,
+        });
+        return;
+      }
+
+      setPrayers((prev) => prev.filter((item) => item.id !== prayer.id));
       setFeedback({
-        type: 'error',
-        text: `No se pudo eliminar la petición: ${res.error}`,
+        type: 'info',
+        text: res.queuedOffline
+          ? 'Petición eliminada localmente (se sincronizará al reconectar).'
+          : 'Petición eliminada de tu cuaderno.',
       });
-      return;
+    } finally {
+      setBusyPrayerId(null);
     }
-
-    setPrayers((prev) => prev.filter((item) => item.id !== prayer.id));
-    setFeedback({
-      type: 'info',
-      text: res.queuedOffline
-        ? 'Petición eliminada localmente (se sincronizará al reconectar).'
-        : 'Petición eliminada de tu cuaderno.',
-    });
   }
 
   const listHeader = (
@@ -552,7 +564,11 @@ export default function PrayersTabScreen() {
 
       {/* FAB flotante "+ Nueva petición" */}
       <Pressable
-        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        style={({ pressed }) => [
+          styles.fab,
+          { bottom: Math.max(18, insets.bottom + 8) },
+          pressed && styles.fabPressed,
+        ]}
         onPress={handleOpenNew}
         accessibilityRole="button"
         accessibilityLabel="Nueva petición de oración"

@@ -17,20 +17,24 @@ export function computeNextFreeReadingTarget(
     return { book: DEFAULT_FREE_BOOK, chapter: DEFAULT_FREE_CHAPTER };
   }
 
-  const bookIndex = BIBLE_BOOKS.findIndex((b) => b.code === lastLog.book_code);
-  if (bookIndex < 0) {
+  const book = BIBLE_BOOK_MAP.get(lastLog.book_code);
+  if (!book) {
     return { book: DEFAULT_FREE_BOOK, chapter: DEFAULT_FREE_CHAPTER };
   }
 
-  const book = BIBLE_BOOKS[bookIndex];
-  const currentChapter = Math.max(1, Math.min(book.chapters, lastLog.chapter));
+  if (!Number.isFinite(lastLog.chapter)) {
+    return { book: DEFAULT_FREE_BOOK, chapter: DEFAULT_FREE_CHAPTER };
+  }
+
+  const currentChapter = Math.max(1, Math.min(book.chapters, Math.floor(lastLog.chapter)));
 
   if (currentChapter < book.chapters) {
     return { book, chapter: currentChapter + 1 };
   }
 
-  if (bookIndex + 1 < BIBLE_BOOKS.length) {
-    return { book: BIBLE_BOOKS[bookIndex + 1], chapter: 1 };
+  const nextBook = BIBLE_BOOKS[book.order];
+  if (nextBook) {
+    return { book: nextBook, chapter: 1 };
   }
 
   return { book, chapter: book.chapters };

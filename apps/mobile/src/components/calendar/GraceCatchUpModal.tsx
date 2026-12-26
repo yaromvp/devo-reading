@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -69,15 +69,20 @@ export function GraceCatchUpModal({
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(initialPlanId);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const wasVisibleRef = useRef(false);
 
+  // Solo reiniciar plan seleccionado y paginación al abrir el modal (`false -> true`),
+  // no cada vez que `behindPlans` se actualiza tras marcar un capítulo.
   useEffect(() => {
-    if (visible) {
-      setVisibleLimit(PAGE_SIZE);
-      if (initialPlanId && behindPlans.some((p) => p.plan.id === initialPlanId)) {
-        setSelectedPlanId(initialPlanId);
-      } else {
-        setSelectedPlanId(behindPlans[0]?.plan.id ?? null);
-      }
+    const justOpened = visible && !wasVisibleRef.current;
+    wasVisibleRef.current = visible;
+    if (!justOpened) return;
+
+    setVisibleLimit(PAGE_SIZE);
+    if (initialPlanId && behindPlans.some((p) => p.plan.id === initialPlanId)) {
+      setSelectedPlanId(initialPlanId);
+    } else {
+      setSelectedPlanId(behindPlans[0]?.plan.id ?? null);
     }
   }, [visible, initialPlanId, behindPlans]);
 

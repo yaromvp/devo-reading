@@ -94,6 +94,9 @@ export function MascotProvider({ children }: { children: ReactNode }) {
   const [updatingNotifications, setUpdatingNotifications] = useState(false);
 
   const checkSeqRef = useRef(0);
+  const initializedForUserIdRef = useRef<string | null>(null);
+  const skipNextIconEffectRef = useRef(false);
+  const skipNextNotifEffectRef = useRef(false);
 
   const mood = useMemo(
     () => resolveMascotMoodAtDate(now, hasReadToday),
@@ -167,6 +170,7 @@ export function MascotProvider({ children }: { children: ReactNode }) {
       setTodayIso(freshToday);
 
       if (!userId) {
+        initializedForUserIdRef.current = null;
         setHasReadToday(false);
         setCurrentStreak(0);
         setInitialized(true);
@@ -179,11 +183,15 @@ export function MascotProvider({ children }: { children: ReactNode }) {
       try {
         const localState = await readLocalReadingState(userId, freshToday);
         if (seq !== checkSeqRef.current) return;
+        initializedForUserIdRef.current = userId;
         setHasReadToday(localState.hasRead);
         setCurrentStreak(localState.streak);
         setInitialized(true);
       } catch {
-        if (seq === checkSeqRef.current) setInitialized(true);
+        if (seq === checkSeqRef.current) {
+          initializedForUserIdRef.current = userId;
+          setInitialized(true);
+        }
       }
 
       // 2. Reconciliación remota opcional (arranque / retorno a primer plano)
@@ -213,10 +221,14 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     [readLocalReadingState, userId]
   );
 
-  // Reconciliar al iniciar sesión o cambiar de usuario
+  // Reconciliar al iniciar sesión o cambiar de usuario (resetea `initialized` para evitar
+  // sincronizar con estado stale del usuario anterior o valores iniciales false/0)
   useEffect(() => {
+    if (userId && initializedForUserIdRef.current !== userId) {
+      setInitialized(false);
+    }
     void refreshMascot({ remote: true });
-  }, [refreshMascot]);
+  }, [refreshMascot, userId]);
 
   // Reaccionar instantáneamente a cualquier alta o borrado de `daily_logs` en toda la app
   useEffect(() => {
@@ -240,11 +252,13 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshMascot, refreshRuntimeInfo]);
 
-  // Temporizador exacto hacia la próxima frontera horaria local (13:00, 18:00, 21:00, 00:00)
+  // Temporizador acotado (máx. 30 min) hacia la próxima frontera horaria local (evita long-timer warning Android)
   useEffect(() => {
     const current = new Date();
     const nextBoundary = getNextMascotTransitionDate(current);
-    const delayMs = Math.max(1_000, nextBoundary.getTime() - current.getTime() + 1_000);
+    const rawDelayMs = Math.max(1_000, nextBoundary.getTime() - current.getTime() + 1_000);
+    const MAX_SAFE_TIMER_MS = 30 * 60 * 1000;
+    const delayMs = Math.min(rawDelayMs, MAX_SAFE_TIMER_MS);
 
     const timer = setTimeout(() => {
       void refreshMascot({ remote: false });
@@ -257,7 +271,12 @@ export function MascotProvider({ children }: { children: ReactNode }) {
 
   // Sincronizar estado con el módulo nativo Android (SharedPreferences + AlarmManager/WorkManager)
   useEffect(() => {
-    if (!prefLoaded) return;
+    if (!prefLoaded || !initialized) return;
+    if (userId && initializedForUserIdRef.current !== userId) return;
+    if (skipNextIconEffectRef.current) {
+      skipNextIconEffectRef.current = false;
+      return;
+    }
     let active = true;
 
     const effectiveHasRead = Boolean(userId) && hasReadToday;
@@ -279,11 +298,16 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [dynamicIconEnabled, hasReadToday, mood, prefLoaded, todayIso, userId]);
+  }, [dynamicIconEnabled, hasReadToday, initialized, mood, prefLoaded, todayIso, userId]);
 
   // Reconciliar silenciosamente las notificaciones locales deslizantes de Fósi (sin pedir permisos automáticamente)
   useEffect(() => {
     if (!prefLoaded || !initialized) return;
+    if (userId && initializedForUserIdRef.current !== userId) return;
+    if (skipNextNotifEffectRef.current) {
+      skipNextNotifEffectRef.current = false;
+      return;
+    }
     let active = true;
 
     const shouldSchedule = Boolean(userId) && notificationsEnabled;
@@ -316,6 +340,7 @@ export function MascotProvider({ children }: { children: ReactNode }) {
   const toggleDynamicIcon = useCallback(
     async (enabled: boolean) => {
       setUpdatingIcon(true);
+      skipNextIconEffectRef.current = true;
       setDynamicIconEnabledState(enabled);
       await setDynamicIconEnabled(enabled);
       try {
@@ -355,6 +380,7 @@ export function MascotProvider({ children }: { children: ReactNode }) {
       setUpdatingNotifications(true);
       try {
         await setFosiNotificationsEnabled(enabled);
+        skipNextNotifEffectRef.current = true;
         setNotificationsEnabledState(enabled);
 
         const result = await reconcileFosiNotifications({

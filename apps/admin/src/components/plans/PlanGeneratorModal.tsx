@@ -3,6 +3,7 @@ import {
   BIBLE_BOOKS,
   BIBLE_BOOK_MAP,
   PLAN_GENERATOR_PRESETS,
+  buildChapterSequenceFromSelection,
   formatPlanPortionLabel,
   generatePlanDaysFromSelection,
   type PlanDayDraft,
@@ -27,43 +28,6 @@ function clampInt(raw: string, min: number, max: number): number {
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed)) return min;
   return Math.max(min, Math.min(max, parsed));
-}
-
-function countChaptersInSelection(scope: PlanGeneratorScope): number {
-  if (scope.kind === 'single_book') {
-    const book = BIBLE_BOOK_MAP.get(scope.bookCode);
-    if (!book) return 0;
-    const rawStart = Math.floor(scope.startChapter);
-    const rawEnd = Math.floor(scope.endChapter);
-    const from = Math.max(1, Math.min(book.chapters, Math.min(rawStart, rawEnd)));
-    const to = Math.max(from, Math.min(book.chapters, Math.max(rawStart, rawEnd)));
-    return to - from + 1;
-  }
-
-  let startBookCode: string;
-  let endBookCode: string;
-
-  if (scope.kind === 'preset') {
-    const preset = PLAN_GENERATOR_PRESETS.find((item) => item.id === scope.presetId);
-    if (!preset) return 0;
-    startBookCode = preset.startBookCode;
-    endBookCode = preset.endBookCode;
-  } else {
-    startBookCode = scope.startBookCode;
-    endBookCode = scope.endBookCode;
-  }
-
-  const startBook = BIBLE_BOOK_MAP.get(startBookCode);
-  const endBook = BIBLE_BOOK_MAP.get(endBookCode);
-  if (!startBook || !endBook) return 0;
-
-  const fromIdx = Math.min(startBook.order - 1, endBook.order - 1);
-  const toIdx = Math.max(startBook.order - 1, endBook.order - 1);
-  let sum = 0;
-  for (let i = fromIdx; i <= toIdx; i++) {
-    sum += BIBLE_BOOKS[i].chapters;
-  }
-  return sum;
 }
 
 export function PlanGeneratorModal({
@@ -127,7 +91,7 @@ export function PlanGeneratorModal({
 
   const totalChapters = useMemo(() => {
     if (!open) return 0;
-    return countChaptersInSelection(scope);
+    return buildChapterSequenceFromSelection(scope).length;
   }, [open, scope]);
 
   const maxTargetDays = Math.max(1, totalChapters);

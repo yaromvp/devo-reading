@@ -170,7 +170,7 @@ export function SoapGuidedModal({
 
   const passageLabel = linkedBook
     ? `${linkedBook.name}${linkedChapter.trim() ? ` ${linkedChapter.trim()}` : ''}`
-    : `${currentReadingBook.name} ${currentReadingChapter}`;
+    : 'Sin pasaje vinculado';
 
   const currentMeta = STEP_META[activeStep];
   const currentValue = stepValues[activeStep];
@@ -180,10 +180,17 @@ export function SoapGuidedModal({
       visible={visible}
       transparent
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={() => {
+        if (!saving) onClose();
+      }}
     >
       <ModalKeyboardView style={styles.backdrop}>
-        <Pressable style={styles.dismissArea} onPress={onClose} />
+        <Pressable
+          style={styles.dismissArea}
+          onPress={() => {
+            if (!saving) onClose();
+          }}
+        />
 
         <View style={styles.sheet}>
           <View style={styles.handleBar} />
@@ -224,7 +231,10 @@ export function SoapGuidedModal({
 
               <Pressable
                 style={styles.closeBtn}
-                onPress={onClose}
+                onPress={() => {
+                  if (!saving) onClose();
+                }}
+                disabled={saving}
                 accessibilityRole="button"
                 accessibilityLabel="Cerrar"
               >

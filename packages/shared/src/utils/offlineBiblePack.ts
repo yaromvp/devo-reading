@@ -209,7 +209,7 @@ export function extractChapterFromOfflinePack(
   bookCode: string,
   chapter: number
 ): BibleChapterContent | null {
-  if (!pack || pack.version !== 1 || !pack.books) return null;
+  if (!pack || pack.version !== 1 || pack.code !== translation.code || !pack.books) return null;
   const book = BIBLE_BOOK_MAP.get(bookCode);
   if (!book) return null;
 

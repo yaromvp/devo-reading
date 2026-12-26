@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isSafeHttpUrl } from '../../lib/files';
 import { getInitials } from './PastoralCharts';
 
 interface UserAvatarProps {
@@ -14,7 +15,8 @@ export function UserAvatar({
   email,
   className = 'avatar-soft',
 }: UserAvatarProps) {
-  const cleanUrl = avatarUrl?.trim() || null;
+  const rawUrl = avatarUrl?.trim() || null;
+  const cleanUrl = rawUrl && isSafeHttpUrl(rawUrl) ? rawUrl : null;
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {

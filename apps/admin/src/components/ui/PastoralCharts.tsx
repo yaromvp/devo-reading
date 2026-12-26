@@ -1,4 +1,6 @@
+import { useEffect, useId, useState } from 'react';
 import type { PastoralMemberStatus, PlanCategory } from '@reading-devo/shared';
+import { isSafeHttpUrl } from '../../lib/files';
 
 export function getInitials(name?: string | null, email?: string | null): string {
   const source = name?.trim() || email?.trim() || 'U';
@@ -265,25 +267,46 @@ export function PlanCoverSvg({
   coverImageUrl?: string | null;
   className?: string;
 }) {
-  if (coverImageUrl && coverImageUrl.trim().length > 0) {
+  const uid = useId().replace(/:/g, '');
+  const rawUrl = coverImageUrl?.trim() || null;
+  const safeUrl = rawUrl && isSafeHttpUrl(rawUrl) ? rawUrl : null;
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [safeUrl]);
+
+  if (safeUrl && !imgFailed) {
     return (
       <div className={`plan-cover-frame ${className}`}>
-        <img src={coverImageUrl} alt="" loading="lazy" />
+        <img
+          src={safeUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+        />
       </div>
     );
   }
+
+  const bsId = `admBsBg-${uid}`;
+  const thId = `admThBg-${uid}`;
+  const chId = `admChBg-${uid}`;
+  const yrId = `admYrSky-${uid}`;
 
   return (
     <div className={`plan-cover-frame ${className}`} aria-hidden="true">
       {category === 'book_study' ? (
         <svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="admBsBg" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id={bsId} x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#FDF6E7" />
               <stop offset="100%" stopColor="#F5E1B8" />
             </linearGradient>
           </defs>
-          <rect width="240" height="160" fill="url(#admBsBg)" />
+          <rect width="240" height="160" fill={`url(#${bsId})`} />
           <circle cx="195" cy="34" r="34" fill="#F59E0B" opacity="0.16" />
           <path
             d="M46 116 Q72 86 98 62 M196 118 Q170 92 146 66"
@@ -301,13 +324,13 @@ export function PlanCoverSvg({
       ) : category === 'thematic' ? (
         <svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="admThBg" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={thId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#E6F7F7" />
               <stop offset="55%" stopColor="#CBEFEF" />
               <stop offset="100%" stopColor="#8FD7D6" />
             </linearGradient>
           </defs>
-          <rect width="240" height="160" fill="url(#admThBg)" />
+          <rect width="240" height="160" fill={`url(#${thId})`} />
           <circle cx="120" cy="48" r="30" fill="#FFF7E0" opacity="0.85" />
           <path d="M92 60 Q120 42 152 38" stroke="#1F8A5B" strokeWidth="3" strokeLinecap="round" fill="none" />
           <path d="M108 50 Q106 36 118 42 Z M126 44 Q128 30 139 38 Z" fill="#1F8A5B" opacity="0.85" />
@@ -317,12 +340,12 @@ export function PlanCoverSvg({
       ) : category === 'church' ? (
         <svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="admChBg" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={chId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#1B2E3C" />
               <stop offset="100%" stopColor="#21463E" />
             </linearGradient>
           </defs>
-          <rect width="240" height="160" fill="url(#admChBg)" />
+          <rect width="240" height="160" fill={`url(#${chId})`} />
           <circle cx="120" cy="86" r="54" fill="#F59E0B" opacity="0.2" />
           <circle cx="120" cy="86" r="32" fill="#FBBF24" opacity="0.3" />
           <rect x="102" y="54" width="36" height="58" rx="8" fill="#FEF3C7" stroke="#92400E" strokeWidth="3.5" />
@@ -332,13 +355,13 @@ export function PlanCoverSvg({
       ) : (
         <svg viewBox="0 0 360 160" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="admYrSky" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={yrId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#FBB884" />
               <stop offset="55%" stopColor="#FCE4B8" />
               <stop offset="100%" stopColor="#E6F4EA" />
             </linearGradient>
           </defs>
-          <rect width="360" height="160" fill="url(#admYrSky)" />
+          <rect width="360" height="160" fill={`url(#${yrId})`} />
           <circle cx="180" cy="76" r="34" fill="#F59E0B" opacity="0.9" />
           <path d="M0 98 Q84 62 174 96 T360 88 V160 H0 Z" fill="#77B988" />
           <path d="M0 114 Q108 78 212 126 T360 106 V160 H0 Z" fill="#2E8B5C" />

@@ -34,8 +34,10 @@ export function EncouragementModal({
   const [sendingInApp, setSendingInApp] = useState(false);
   const [sentInApp, setSentInApp] = useState(false);
   const [inAppError, setInAppError] = useState<string | null>(null);
+  const sendRequestIdRef = useRef(0);
 
   useEffect(() => {
+    sendRequestIdRef.current += 1;
     if (!member) return;
     setMessage(
       buildEncouragementMessage({
@@ -98,6 +100,7 @@ export function EncouragementModal({
       return;
     }
 
+    const reqId = ++sendRequestIdRef.current;
     setSendingInApp(true);
     try {
       const res = await sendGroupEncouragement({
@@ -105,13 +108,16 @@ export function EncouragementModal({
         recipientId: member.userId,
         message,
       });
+      if (sendRequestIdRef.current !== reqId) return;
       if (res.error) {
         setInAppError(res.error);
         return;
       }
       setSentInApp(true);
     } finally {
-      setSendingInApp(false);
+      if (sendRequestIdRef.current === reqId) {
+        setSendingInApp(false);
+      }
     }
   }
 

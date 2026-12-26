@@ -9,12 +9,14 @@ import { supabase } from '../lib/supabase';
 import { fetchProfileAvatarsByIds } from './avatarService';
 
 const RPC_PAGE_SIZE = 1000;
+const MAX_PAGES = 25;
 
 interface RawAdminLeaderRequestRow {
   id: string;
   user_id: string;
   full_name: string | null;
   email: string | null;
+  avatar_url?: string | null;
   applicant_role: UserRole;
   status: LeaderRequestStatus;
   reason: string | null;
@@ -29,6 +31,7 @@ interface RawAdminManageableUserRow {
   user_id: string;
   full_name: string | null;
   email: string | null;
+  avatar_url?: string | null;
   role: 'user' | 'leader';
   groups_led_count: number | string | null;
   has_pending_request: boolean | null;
@@ -64,7 +67,8 @@ export async function fetchLeaderRequests(status?: LeaderRequestStatus | null): 
 }> {
   try {
     const rows: RawAdminLeaderRequestRow[] = [];
-    for (let from = 0; ; from += RPC_PAGE_SIZE) {
+    for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex++) {
+      const from = pageIndex * RPC_PAGE_SIZE;
       const { data, error } = await supabase
         .rpc('admin_list_leader_requests', { p_status: status ?? null })
         .range(from, from + RPC_PAGE_SIZE - 1);
@@ -78,14 +82,20 @@ export async function fetchLeaderRequests(status?: LeaderRequestStatus | null): 
       if (page.length < RPC_PAGE_SIZE) break;
     }
 
-    const avatarsById = await fetchProfileAvatarsByIds(rows.map((row) => row.user_id));
+    const missingAvatarColumnIds = rows
+      .filter((row) => !('avatar_url' in row))
+      .map((row) => row.user_id);
+    const avatarsById =
+      missingAvatarColumnIds.length > 0
+        ? await fetchProfileAvatarsByIds(missingAvatarColumnIds)
+        : {};
 
     const mapped: AdminLeaderRequestItem[] = rows.map((row) => ({
       id: row.id,
       userId: row.user_id,
       fullName: row.full_name?.trim() || 'Usuario sin nombre',
       email: row.email?.trim() || '',
-      avatarUrl: avatarsById[row.user_id] ?? null,
+      avatarUrl: row.avatar_url?.trim() || avatarsById[row.user_id] || null,
       currentRole: row.applicant_role,
       status: row.status,
       reason: row.reason ?? null,
@@ -170,7 +180,8 @@ export async function fetchManageableUsers(search?: string | null): Promise<{
     const cleanSearch = cleanOptionalText(search);
     const rows: RawAdminManageableUserRow[] = [];
 
-    for (let from = 0; ; from += RPC_PAGE_SIZE) {
+    for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex++) {
+      const from = pageIndex * RPC_PAGE_SIZE;
       const { data, error } = await supabase
         .rpc('admin_list_users_for_role_management', { p_search: cleanSearch })
         .range(from, from + RPC_PAGE_SIZE - 1);
@@ -184,14 +195,20 @@ export async function fetchManageableUsers(search?: string | null): Promise<{
       if (page.length < RPC_PAGE_SIZE) break;
     }
 
-    const avatarsById = await fetchProfileAvatarsByIds(rows.map((row) => row.user_id));
+    const missingAvatarColumnIds = rows
+      .filter((row) => !('avatar_url' in row))
+      .map((row) => row.user_id);
+    const avatarsById =
+      missingAvatarColumnIds.length > 0
+        ? await fetchProfileAvatarsByIds(missingAvatarColumnIds)
+        : {};
 
     return {
       data: rows.map((row) => ({
         userId: row.user_id,
         fullName: row.full_name?.trim() || 'Usuario sin nombre',
         email: row.email?.trim() || '',
-        avatarUrl: avatarsById[row.user_id] ?? null,
+        avatarUrl: row.avatar_url?.trim() || avatarsById[row.user_id] || null,
         role: row.role,
         groupsLedCount: toSafeNumber(row.groups_led_count),
         hasPendingRequest: Boolean(row.has_pending_request),
