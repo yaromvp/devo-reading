@@ -457,7 +457,7 @@ export default function HomeHubScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Fósi: ${moodMeta.label}. Toca para ver su mensaje`}
                 >
-                  <FosiMascot mood={mood} size={40} framed animated />
+                  <FosiMascot mood={mood} size={44} animated />
                 </Pressable>
               </View>
               <View>

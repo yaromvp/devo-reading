@@ -11,7 +11,7 @@ const {
 } = require('expo/config-plugins');
 const { generateImageAsync } = require('@expo/image-utils');
 
-const FOSI_BACKGROUND_COLOR = '#FBF9F4';
+const FOSI_BACKGROUND_COLOR = '#162B22';
 const FOSI_ANDROID_COLOR_NAME = 'fosi_icon_background';
 const FOSI_RECEIVER_NAME = 'com.readingdevo.fosiicon.FosiIconReceiver';
 const FOSI_UPDATE_ACTION = 'com.readingdevo.fosiicon.ACTION_UPDATE_ICON';
@@ -20,6 +20,8 @@ const FOSI_ICON_VARIANTS = [
   {
     mood: 'morning',
     sourceFile: 'fosi-morning.png',
+    launcherSourceFile: 'launcher/fosi-launcher-morning.png',
+    adaptiveSourceFile: 'adaptive/fosi-adaptive-morning.png',
     androidAliasSuffix: '.FosiIconMorning',
     androidResourceName: 'ic_launcher_fosi_morning',
     androidEnabledByDefault: true,
@@ -28,6 +30,8 @@ const FOSI_ICON_VARIANTS = [
   {
     mood: 'afternoon',
     sourceFile: 'fosi-afternoon.png',
+    launcherSourceFile: 'launcher/fosi-launcher-afternoon.png',
+    adaptiveSourceFile: 'adaptive/fosi-adaptive-afternoon.png',
     androidAliasSuffix: '.FosiIconAfternoon',
     androidResourceName: 'ic_launcher_fosi_afternoon',
     androidEnabledByDefault: false,
@@ -36,6 +40,8 @@ const FOSI_ICON_VARIANTS = [
   {
     mood: 'evening',
     sourceFile: 'fosi-evening.png',
+    launcherSourceFile: 'launcher/fosi-launcher-evening.png',
+    adaptiveSourceFile: 'adaptive/fosi-adaptive-evening.png',
     androidAliasSuffix: '.FosiIconEvening',
     androidResourceName: 'ic_launcher_fosi_evening',
     androidEnabledByDefault: false,
@@ -44,6 +50,8 @@ const FOSI_ICON_VARIANTS = [
   {
     mood: 'late_night',
     sourceFile: 'fosi-late-night.png',
+    launcherSourceFile: 'launcher/fosi-launcher-late-night.png',
+    adaptiveSourceFile: 'adaptive/fosi-adaptive-late-night.png',
     androidAliasSuffix: '.FosiIconLateNight',
     androidResourceName: 'ic_launcher_fosi_late_night',
     androidEnabledByDefault: false,
@@ -52,6 +60,8 @@ const FOSI_ICON_VARIANTS = [
   {
     mood: 'completed',
     sourceFile: 'fosi-completed.png',
+    launcherSourceFile: 'launcher/fosi-launcher-completed.png',
+    adaptiveSourceFile: 'adaptive/fosi-adaptive-completed.png',
     androidAliasSuffix: '.FosiIconCompleted',
     androidResourceName: 'ic_launcher_fosi_completed',
     androidEnabledByDefault: false,
@@ -231,6 +241,10 @@ function withFosiAndroidColors(config) {
       name: FOSI_ANDROID_COLOR_NAME,
       value: FOSI_BACKGROUND_COLOR,
     });
+    modConfig.modResults = AndroidConfig.Colors.assignColorValue(modConfig.modResults, {
+      name: 'splashscreen_background',
+      value: FOSI_BACKGROUND_COLOR,
+    });
     return modConfig;
   });
 }
@@ -245,37 +259,45 @@ function withFosiAndroidResources(config) {
       fs.mkdirSync(anydpiDir, { recursive: true });
 
       for (const variant of FOSI_ICON_VARIANTS) {
-        const srcPath = path.join(projectRoot, 'assets', 'mascot', variant.sourceFile);
-        if (!fs.existsSync(srcPath)) {
+        const legacySrcPath = path.join(projectRoot, 'assets', 'mascot', variant.launcherSourceFile);
+        const adaptiveSrcPath = path.join(projectRoot, 'assets', 'mascot', variant.adaptiveSourceFile);
+        if (!fs.existsSync(legacySrcPath)) {
           throw new Error(
-            `[withFosiDynamicIcons] No se encontró el asset de Fósi requerido: ${srcPath}`
+            `[withFosiDynamicIcons] No se encontró el asset launcher de Fósi requerido: ${legacySrcPath}`
+          );
+        }
+        if (!fs.existsSync(adaptiveSrcPath)) {
+          throw new Error(
+            `[withFosiDynamicIcons] No se encontró el asset adaptativo de Fósi requerido: ${adaptiveSrcPath}`
           );
         }
 
-        // Generar densidades legacy + foreground adaptativo
+        // Generar densidades legacy (opaco #162B22) + foreground adaptativo (transparente + resplandor)
         for (const density of ANDROID_DENSITIES) {
           const densityDir = path.join(resDir, density.folder);
           fs.mkdirSync(densityDir, { recursive: true });
 
           const [legacyImg, adaptiveImg] = await Promise.all([
             generateImageAsync(
-              { projectRoot, cacheType: 'fosi-android-legacy' },
+              { projectRoot, cacheType: 'fosi-android-legacy-v2' },
               {
-                src: srcPath,
+                src: legacySrcPath,
                 width: density.legacySize,
                 height: density.legacySize,
                 resizeMode: 'cover',
                 backgroundColor: FOSI_BACKGROUND_COLOR,
+                removeTransparency: true,
               }
             ),
             generateImageAsync(
-              { projectRoot, cacheType: 'fosi-android-adaptive' },
+              { projectRoot, cacheType: 'fosi-android-adaptive-v2' },
               {
-                src: srcPath,
+                src: adaptiveSrcPath,
                 width: density.adaptiveSize,
                 height: density.adaptiveSize,
                 resizeMode: 'contain',
-                backgroundColor: FOSI_BACKGROUND_COLOR,
+                backgroundColor: 'transparent',
+                removeTransparency: false,
               }
             ),
           ]);
@@ -330,16 +352,16 @@ function withFosiIosResources(config) {
 
       for (const variant of FOSI_ICON_VARIANTS) {
         if (!variant.iosAlternateIconName) continue;
-        const srcPath = path.join(projectRoot, 'assets', 'mascot', variant.sourceFile);
+        const srcPath = path.join(projectRoot, 'assets', 'mascot', variant.launcherSourceFile);
         if (!fs.existsSync(srcPath)) {
           throw new Error(
-            `[withFosiDynamicIcons] No se encontró el asset de Fósi requerido: ${srcPath}`
+            `[withFosiDynamicIcons] No se encontró el asset launcher iOS de Fósi requerido: ${srcPath}`
           );
         }
 
         for (const spec of IOS_ALTERNATE_ICON_SPECS) {
           const generated = await generateImageAsync(
-            { projectRoot, cacheType: 'fosi-ios-alternate' },
+            { projectRoot, cacheType: 'fosi-ios-alternate-v2' },
             {
               src: srcPath,
               width: spec.size,
@@ -403,6 +425,7 @@ function withFosiDynamicIcons(config) {
 }
 
 module.exports = withFosiDynamicIcons;
+module.exports.FOSI_BACKGROUND_COLOR = FOSI_BACKGROUND_COLOR;
 module.exports.FOSI_ICON_VARIANTS = FOSI_ICON_VARIANTS;
 module.exports.applyFosiAndroidManifest = applyFosiAndroidManifest;
 module.exports.applyFosiIosInfoPlist = applyFosiIosInfoPlist;

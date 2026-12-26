@@ -173,7 +173,7 @@ function RootNavigator() {
 
       {(loading || isRedirecting || !hydrated) && (
         <View style={[StyleSheet.absoluteFill, styles.loadingOverlay]}>
-          <FosiMascot mood="morning" size={88} framed animated />
+          <FosiMascot mood="morning" size={96} animated />
           <Text style={styles.brand}>Lumbrera</Text>
           <ActivityIndicator size="large" color={colors.primaryText} />
         </View>

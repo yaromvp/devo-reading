@@ -25,7 +25,7 @@ export interface FosiMascotProps {
 export function FosiMascot({
   mood = 'morning',
   size = 72,
-  framed = true,
+  framed = false,
   animated = false,
   style,
   accessibilityLabel,
@@ -100,7 +100,6 @@ export function FosiMascot({
         ])
       );
     } else if (mood === 'evening') {
-      // Leve tiritar tierno
       animation = Animated.loop(
         Animated.sequence([
           Animated.timing(translateX, {
@@ -127,7 +126,6 @@ export function FosiMascot({
         ])
       );
     } else if (mood === 'late_night') {
-      // Pulso débil de brasita
       animation = Animated.loop(
         Animated.sequence([
           Animated.timing(scale, {
@@ -145,7 +143,6 @@ export function FosiMascot({
         ])
       );
     } else {
-      // Flotación suave para morning / afternoon
       animation = Animated.loop(
         Animated.sequence([
           Animated.timing(translateY, {
@@ -195,10 +192,11 @@ export function FosiMascot({
         {
           width: size,
           height: size,
-          borderRadius,
-          backgroundColor: '#FBF9F4',
         },
         framed && {
+          borderRadius,
+          overflow: 'hidden',
+          backgroundColor: colors.surfaceMuted,
           borderWidth: size >= 64 ? 1.5 : 1,
           borderColor: frameBorderColor,
         },
@@ -215,14 +213,8 @@ export function FosiMascot({
       >
         <Image
           source={FOSI_MOOD_ASSETS[mood]}
-          style={[
-            styles.image,
-            {
-              width: size,
-              height: size,
-            },
-          ]}
-          resizeMode="cover"
+          style={{ width: size, height: size }}
+          resizeMode="contain"
         />
       </Animated.View>
     </View>
@@ -231,17 +223,14 @@ export function FosiMascot({
 
 const styles = StyleSheet.create({
   wrapper: {
-    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'transparent',
   },
   animatedFill: {
     width: '100%',
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  image: {
-    transform: [{ scale: 1.18 }],
   },
 });

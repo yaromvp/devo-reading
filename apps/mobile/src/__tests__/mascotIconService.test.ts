@@ -49,6 +49,7 @@ const withFosiDynamicIcons = require(path.resolve(
   __dirname,
   '../../plugins/withFosiDynamicIcons.js'
 )) as {
+  FOSI_BACKGROUND_COLOR: string;
   FOSI_ICON_VARIANTS: Array<{
     mood: MascotMood;
     androidAliasSuffix: string;
@@ -261,6 +262,7 @@ describe('withFosiDynamicIcons config plugin transforms', () => {
       ]);
     }
 
+    assert.equal(withFosiDynamicIcons.FOSI_BACKGROUND_COLOR, '#162B22');
     assert.equal(withFosiDynamicIcons.getIosAlternateIconFilenames().length, 12);
   });
 });

@@ -17,7 +17,7 @@ export function AuthHeroHeader({ activeTab, disabled = false }: AuthHeroHeaderPr
   return (
     <View style={styles.heroWrap}>
       <View style={styles.illustrationBox}>
-        <FosiMascot mood="morning" size={112} framed animated />
+        <FosiMascot mood="morning" size={120} animated />
       </View>
 
       <Text style={styles.brandTitle}>Lumbrera</Text>

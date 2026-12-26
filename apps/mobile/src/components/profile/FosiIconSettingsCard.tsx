@@ -156,7 +156,7 @@ export function FosiIconSettingsCard() {
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleRow}>
-          <FosiMascot mood={mood} size={44} framed animated />
+          <FosiMascot mood={mood} size={48} animated />
           <View style={styles.titleTextGroup}>
             <Text style={styles.cardTitle}>{MASCOT_NAME} · Ícono y avisos</Text>
             <Text style={styles.subtitle}>{subtitleText}</Text>
@@ -204,7 +204,7 @@ export function FosiIconSettingsCard() {
               accessibilityRole={canTapToApply ? 'button' : 'text'}
               accessibilityLabel={`${itemMeta.label}, ${itemMeta.scheduleLabel}${isLiveMood ? ', estado actual' : ''}`}
             >
-              <FosiMascot mood={itemMood} size={54} framed />
+              <FosiMascot mood={itemMood} size={58} />
               <Text
                 style={[styles.stateName, isLiveMood && styles.stateNameActive]}
                 numberOfLines={1}

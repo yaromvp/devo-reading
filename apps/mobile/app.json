@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FBF9F4"
+      "backgroundColor": "#162B22"
     },
     "ios": {
       "supportsTablet": true,
@@ -26,7 +26,7 @@
       "package": "com.readingdevo.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#FBF9F4"
+        "backgroundColor": "#162B22"
       },
       "softwareKeyboardLayoutMode": "resize"
     },
