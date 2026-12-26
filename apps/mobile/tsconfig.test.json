@@ -24,8 +24,10 @@
     "src/services/fosiNotificationService.ts",
     "src/services/mascotIconService.ts",
     "src/services/notificationService.ts",
+    "src/services/onboardingTourService.ts",
     "src/services/planService.ts",
     "src/services/profileService.ts",
+    "src/components/onboarding/tourSteps.ts",
     "src/context/AuthContext.tsx",
     "src/utils/yapeDonationConfig.ts",
     "src/__tests__/**/*.ts"

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ACTIVE_BIBLE_TRANSLATIONS,
   ACTIVE_BIBLE_TRANSLATION_CODES,
@@ -33,6 +33,7 @@ import { FosiIconSettingsCard } from '@/components/profile/FosiIconSettingsCard'
 import { useAuth } from '@/context/AuthContext';
 import { useOffline } from '@/context/OfflineContext';
 import { useTheme, useThemedStyles } from '@/context/ThemeContext';
+import { requestOnboardingTourReplay } from '@/services/onboardingTourService';
 import { removeUserAvatar, uploadUserAvatar } from '@/services/profileService';
 import type { ThemeColors } from '@/theme/colors';
 import { Fonts } from '@/theme/typography';
@@ -44,20 +45,12 @@ const ROLE_LABELS: Record<UserRole, string> = {
   admin: 'Administrador',
 };
 
-function getInitials(name?: string | null, email?: string | null): string {
-  const source = name?.trim() || email?.trim() || 'U';
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
-}
-
 export default function ProfileScreen() {
   const { user, profile, profileLoading, refreshProfile, updateProfile, signOut } = useAuth();
   const { pendingCount, failedCount } = useOffline();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const router = useRouter();
 
   const [fullName, setFullName] = useState('');
   const [preferredTranslation, setPreferredTranslation] = useState<string>('RVR1960');
@@ -71,11 +64,30 @@ export default function ProfileScreen() {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const openEditModal = useCallback(() => {
+    setFullName(profile?.full_name ?? '');
+    setPreferredTranslation(profile?.preferred_translation || 'RVR1960');
+    setFeedback(null);
+    setEditModalVisible(true);
+  }, [profile]);
+
+  const closeEditModal = useCallback(() => {
+    if (saving || uploadingAvatar) return;
+    setEditModalVisible(false);
+    setFullName(profile?.full_name ?? '');
+    setPreferredTranslation(profile?.preferred_translation || 'RVR1960');
+    setFeedback(null);
+  }, [profile, saving, uploadingAvatar]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    await refreshProfile();
-    setRefreshing(false);
+    try {
+      await refreshProfile();
+    } finally {
+      setRefreshing(false);
+    }
   }, [refreshProfile]);
 
   useFocusEffect(
@@ -101,45 +113,52 @@ export default function ProfileScreen() {
   async function handlePickAvatar() {
     if (!user?.id || uploadingAvatar) return;
 
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setFeedback({
+          type: 'error',
+          text: 'Permite el acceso a tu galería para poder elegir una foto de perfil.',
+        });
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.75,
+        base64: true,
+      });
+
+      if (result.canceled || !result.assets?.[0]?.uri) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      setFeedback(null);
+      setUploadingAvatar(true);
+      try {
+        const { error } = await uploadUserAvatar(
+          user.id,
+          asset.uri,
+          asset.mimeType,
+          asset.base64
+        );
+        if (error) {
+          setFeedback({ type: 'error', text: error });
+        } else {
+          await refreshProfile();
+          setFeedback({ type: 'success', text: 'Foto de perfil actualizada.' });
+        }
+      } finally {
+        setUploadingAvatar(false);
+      }
+    } catch (err) {
       setFeedback({
         type: 'error',
-        text: 'Permite el acceso a tu galería para poder elegir una foto de perfil.',
+        text: err instanceof Error ? err.message : 'No se pudo abrir la galería de imágenes.',
       });
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.75,
-      base64: true,
-    });
-
-    if (result.canceled || !result.assets?.[0]?.uri) {
-      return;
-    }
-
-    const asset = result.assets[0];
-    setFeedback(null);
-    setUploadingAvatar(true);
-    try {
-      const { error } = await uploadUserAvatar(
-        user.id,
-        asset.uri,
-        asset.mimeType,
-        asset.base64
-      );
-      if (error) {
-        setFeedback({ type: 'error', text: error });
-      } else {
-        await refreshProfile();
-        setFeedback({ type: 'success', text: 'Foto de perfil actualizada.' });
-      }
-    } finally {
-      setUploadingAvatar(false);
     }
   }
 
@@ -179,7 +198,7 @@ export default function ProfileScreen() {
       if (error) {
         setFeedback({ type: 'error', text: error });
       } else {
-        setFeedback({ type: 'success', text: 'Cambios guardados correctamente.' });
+        setSavedNotice('Cambios guardados correctamente.');
         setEditModalVisible(false);
       }
     } finally {
@@ -202,10 +221,13 @@ export default function ProfileScreen() {
       destructive: true,
       onConfirm: async () => {
         setSigningOut(true);
-        const { error } = await signOut();
-        setSigningOut(false);
-        if (error) {
-          showAlertMessage('Error', error);
+        try {
+          const { error } = await signOut();
+          if (error) {
+            showAlertMessage('Error', error);
+          }
+        } finally {
+          setSigningOut(false);
         }
       },
     });
@@ -304,18 +326,25 @@ export default function ProfileScreen() {
 
             <Pressable
               style={styles.translationPill}
-              onPress={() => {
-                setFeedback(null);
-                setEditModalVisible(true);
-              }}
+              onPress={openEditModal}
               accessibilityRole="button"
             >
               <Ionicons name="book-outline" size={12} color={colors.textSecondary} />
               <Text style={styles.translationPillText}>
-                Traducción: {preferredTranslation || 'RVR1960'}
+                Traducción: {profile?.preferred_translation || 'RVR1960'}
               </Text>
             </Pressable>
           </View>
+
+          {savedNotice ? (
+            <Pressable
+              style={[styles.feedbackBox, styles.feedbackSuccess]}
+              onPress={() => setSavedNotice(null)}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.feedbackText, { color: colors.success }]}>{savedNotice}</Text>
+            </Pressable>
+          ) : null}
 
           {!profile && !profileLoading ? (
             <Pressable style={styles.retryProfileBtn} onPress={() => void refreshProfile()}>
@@ -361,6 +390,34 @@ export default function ProfileScreen() {
         </Pressable>
       ) : null}
 
+      {/* Recorrido de bienvenida */}
+      {user ? (
+        <Pressable
+          style={({ pressed }) => [styles.exportRowCard, pressed && styles.cardPressed]}
+          onPress={() => {
+            requestOnboardingTourReplay();
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/');
+            }
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Volver a ver el recorrido de bienvenida"
+        >
+          <View style={[styles.prefIconBox, { backgroundColor: colors.primaryLight }]}>
+            <Ionicons name="compass-outline" size={20} color={colors.primaryText} />
+          </View>
+          <View style={styles.exportTextBlock}>
+            <Text style={styles.prefTitle}>Recorrido de bienvenida</Text>
+            <Text style={styles.prefSub}>
+              Vuelve a ver el tour guiado por las secciones de Lumbrera
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
+
       {/* Fósi · Ícono dinámico de la app */}
       <FosiIconSettingsCard />
 
@@ -392,12 +449,12 @@ export default function ProfileScreen() {
         visible={editModalVisible}
         transparent
         animationType="slide"
-        onRequestClose={() => setEditModalVisible(false)}
+        onRequestClose={closeEditModal}
       >
         <ModalKeyboardView style={styles.modalBackdrop}>
           <Pressable
             style={styles.modalDismiss}
-            onPress={() => !saving && setEditModalVisible(false)}
+            onPress={closeEditModal}
           />
           <View style={styles.modalSheet}>
             <View style={styles.handleBar} />
@@ -405,7 +462,7 @@ export default function ProfileScreen() {
               <Text style={styles.modalTitle}>Editar perfil</Text>
               <Pressable
                 style={styles.closeBtn}
-                onPress={() => !saving && setEditModalVisible(false)}
+                onPress={closeEditModal}
                 accessibilityLabel="Cerrar"
               >
                 <Ionicons name="close" size={20} color={colors.textSecondary} />

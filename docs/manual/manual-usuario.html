@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual de Usuario | Lumbrera</title>
+  <meta
+    name="description"
+    content="Guía sencilla y gráfica de Lumbrera: lectura bíblica diaria, diario SOAP privado, calendario con Modo Gracia, planes, oración y comunidad."
+  >
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Rubik:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  >
+  <style>
+    :root {
+      --bg: #fbf9f4;
+      --surface: #ffffff;
+      --surface-muted: #f3efe6;
+      --primary: #1f8a5b;
+      --primary-dark: #176e48;
+      --primary-light: #e4f5ec;
+      --primary-border: #bfe4d1;
+      --accent: #f59e0b;
+      --accent-soft: #fef3c7;
+      --accent-text: #92400e;
+      --accent-border: #f5d88a;
+      --prayer: #0ea5a4;
+      --prayer-soft: #e0f7f6;
+      --prayer-text: #0f5e5e;
+      --prayer-border: #b0e6e4;
+      --text-primary: #1a2420;
+      --text-secondary: #5b6962;
+      --text-muted: #76847d;
+      --border: #eae4d8;
+      --radius-lg: 1.375rem;
+      --radius-md: 1rem;
+      --radius-sm: 0.75rem;
+      --font-heading: 'Rubik', system-ui, -apple-system, sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --shadow-card: 0 10px 28px rgba(26, 36, 32, 0.06);
+      --shadow-phone: 0 14px 30px rgba(26, 36, 32, 0.14);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: #ece7dc;
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      line-height: 1.55;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      margin: 0;
+      padding-block-end: 3rem;
+      overflow-wrap: break-word;
+    }
+
+    img {
+      display: block;
+      max-inline-size: 100%;
+      block-size: auto;
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: var(--font-heading);
+      color: var(--text-primary);
+      margin-block: 0;
+      line-height: 1.2;
+      text-wrap: balance;
+    }
+
+    p,
+    li,
+    blockquote {
+      margin-block: 0;
+      text-wrap: pretty;
+    }
+
+    :where(a:any-link, button, summary):focus-visible {
+      outline: 3px solid var(--primary);
+      outline-offset: 3px;
+    }
+
+    .skip-link {
+      position: absolute;
+      inset-block-start: -100%;
+      inset-inline-start: 1rem;
+      z-index: 100;
+      background: var(--primary);
+      color: #ffffff;
+      padding: 0.625rem 1rem;
+      border-radius: 999px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      inset-block-start: 0.75rem;
+    }
+
+    /* Barra superior interactiva (solo pantalla) */
+    .topbar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 50;
+      background: rgba(251, 249, 244, 0.94);
+      backdrop-filter: blur(10px);
+      border-block-end: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-inline-size: 64rem;
+      margin-inline: auto;
+      padding-block: 0.65rem;
+      padding-inline: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .topbar-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .topbar-brand img {
+      inline-size: 2rem;
+      block-size: 2rem;
+      border-radius: 0.55rem;
+      border: 1px solid var(--border);
+    }
+
+    .toc-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .toc-nav a {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .toc-nav a:hover {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+    }
+
+    .print-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      border: 0;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #ffffff;
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+    }
+
+    .print-btn:hover {
+      background: var(--primary-dark);
+    }
+
+    /* Hojas editoriales (A4 en pantalla e impresión) */
+    .manual-stack {
+      max-inline-size: 56rem;
+      margin-inline: auto;
+      padding-inline: 1rem;
+      padding-block-start: 1.5rem;
+      display: grid;
+      gap: 1.75rem;
+    }
+
+    .sheet {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding-block: 2rem;
+      padding-inline: 2.25rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block-end: 1rem;
+      margin-block-end: 1.35rem;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--primary-light);
+      border: 1px solid var(--primary-border);
+      border-radius: 999px;
+      padding: 0.25rem 0.7rem;
+      margin-block-end: 0.5rem;
+    }
+
+    .section-kicker.accent {
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+
+    .section-kicker.prayer {
+      color: var(--prayer-text);
+      background: var(--prayer-soft);
+      border-color: var(--prayer-border);
+    }
+
+    .sheet h2 {
+      font-size: clamp(1.45rem, 1.15rem + 0.9vw, 1.85rem);
+      letter-spacing: -0.02em;
+    }
+
+    .sheet-lead {
+      color: var(--text-secondary);
+      font-size: 0.975rem;
+      margin-block-start: 0.4rem;
+      max-inline-size: 58ch;
+    }
+
+    .page-tag {
+      font-family: var(--font-heading);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.25rem 0.7rem;
+      flex-shrink: 0;
+    }
+
+    /* Portada */
+    .cover-sheet {
+      background:
+        radial-gradient(circle at 92% 8%, rgba(245, 158, 11, 0.16), transparent 42%),
+        radial-gradient(circle at 8% 92%, rgba(31, 138, 91, 0.14), transparent 45%),
+        var(--bg);
+      padding-block: 2.5rem;
+      display: grid;
+      gap: 1.75rem;
+    }
+
+    .cover-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .brand-lockup img {
+      inline-size: 3.5rem;
+      block-size: 3.5rem;
+      border-radius: 1rem;
+      border: 1px solid var(--accent-border);
+      box-shadow: 0 6px 18px rgba(31, 138, 91, 0.14);
+    }
+
+    .brand-title {
+      font-family: var(--font-heading);
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .brand-sub {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .cover-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+      align-items: center;
+      gap: 1.75rem;
+    }
+
+    .cover-hero h1 {
+      font-size: clamp(2.1rem, 1.5rem + 1.8vw, 2.85rem);
+      letter-spacing: -0.03em;
+      margin-block: 0.5rem 0.75rem;
+    }
+
+    .cover-hero h1 span {
+      color: var(--primary);
+    }
+
+    .cover-desc {
+      font-size: 1.02rem;
+      color: var(--text-secondary);
+      max-inline-size: 46ch;
+    }
+
+    .cover-art {
+      background: var(--surface);
+      border: 1.5px solid var(--accent-border);
+      border-radius: 1.75rem;
+      padding: 1.25rem;
+      display: grid;
+      place-items: center;
+      gap: 0.75rem;
+      text-align: center;
+      box-shadow: var(--shadow-card);
+    }
+
+    .cover-art img {
+      inline-size: 11.5rem;
+      block-size: 11.5rem;
+      border-radius: 1.4rem;
+      object-fit: cover;
+    }
+
+    .cover-art-caption {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    .pillar-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.95rem;
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .pillar-card strong {
+      font-family: var(--font-heading);
+      font-size: 0.92rem;
+      color: var(--text-primary);
+    }
+
+    .pillar-card p {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .verse-banner {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.1rem 1.4rem;
+      text-align: center;
+    }
+
+    .verse-banner blockquote {
+      font-size: 0.98rem;
+      font-style: italic;
+      color: var(--text-secondary);
+    }
+
+    .verse-banner cite {
+      display: block;
+      margin-block-start: 0.35rem;
+      font-style: normal;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    /* Grillas de contenido + capturas */
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 1.75rem;
+      align-items: start;
+    }
+
+    .split.reverse {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+
+    .phones-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .phones-two {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    figure.phone-figure {
+      margin: 0;
+      display: grid;
+      gap: 0.55rem;
+      justify-items: center;
+      break-inside: avoid;
+    }
+
+    .phone-frame {
+      background: #1a2420;
+      padding: 0.45rem;
+      border-radius: 1.55rem;
+      box-shadow: var(--shadow-phone);
+      inline-size: 100%;
+      max-inline-size: 16rem;
+    }
+
+    .phones-row .phone-frame {
+      max-inline-size: 14.5rem;
+    }
+
+    .phone-frame img {
+      inline-size: 100%;
+      border-radius: 1.15rem;
+      background: var(--bg);
+    }
+
+    figure.phone-figure figcaption {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: center;
+      max-inline-size: 28ch;
+    }
+
+    /* Tarjetas de información */
+    .info-stack {
+      display: grid;
+      gap: 0.9rem;
+    }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.15rem;
+      display: grid;
+      gap: 0.45rem;
+      break-inside: avoid;
+    }
+
+    .info-card.highlight-primary {
+      background: var(--primary-light);
+      border-color: var(--primary-border);
+    }
+
+    .info-card.highlight-accent {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+
+    .info-card.highlight-prayer {
+      background: var(--prayer-soft);
+      border-color: var(--prayer-border);
+    }
+
+    .info-card h3 {
+      font-size: 1rem;
+    }
+
+    .info-card p {
+      font-size: 0.89rem;
+      color: var(--text-secondary);
+    }
+
+    .clean-list {
+      margin: 0;
+      padding-inline-start: 1.15rem;
+      display: grid;
+      gap: 0.4rem;
+      font-size: 0.89rem;
+      color: var(--text-secondary);
+    }
+
+    .clean-list strong {
+      color: var(--text-primary);
+    }
+
+    /* SOAP badges */
+    .soap-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+      margin-block-start: 0.25rem;
+    }
+
+    .soap-item {
+      background: var(--bg);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 0.75rem;
+      display: grid;
+      gap: 0.2rem;
+    }
+
+    .soap-item strong {
+      font-family: var(--font-heading);
+      font-size: 0.88rem;
+      color: var(--accent-text);
+    }
+
+    .soap-item span {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* Fósi 5 estados */
+    .fosi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .fosi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 0.65rem;
+      text-align: center;
+      display: grid;
+      justify-items: center;
+      gap: 0.45rem;
+      break-inside: avoid;
+    }
+
+    .fosi-card.completed {
+      border-color: var(--primary-border);
+      background: var(--primary-light);
+    }
+
+    .fosi-card img {
+      inline-size: 5.5rem;
+      block-size: 5.5rem;
+      border-radius: 1.15rem;
+      border: 1px solid var(--border);
+      object-fit: cover;
+      background: var(--bg);
+    }
+
+    .fosi-card h3 {
+      font-size: 0.9rem;
+    }
+
+    .fosi-time {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--surface-muted);
+      border-radius: 999px;
+      padding: 0.15rem 0.55rem;
+    }
+
+    .fosi-card p {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    /* Tabla de privacidad */
+    .privacy-table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+
+    .privacy-table caption {
+      text-align: start;
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--text-primary);
+      margin-block-end: 0.45rem;
+    }
+
+    .privacy-table th,
+    .privacy-table td {
+      text-align: start;
+      padding: 0.65rem 0.8rem;
+      border-block-end: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .privacy-table thead th {
+      background: var(--surface-muted);
+      font-family: var(--font-heading);
+      font-size: 0.82rem;
+      color: var(--text-primary);
+    }
+
+    .privacy-table tbody tr:last-child td {
+      border-block-end: 0;
+    }
+
+    .pill-yes {
+      display: inline-block;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 0.76rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+    }
+
+    .pill-private {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 700;
+      font-size: 0.76rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+    }
+
+    /* Preguntas frecuentes con <details> nativo */
+    .faq-list {
+      display: grid;
+      gap: 0.55rem;
+    }
+
+    .faq-list details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.7rem 0.95rem;
+      break-inside: avoid;
+    }
+
+    .faq-list summary {
+      font-family: var(--font-heading);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .faq-list details p {
+      margin-block-start: 0.45rem;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    .manual-footer {
+      max-inline-size: 56rem;
+      margin-inline: auto;
+      margin-block-start: 1.5rem;
+      padding-inline: 1rem;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    /* Responsivo móvil / tablet (solo pantalla, nunca en impresión A4) */
+    @media screen and (max-width: 780px) {
+      .sheet {
+        padding-block: 1.4rem;
+        padding-inline: 1.15rem;
+      }
+      .cover-hero,
+      .split,
+      .split.reverse,
+      .phones-row,
+      .phones-two {
+        grid-template-columns: 1fr;
+      }
+      .pillars-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .fosi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .soap-grid {
+        grid-template-columns: 1fr;
+      }
+      .toc-nav {
+        display: none;
+      }
+    }
+
+    /* Impresión / Exportación PDF A4 editorial */
+    @page {
+      size: A4 portrait;
+      margin: 10mm;
+    }
+
+    @media print {
+      html {
+        background: #ffffff;
+        font-size: 13.5px;
+      }
+
+      body {
+        padding-block-end: 0;
+      }
+
+      .topbar,
+      .skip-link {
+        display: none !important;
+      }
+
+      .manual-stack {
+        max-inline-size: none;
+        padding: 0;
+        gap: 0;
+        display: block;
+      }
+
+      .sheet {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: none;
+        padding: 1.25rem 1.45rem;
+        margin-block-end: 0;
+        break-after: page;
+        page-break-after: always;
+        break-inside: avoid;
+      }
+
+      .sheet:last-of-type {
+        break-after: auto;
+        page-break-after: auto;
+      }
+
+      .cover-sheet {
+        min-block-size: 268mm;
+        align-content: space-between;
+      }
+
+      .phone-frame {
+        max-inline-size: 13.6rem;
+        box-shadow: 0 6px 14px rgba(26, 36, 32, 0.14);
+      }
+
+      .phones-row .phone-frame {
+        max-inline-size: 11.4rem;
+      }
+
+      .phones-two .phone-frame {
+        max-inline-size: 11rem;
+      }
+
+      #perfil .phones-two .phone-frame {
+        max-inline-size: 9.8rem;
+      }
+
+      .fosi-card img {
+        inline-size: 4.7rem;
+        block-size: 4.7rem;
+      }
+
+      .manual-footer {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#contenido-principal" class="skip-link">Saltar al manual de usuario</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#portada" class="topbar-brand">
+        <img src="assets/lumbrera-icon.png" alt="" width="32" height="32">
+        <span>Lumbrera · Manual de Usuario</span>
+      </a>
+
+      <nav class="toc-nav" aria-label="Secciones del manual">
+        <a href="#primeros-pasos">Inicio</a>
+        <a href="#fosi">Fósi</a>
+        <a href="#hoy">Hoy y SOAP</a>
+        <a href="#lector">Lector</a>
+        <a href="#calendario">Calendario</a>
+        <a href="#planes-biblia">Planes y Biblia</a>
+        <a href="#oracion">Oración</a>
+        <a href="#comunidad">Comunidad</a>
+        <a href="#perfil">Perfil y FAQ</a>
+      </nav>
+
+      <button type="button" id="print-manual-btn" class="print-btn">
+        Imprimir / Guardar PDF
+      </button>
+    </div>
+  </header>
+
+  <main id="contenido-principal" class="manual-stack">
+    <!-- PÁGINA 1: PORTADA -->
+    <section id="portada" class="sheet cover-sheet" aria-labelledby="titulo-manual">
+      <div class="cover-top">
+        <div class="brand-lockup">
+          <img
+            src="assets/lumbrera-icon.png"
+            alt="Logotipo oficial de Lumbrera"
+            width="56"
+            height="56"
+            fetchpriority="high"
+          >
+          <div>
+            <div class="brand-title">Lumbrera</div>
+            <div class="brand-sub">App de Lectura Bíblica y Devocional</div>
+          </div>
+        </div>
+        <span class="page-tag">Guía rápida · v1.0</span>
+      </div>
+
+      <div class="cover-hero">
+        <div>
+          <span class="section-kicker">Manual de Usuario</span>
+          <h1 id="titulo-manual" tabindex="-1">
+            Tu guía sencilla para usar <span>Lumbrera</span> cada día
+          </h1>
+          <p class="cover-desc">
+            Lumbrera te ayuda a crear un hábito constante y sin presiones con la Palabra:
+            lee a tu ritmo o con un plan guiado, guarda reflexiones privadas, registra tus
+            oraciones y camina acompañado en comunidad.
+          </p>
+        </div>
+
+        <div class="cover-art">
+          <img
+            src="assets/fosi-morning.png"
+            alt="Ilustración de Fósi, la pequeña llama alegre dentro de una lámpara verde"
+            width="184"
+            height="184"
+            fetchpriority="high"
+          >
+          <p class="cover-art-caption">
+            Fósi te acompaña cada día y te guía en tu primer inicio de sesión.
+          </p>
+        </div>
+      </div>
+
+      <div class="pillars-grid">
+        <article class="pillar-card">
+          <strong>Lectura flexible</strong>
+          <p>Sigue planes guiados del catálogo o lee cualquier libro a tu propio ritmo.</p>
+        </article>
+        <article class="pillar-card">
+          <strong>100% privado</strong>
+          <p>Tu diario SOAP y tu cuaderno de oración son exclusivamente tuyos.</p>
+        </article>
+        <article class="pillar-card">
+          <strong>Sin culpa</strong>
+          <p>Si te atrasas un día, el Modo Gracia te ayuda a retomar con paz.</p>
+        </article>
+        <article class="pillar-card">
+          <strong>Funciona offline</strong>
+          <p>Descarga Biblias y registra lecturas o notas incluso sin internet.</p>
+        </article>
+      </div>
+
+      <div class="verse-banner">
+        <blockquote>
+          «Lámpara es a mis pies tu palabra, y lumbrera a mi camino.»
+        </blockquote>
+        <cite>Salmos 119:105</cite>
+      </div>
+    </section>
+
+    <!-- PÁGINA 2: PRIMEROS PASOS Y TABLERO DE INICIO -->
+    <section id="primeros-pasos" class="sheet" aria-labelledby="h-primeros-pasos">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker">1 · Primeros pasos</span>
+          <h2 id="h-primeros-pasos">Entrar a Lumbrera y conocer tu tablero</h2>
+          <p class="sheet-lead">
+            Al abrir la app por primera vez, inicia sesión o crea tu cuenta en segundos.
+            Enseguida Fósi te dará un breve recorrido por las 6 secciones del tablero.
+          </p>
+        </div>
+        <span class="page-tag">Página 2</span>
+      </div>
+
+      <div class="phones-row">
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/01-login.png"
+              alt="Pantalla de inicio de sesión de Lumbrera con campos de correo y contraseña"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>1. Inicia sesión o crea tu cuenta con tu correo.</figcaption>
+        </figure>
+
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/03-recorrido-spotlight.png"
+              alt="Recorrido guiado por Fósi iluminando la tarjeta Hoy en el primer inicio de sesión"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>2. En tu primer ingreso, Fósi ilumina cada sección paso a paso.</figcaption>
+        </figure>
+
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/02-inicio-hub.png"
+              alt="Tablero principal 2 por 3 con Hoy, Calendario, Planes, Biblia, Oración y Comunidad"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>3. Tu tablero principal 2×3 con todo a un toque.</figcaption>
+        </figure>
+      </div>
+
+      <div class="info-card highlight-primary" style="margin-block-start: 1.15rem;">
+        <h3>¿Qué ves en la pantalla de Inicio?</h3>
+        <ul class="clean-list">
+          <li><strong>Barra superior:</strong> toca a <strong>Fósi</strong> para ver su mensaje del día, la <strong>píldora de racha</strong> para abrir tu calendario o tus <strong>iniciales / foto</strong> para entrar a Perfil.</li>
+          <li><strong>Tablero 2×3:</strong> cada tarjeta muestra un resumen vivo (tus lecturas de hoy, racha, planes activos, porcentaje bíblico, peticiones y ánimos nuevos).</li>
+          <li><strong>¿Quieres repetir el recorrido?</strong> Puedes volver a verlo cuando quieras desde <strong>Perfil → Recorrido de bienvenida</strong>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- PÁGINA 3: CONOCE A FÓSI -->
+    <section id="fosi" class="sheet" aria-labelledby="h-fosi">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker accent">2 · Tu compañero diario</span>
+          <h2 id="h-fosi">Conoce a Fósi, la llamita de tu hábito</h2>
+          <p class="sheet-lead">
+            Fósi refleja de manera amigable cómo va tu lectura diaria. Apenas registras tu
+            primer capítulo o pasaje del día, su llama brilla feliz todo el resto de la jornada.
+          </p>
+        </div>
+        <span class="page-tag">Página 3</span>
+      </div>
+
+      <div class="fosi-grid">
+        <article class="fosi-card">
+          <img src="assets/fosi-morning.png" alt="Fósi en estado Mañana" width="88" height="88">
+          <h3>Mañana</h3>
+          <span class="fosi-time">00:00 – 12:59</span>
+          <p>Alegre y listo para empezar el día contigo en la Palabra.</p>
+        </article>
+
+        <article class="fosi-card">
+          <img src="assets/fosi-afternoon.png" alt="Fósi en estado Tarde" width="88" height="88">
+          <h3>Tarde</h3>
+          <span class="fosi-time">13:00 – 17:59</span>
+          <p>Te recuerda con cariño separar unos minutos para leer.</p>
+        </article>
+
+        <article class="fosi-card">
+          <img src="assets/fosi-evening.png" alt="Fósi en estado Noche" width="88" height="88">
+          <h3>Noche</h3>
+          <span class="fosi-time">18:00 – 20:59</span>
+          <p>Su llamita se hace pequeña esperando tu lectura del día.</p>
+        </article>
+
+        <article class="fosi-card">
+          <img src="assets/fosi-late-night.png" alt="Fósi en estado Madrugada" width="88" height="88">
+          <h3>Última hora</h3>
+          <span class="fosi-time">21:00 – 23:59</span>
+          <p>Último aviso antes de medianoche para cuidar tu racha.</p>
+        </article>
+
+        <article class="fosi-card completed">
+          <img src="assets/fosi-completed.png" alt="Fósi celebrando la lectura completada" width="88" height="88">
+          <h3>¡Leído!</h3>
+          <span class="fosi-time">Todo el día</span>
+          <p>Brilla radiante apenas registras tu lectura diaria.</p>
+        </article>
+      </div>
+
+      <div class="info-stack">
+        <article class="info-card">
+          <h3>Globo de saludo en Inicio</h3>
+          <p>
+            Al abrir la app (a partir de tu segundo ingreso), Fósi muestra un pequeño globo con
+            un mensaje de ánimo y un acceso rápido a <strong>Hoy</strong>. Puedes tocar a Fósi
+            en cualquier momento para volver a leer su mensaje o cerrarlo.
+          </p>
+        </article>
+
+        <article class="info-card highlight-accent">
+          <h3>Ícono dinámico y avisos cariñosos (opcional)</h3>
+          <p>
+            En <strong>Perfil → Fósi · Ícono y avisos</strong> puedes activar o pausar tanto
+            los avisos gentiles de Fósi como el cambio automático del ícono de la aplicación
+            en tu celular para que siempre refleje tu estado diario.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- PÁGINA 4: HOY Y DIARIO SOAP -->
+    <section id="hoy" class="sheet" aria-labelledby="h-hoy">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker">3 · Sección Hoy</span>
+          <h2 id="h-hoy">Tu lectura diaria y Diario Devocional SOAP</h2>
+          <p class="sheet-lead">
+            <strong>Hoy</strong> es el corazón de Lumbrera: desde aquí lees tu porción diaria,
+            registras tu avance y escribes lo que Dios habló a tu corazón.
+          </p>
+        </div>
+        <span class="page-tag">Página 4</span>
+      </div>
+
+      <div class="split">
+        <div class="info-stack">
+          <article class="info-card">
+            <h3>Dos formas de leer (tú eliges arriba)</h3>
+            <ul class="clean-list">
+              <li><strong>Plan:</strong> muestra los capítulos que corresponden al día actual de tu plan activo, con casillas rápidas para marcar cada lectura.</li>
+              <li><strong>Libre:</strong> elige cualquier libro, capítulo e incluso un rango de versículos; ideal si estudias un libro por tu cuenta.</li>
+            </ul>
+          </article>
+
+          <article class="info-card highlight-accent">
+            <h3>Diario Devocional SOAP (100% privado)</h3>
+            <p>
+              El método <strong>SOAP</strong> te ayuda a reflexionar en cuatro pasos breves que
+              solo tú puedes leer:
+            </p>
+            <div class="soap-grid">
+              <div class="soap-item">
+                <strong>S · Escritura</strong>
+                <span>Anota el versículo que más llamó tu atención.</span>
+              </div>
+              <div class="soap-item">
+                <strong>O · Observación</strong>
+                <span>¿Qué dice el pasaje y qué enseña sobre Dios?</span>
+              </div>
+              <div class="soap-item">
+                <strong>A · Aplicación</strong>
+                <span>¿Cómo puedes vivir esta verdad hoy?</span>
+              </div>
+              <div class="soap-item">
+                <strong>P · Oración</strong>
+                <span>Responde a Dios con una oración personal.</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="info-card">
+            <h3>Historial reciente y exportación</h3>
+            <p>
+              Desde la tarjeta del Diario puedes consultar tus notas recientes, editarlas cuando
+              desees o exportarlas en PDF / Markdown.
+            </p>
+          </article>
+        </div>
+
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/04-hoy-soap.png"
+              alt="Sección Hoy mostrando la meta diaria, selector de Lectura Libre y Diario Devocional SOAP"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>Vista Hoy: cambia entre Libre y Plan arriba a la derecha.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- PÁGINA 5: LECTOR BÍBLICO -->
+    <section id="lector" class="sheet" aria-labelledby="h-lector">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker">4 · Lector Bíblico</span>
+          <h2 id="h-lector">Lee la Biblia dentro de la app</h2>
+          <p class="sheet-lead">
+            Toca <strong>Leer</strong> desde Hoy, desde un Plan o desde cualquier libro en Mi Biblia
+            para abrir el lector integrado, diseñado para una lectura serena y cómoda.
+          </p>
+        </div>
+        <span class="page-tag">Página 5</span>
+      </div>
+
+      <div class="split reverse">
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/05-lector-biblico.png"
+              alt="Lector bíblico abierto en Salmos 23 traducción Reina-Valera 1960 con botón Marcar capítulo"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>Lector Bíblico con Salmos 23 listo incluso sin conexión.</figcaption>
+        </figure>
+
+        <div class="info-stack">
+          <article class="info-card">
+            <h3>Navegación y traducciones</h3>
+            <ul class="clean-list">
+              <li>Toca el <strong>libro o capítulo</strong> arriba para saltar a cualquier pasaje.</li>
+              <li>Usa las flechas inferiores (<strong>Cap. anterior / siguiente</strong>) para seguir leyendo sin salir.</li>
+              <li>Cambia la <strong>traducción</strong> (como RVR1960, NVI y otras versiones disponibles) con un toque.</li>
+            </ul>
+          </article>
+
+          <article class="info-card highlight-primary">
+            <h3>Toca versículos para actuar</h3>
+            <p>
+              Al seleccionar uno o varios versículos aparece una barra rápida para:
+            </p>
+            <ul class="clean-list">
+              <li><strong>Copiar</strong> el texto bíblico con su referencia.</li>
+              <li><strong>Citar en tu Diario SOAP</strong> (prellena el paso de Escritura).</li>
+              <li><strong>Vincular a Oración</strong> para crear una petición basada en ese pasaje.</li>
+              <li><strong>Marcar versículos leídos</strong> si prefieres avanzar por secciones.</li>
+            </ul>
+          </article>
+
+          <article class="info-card">
+            <h3>Ajustes de lectura (botón Aa)</h3>
+            <p>
+              Personaliza tamaño de letra, tipo de fuente y tema visual (claro, sepia u oscuro)
+              para cuidar tu vista de día o de noche. Al terminar, toca
+              <strong>Marcar capítulo</strong> para registrar tu avance al instante.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PÁGINA 6: CALENDARIO Y MODO GRACIA -->
+    <section id="calendario" class="sheet" aria-labelledby="h-calendario">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker prayer">5 · Sección Calendario</span>
+          <h2 id="h-calendario">Tu constancia, rachas y Modo Gracia</h2>
+          <p class="sheet-lead">
+            Visualiza tu ritmo semanal y mensual de un vistazo, revisa qué leíste cualquier día
+            y ponte al día con paz cuando tengas días ocupados.
+          </p>
+        </div>
+        <span class="page-tag">Página 6</span>
+      </div>
+
+      <div class="split">
+        <div class="info-stack">
+          <article class="info-card">
+            <h3>Indicadores que te motivan</h3>
+            <ul class="clean-list">
+              <li><strong>Racha activa:</strong> días consecutivos leyendo la Palabra y tu mejor marca histórica.</li>
+              <li><strong>Constancia mensual:</strong> porcentaje y cantidad de días con lectura en el mes.</li>
+              <li><strong>Capítulos esta semana:</strong> barras visuales de lunes a domingo.</li>
+            </ul>
+          </article>
+
+          <article class="info-card">
+            <h3>Mapa de calor mensual</h3>
+            <p>
+              Cada día se colorea según tu avance: <strong>verde</strong> para lectura regular,
+              <strong>turquesa</strong> para días recuperados con Modo Gracia y un <strong>punto dorado</strong>
+              cuando guardaste una nota devocional SOAP. Toca cualquier fecha para ver el detalle.
+            </p>
+          </article>
+
+          <article class="info-card highlight-prayer">
+            <h3>¿Te atrasaste? Usa el Modo Gracia</h3>
+            <p>
+              Nadie es perfecto y el objetivo es disfrutar la Palabra, no estresarse. Toca la barra
+              <strong>Modo Gracia</strong> para:
+            </p>
+            <ul class="clean-list">
+              <li>Registrar lecturas pasadas que sí leíste en papel.</li>
+              <li>Ponerte al día poco a poco con los días pendientes de tu plan.</li>
+              <li><strong>Reprogramar</strong> las fechas de tu plan hacia adelante sin perder tu progreso.</li>
+            </ul>
+          </article>
+        </div>
+
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/06-calendario.png"
+              alt="Sección Calendario mostrando racha, barras semanales, cuadrícula mensual y acceso a Modo Gracia"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>Calendario mensual con racha, detalle diario y Modo Gracia.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- PÁGINA 7: PLANES Y BIBLIA -->
+    <section id="planes-biblia" class="sheet" aria-labelledby="h-planes-biblia">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker">6 · Planes y Mi Biblia</span>
+          <h2 id="h-planes-biblia">Planes guiados y matriz de los 66 libros</h2>
+          <p class="sheet-lead">
+            Combina la guía de los planes de lectura con un mapa completo de toda la Biblia
+            para ver qué libros has recorrido este año o en tu historial total.
+          </p>
+        </div>
+        <span class="page-tag">Página 7</span>
+      </div>
+
+      <div class="phones-two">
+        <div>
+          <figure class="phone-figure">
+            <div class="phone-frame">
+              <img
+                src="screenshots/07-planes.png"
+                alt="Sección Planes mostrando Mis planes activos y acceso a Explorar catálogo"
+                width="390"
+                height="844"
+              >
+            </div>
+            <figcaption>Planes: gestiona tus planes activos o explora nuevos.</figcaption>
+          </figure>
+          <article class="info-card" style="margin-block-start: 0.8rem;">
+            <h3>Catálogo de Planes</h3>
+            <ul class="clean-list">
+              <li>Explora planes anuales, cronológicos, temáticos o de estudio de libros.</li>
+              <li>Puedes llevar <strong>uno o varios planes</strong> a la vez, pausarlos o reiniciarlos.</li>
+              <li>Toca <strong>Ir a hoy</strong> para saltar directo a la porción del día.</li>
+            </ul>
+          </article>
+        </div>
+
+        <div>
+          <figure class="phone-figure">
+            <div class="phone-frame">
+              <img
+                src="screenshots/08-biblia-matriz.png"
+                alt="Sección Mi Biblia mostrando el avance de los 1,189 capítulos y libros agrupados por sección"
+                width="390"
+                height="844"
+              >
+            </div>
+            <figcaption>Mi Biblia: avance real sobre los 66 libros (1,189 capítulos).</figcaption>
+          </figure>
+          <article class="info-card" style="margin-block-start: 0.8rem;">
+            <h3>Matriz Canónica (Mi Biblia)</h3>
+            <ul class="clean-list">
+              <li>Suma automáticamente lecturas de planes y lecturas libres <strong>sin duplicar</strong>.</li>
+              <li>Filtra por <em>Este año</em> o <em>Histórico</em>, por Testamento o por estado.</li>
+              <li>Toca cualquier libro para ver sus capítulos, marcar leídos o abrir el lector.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PÁGINA 8: ORACIÓN -->
+    <section id="oracion" class="sheet" aria-labelledby="h-oracion">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker prayer">7 · Sección Oración</span>
+          <h2 id="h-oracion">Tu cuaderno privado de peticiones</h2>
+          <p class="sheet-lead">
+            Un espacio tranquilo y reservado solo para ti donde llevas tus motivos de oración,
+            los unes a promesas bíblicas y celebras las respuestas de Dios.
+          </p>
+        </div>
+        <span class="page-tag">Página 8</span>
+      </div>
+
+      <div class="split reverse">
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/09-oracion.png"
+              alt="Sección Oración mostrando peticiones activas, oraciones contestadas con testimonio y botón Nueva petición"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>Cuaderno de Oración 100% privado con peticiones activas y contestadas.</figcaption>
+        </figure>
+
+        <div class="info-stack">
+          <article class="info-card">
+            <h3>Crea y organiza tus peticiones</h3>
+            <ul class="clean-list">
+              <li>Toca <strong>+ Nueva petición</strong> para escribir el título y los detalles de tu oración.</li>
+              <li>Opcionalmente vincula un <strong>pasaje bíblico</strong> (por ejemplo, Salmos 23) para abrirlo directo en el lector.</li>
+              <li>Usa el buscador y los filtros (<em>Todas</em>, <em>Activas</em>, <em>Contestadas</em>) para encontrar cualquier motivo al instante.</li>
+            </ul>
+          </article>
+
+          <article class="info-card highlight-accent">
+            <h3>Celebra cada oración contestada</h3>
+            <p>
+              Cuando Dios responda una petición, toca <strong>Marcar contestada</strong> y escribe
+              un breve <strong>testimonio</strong> con la fecha. Con el tiempo, esta lista se convierte
+              en un recordatorio precioso de la fidelidad de Dios en tu vida.
+            </p>
+          </article>
+
+          <article class="info-card highlight-prayer">
+            <h3>Privacidad y modo sin conexión</h3>
+            <p>
+              Tus peticiones son <strong>100% privadas</strong> (nadie en tus grupos puede leerlas),
+              funcionan sin internet y puedes exportarlas junto a tu diario desde el botón superior
+              de compartir.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PÁGINA 9: COMUNIDAD -->
+    <section id="comunidad" class="sheet" aria-labelledby="h-comunidad">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker">8 · Sección Comunidad</span>
+          <h2 id="h-comunidad">Camina acompañado en grupos de discipulado</h2>
+          <p class="sheet-lead">
+            Caminar con otros fortalece el hábito. Únete a tu iglesia, célula o grupo de amigos
+            para animarse mutuamente mientras cuidamos por completo tu privacidad.
+          </p>
+        </div>
+        <span class="page-tag">Página 9</span>
+      </div>
+
+      <div class="split">
+        <div class="info-stack">
+          <article class="info-card">
+            <h3>Cómo unirte a un grupo</h3>
+            <ul class="clean-list">
+              <li>Pide a tu líder o pastor el <strong>código de invitación</strong> de 6 caracteres.</li>
+              <li>Toca <strong>+ Unirme</strong> arriba a la derecha e ingresa el código.</li>
+              <li>Desde <strong>Amigos</strong> puedes ver el ritmo del grupo y enviar <strong>mensajes de ánimo</strong> a tus compañeros.</li>
+              <li>Si lideras una célula, puedes solicitar ser líder (o crear tu grupo directamente si ya tienes ese rol).</li>
+            </ul>
+          </article>
+
+          <table class="privacy-table">
+            <caption>¿Qué se comparte en un grupo y qué sigue siendo privado?</caption>
+            <thead>
+              <tr>
+                <th scope="col">Información</th>
+                <th scope="col">Visibilidad</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Tu nombre, foto y constancia de lectura (racha / días leídos)</td>
+                <td><span class="pill-yes">Visible en el grupo</span></td>
+              </tr>
+              <tr>
+                <td>Mensajes de ánimo enviados entre compañeros o líderes</td>
+                <td><span class="pill-yes">Compartido</span></td>
+              </tr>
+              <tr>
+                <td>Tu Diario Devocional SOAP (reflexiones personales)</td>
+                <td><span class="pill-private">100% Privado</span></td>
+              </tr>
+              <tr>
+                <td>Tu Cuaderno de Oración y testimonios</td>
+                <td><span class="pill-private">100% Privado</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/10-comunidad.png"
+              alt="Sección Comunidad mostrando grupos de discipulado con códigos de invitación y botones Amigos y Unirme"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>Comunidad: únete con código, mira a tus amigos y recibe ánimos.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- PÁGINA 10: PERFIL, OFFLINE Y FAQ -->
+    <section id="perfil" class="sheet" aria-labelledby="h-perfil">
+      <div class="sheet-header">
+        <div>
+          <span class="section-kicker">9 · Perfil y Preguntas Frecuentes</span>
+          <h2 id="h-perfil">Personaliza Lumbrera y resuelve dudas rápidas</h2>
+          <p class="sheet-lead">
+            Toca tu avatar en la esquina superior derecha del Inicio para ajustar tu experiencia,
+            descargar Biblias sin conexión o repetir el recorrido guiado.
+          </p>
+        </div>
+        <span class="page-tag">Página 10</span>
+      </div>
+
+      <div class="phones-two" style="margin-block-end: 1rem;">
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/11-perfil.png"
+              alt="Parte superior de Perfil mostrando nombre, traducción bíblica, modo claro/oscuro y Recordatorio Diario"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>Edita tu foto, traducción, modo claro/oscuro y recordatorio diario.</figcaption>
+        </figure>
+
+        <figure class="phone-figure">
+          <div class="phone-frame">
+            <img
+              src="screenshots/12-perfil-ajustes.png"
+              alt="Opciones de Perfil: Biblias sin conexión, Exportar mi diario, Recorrido de bienvenida y Fósi"
+              width="390"
+              height="844"
+            >
+          </div>
+          <figcaption>Biblias offline, exportar diario, repetir el recorrido y ajustes de Fósi.</figcaption>
+        </figure>
+      </div>
+
+      <section class="faq-list" aria-label="Preguntas frecuentes">
+        <details open>
+          <summary>¿Puedo usar Lumbrera sin conexión a internet?</summary>
+          <p>
+            Sí. La Biblia Reina-Valera 1960 viene lista sin conexión y puedes descargar otras
+            traducciones en <strong>Perfil → Biblias sin conexión</strong>. Tus lecturas, notas
+            SOAP y oraciones se guardan en tu teléfono y se sincronizan solas al volver a conectarte.
+          </p>
+        </details>
+
+        <details open>
+          <summary>¿Mi pastor o líder puede leer mis notas SOAP o mis oraciones?</summary>
+          <p>
+            No, nunca. Tus notas devocionales y peticiones de oración están protegidas y solo tú
+            puedes verlas. Los grupos únicamente muestran avance cuantitativo de lectura para animarse.
+          </p>
+        </details>
+
+        <details open>
+          <summary>¿Qué pasa si olvido leer un día?</summary>
+          <p>
+            No pasa nada. Entra a <strong>Calendario → Modo Gracia</strong> para registrar una lectura
+            que hiciste en tu Biblia impresa o reprogramar tu plan sin perder tu progreso.
+          </p>
+        </details>
+
+        <details open>
+          <summary>¿Cómo puedo volver a ver el recorrido de bienvenida?</summary>
+          <p>
+            Entra a <strong>Perfil</strong> y toca <strong>Recorrido de bienvenida</strong>; la app
+            regresará al tablero principal e iniciará el tour guiado por Fósi nuevamente.
+          </p>
+        </details>
+      </section>
+    </section>
+  </main>
+
+  <footer class="manual-footer">
+    Lumbrera · Manual de Usuario gráfico. Para guardar o compartir en PDF, usa el botón superior
+    <strong>Imprimir / Guardar PDF</strong> o ejecuta <code>node docs/manual/generate-pdf.mjs</code>.
+  </footer>
+
+  <script>
+    const printBtn = document.getElementById('print-manual-btn');
+    const faqItems = document.querySelectorAll('.faq-list details');
+
+    function expandAllFaqs() {
+      faqItems.forEach((item) => {
+        item.open = true;
+      });
+    }
+
+    if (printBtn) {
+      printBtn.addEventListener('click', () => {
+        expandAllFaqs();
+        window.print();
+      });
+    }
+
+    window.addEventListener('beforeprint', expandAllFaqs);
+  </script>
+</body>
+</html>

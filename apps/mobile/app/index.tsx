@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
@@ -13,6 +21,11 @@ import {
 import { HomeSectionCard } from '@/components/home/HomeSectionCard';
 import { FosiFloatingSpeechBubble } from '@/components/mascot/FosiFloatingSpeechBubble';
 import { FosiMascot } from '@/components/mascot/FosiMascot';
+import { HomeSpotlightTour } from '@/components/onboarding/HomeSpotlightTour';
+import type {
+  OnboardingTourTargetKey,
+  SpotlightRect,
+} from '@/components/onboarding/tourSteps';
 import { OfflineStatusBanner } from '@/components/offline/OfflineStatusBanner';
 import { ProfileHeaderButton } from '@/components/profile/ProfileHeaderButton';
 import { StreakPill } from '@/components/ui/StreakPill';
@@ -23,6 +36,11 @@ import { useTheme, useThemedStyles } from '@/context/ThemeContext';
 import { fetchUserReadingDatesForStreak } from '@/services/calendarService';
 import { fetchAllUserCanonLogs } from '@/services/canonService';
 import { fetchMyUnreadEncouragements } from '@/services/groupService';
+import {
+  consumeOnboardingTourReplay,
+  hasCompletedOnboardingTour,
+  markOnboardingTourCompleted,
+} from '@/services/onboardingTourService';
 import { fetchActivePlansWithCurrentDay } from '@/services/planService';
 import { fetchPrayerRequests } from '@/services/prayerService';
 import { fetchDailyLogsByDate } from '@/services/readingService';
@@ -78,14 +96,72 @@ export default function HomeHubScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const { height: viewportHeight } = useWindowDimensions();
   const userId = user?.id ?? null;
 
   const [todayIso, setTodayIso] = useState<string>(() => getLocalDateString());
   const [summary, setSummary] = useState<HubSummary>(INITIAL_SUMMARY);
   const [refreshing, setRefreshing] = useState(false);
   const [fosiBubbleVisible, setFosiBubbleVisible] = useState(false);
+  const [tourVisible, setTourVisible] = useState(false);
+  const [tourResolved, setTourResolved] = useState(false);
   const requestSeqRef = useRef(0);
   const bubbleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollYRef = useRef(0);
+  const targetRefs = useRef<
+    Partial<Record<OnboardingTourTargetKey, ComponentRef<typeof View> | null>>
+  >({});
+
+  const registerTargetRef = useCallback(
+    (key: OnboardingTourTargetKey) => (node: ComponentRef<typeof View> | null) => {
+      targetRefs.current[key] = node;
+    },
+    []
+  );
+
+  const measureTourTarget = useCallback(
+    (key: OnboardingTourTargetKey): Promise<SpotlightRect | null> => {
+      return new Promise((resolve) => {
+        const node = targetRefs.current[key];
+        if (!node || typeof node.measureInWindow !== 'function') {
+          resolve(null);
+          return;
+        }
+        node.measureInWindow((x: number, y: number, width: number, height: number) => {
+          if (width > 0 && height > 0) {
+            resolve({ x, y, width, height });
+          } else {
+            resolve(null);
+          }
+        });
+      });
+    },
+    []
+  );
+
+  const ensureTourTargetVisible = useCallback(
+    async (key: OnboardingTourTargetKey): Promise<void> => {
+      if (key === 'fosi' || key === 'profile') {
+        if (scrollYRef.current > 4) {
+          scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+          await new Promise((r) => setTimeout(r, 220));
+        }
+        return;
+      }
+
+      const rect = await measureTourTarget(key);
+      if (!rect) return;
+      const topSafe = 72;
+      const bottomSafe = viewportHeight - 108;
+      if (rect.y < topSafe || rect.y + rect.height > bottomSafe) {
+        const nextY = Math.max(0, scrollYRef.current + rect.y - 110);
+        scrollViewRef.current?.scrollTo({ y: nextY, animated: true });
+        await new Promise((r) => setTimeout(r, 240));
+      }
+    },
+    [measureTourTarget, viewportHeight]
+  );
 
   const clearBubbleTimer = useCallback(() => {
     if (bubbleTimerRef.current) {
@@ -114,12 +190,62 @@ export default function HomeHubScreen() {
     };
   }, [clearBubbleTimer]);
 
-  // Mostrar el globo flotante de Fósi una sola vez al iniciar la aplicación
+  // Evaluar si corresponde mostrar el recorrido Spotlight en el primer inicio de sesión
   useEffect(() => {
-    if (!userId || !mascotInitialized || hasAutoShownFosiBubble) return;
+    if (!userId) {
+      setTourVisible(false);
+      setTourResolved(false);
+      return;
+    }
+
+    let active = true;
+    let openTimer: ReturnType<typeof setTimeout> | null = null;
+    setTourResolved(false);
+
+    void hasCompletedOnboardingTour(userId).then((completed) => {
+      if (!active) return;
+      if (!completed) {
+        hideFosiBubble();
+        openTimer = setTimeout(() => {
+          if (!active) return;
+          setTourVisible(true);
+          setTourResolved(true);
+        }, 280);
+      } else {
+        setTourResolved(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      if (openTimer) clearTimeout(openTimer);
+    };
+  }, [hideFosiBubble, userId]);
+
+  const handleCloseTour = useCallback(
+    (action: 'skip' | 'stay' | 'go_today') => {
+      setTourVisible(false);
+      if (userId) {
+        void markOnboardingTourCompleted(userId);
+      }
+      if (action === 'go_today') {
+        router.push('/today');
+      }
+    },
+    [router, userId]
+  );
+
+  // Mostrar el globo flotante de Fósi una sola vez por sesión (sin chocar con el recorrido inicial)
+  useEffect(() => {
+    if (!userId) {
+      hasAutoShownFosiBubble = false;
+      hideFosiBubble();
+      return;
+    }
+    if (!mascotInitialized || !tourResolved || tourVisible || hasAutoShownFosiBubble) return;
     hasAutoShownFosiBubble = true;
     showFosiBubble();
-  }, [mascotInitialized, showFosiBubble, userId]);
+  }, [hideFosiBubble, mascotInitialized, showFosiBubble, tourResolved, tourVisible, userId]);
 
   const loadHubSummary = useCallback(
     async (isRefresh = false) => {
@@ -211,7 +337,18 @@ export default function HomeHubScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadHubSummary(false);
-    }, [loadHubSummary])
+
+      if (userId && consumeOnboardingTourReplay()) {
+        hideFosiBubble();
+        scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+        const timer = setTimeout(() => {
+          setTourResolved(true);
+          setTourVisible(true);
+        }, 180);
+        return () => clearTimeout(timer);
+      }
+      return undefined;
+    }, [hideFosiBubble, loadHubSummary, userId])
   );
 
   useEffect(() => {
@@ -286,9 +423,15 @@ export default function HomeHubScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.screenWrap}>
         <ScrollView
+          ref={scrollViewRef}
           style={styles.container}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            scrollYRef.current = e.nativeEvent.contentOffset.y;
+          }}
+          onScrollBeginDrag={hideFosiBubble}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -298,25 +441,25 @@ export default function HomeHubScreen() {
             />
           }
         >
-          <OfflineStatusBanner />
-
           {/* Barra superior de marca y controles rápidos */}
           <View style={styles.topBar}>
             <View style={styles.brandGroup}>
-              <Pressable
-                onPress={() => {
-                  if (fosiBubbleVisible) {
-                    hideFosiBubble();
-                  } else {
-                    showFosiBubble();
-                  }
-                }}
-                style={({ pressed }) => [pressed && styles.fosiTapPressed]}
-                accessibilityRole="button"
-                accessibilityLabel={`Fósi: ${moodMeta.label}. Toca para ver su mensaje`}
-              >
-                <FosiMascot mood={mood} size={40} framed animated />
-              </Pressable>
+              <View ref={registerTargetRef('fosi')} collapsable={false}>
+                <Pressable
+                  onPress={() => {
+                    if (fosiBubbleVisible) {
+                      hideFosiBubble();
+                    } else {
+                      showFosiBubble();
+                    }
+                  }}
+                  style={({ pressed }) => [pressed && styles.fosiTapPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Fósi: ${moodMeta.label}. Toca para ver su mensaje`}
+                >
+                  <FosiMascot mood={mood} size={40} framed animated />
+                </Pressable>
+              </View>
               <View>
                 <Text style={styles.brandName}>Lumbrera</Text>
                 <Text style={styles.dateCaption}>{formatCompactDateLabel(todayIso)}</Text>
@@ -328,9 +471,13 @@ export default function HomeHubScreen() {
                 days={summary.streakDays}
                 onPress={() => router.push('/calendar')}
               />
-              <ProfileHeaderButton compact />
+              <View ref={registerTargetRef('profile')} collapsable={false}>
+                <ProfileHeaderButton compact />
+              </View>
             </View>
           </View>
+
+          <OfflineStatusBanner />
 
           {/* Saludo cálido */}
           <View style={styles.greetingBlock}>
@@ -347,56 +494,68 @@ export default function HomeHubScreen() {
           {/* Grilla simétrica 2×3 */}
           <View style={styles.grid}>
             <View style={styles.gridRow}>
-              <HomeSectionCard
-                section="today"
-                title="Hoy"
-                subtitle={todaySubtitle}
-                badgeText={summary.todayChaptersCount > 0 ? 'Al día ✓' : null}
-                badgeTone="primary"
-                onPress={() => router.push('/today')}
-              />
-              <HomeSectionCard
-                section="calendar"
-                title="Calendario"
-                subtitle={calendarSubtitle}
-                onPress={() => router.push('/calendar')}
-              />
+              <View ref={registerTargetRef('today')} collapsable={false} style={styles.cardSlot}>
+                <HomeSectionCard
+                  section="today"
+                  title="Hoy"
+                  subtitle={todaySubtitle}
+                  badgeText={summary.todayChaptersCount > 0 ? 'Al día ✓' : null}
+                  badgeTone="primary"
+                  onPress={() => router.push('/today')}
+                />
+              </View>
+              <View ref={registerTargetRef('calendar')} collapsable={false} style={styles.cardSlot}>
+                <HomeSectionCard
+                  section="calendar"
+                  title="Calendario"
+                  subtitle={calendarSubtitle}
+                  onPress={() => router.push('/calendar')}
+                />
+              </View>
             </View>
 
             <View style={styles.gridRow}>
-              <HomeSectionCard
-                section="plans"
-                title="Planes"
-                subtitle={plansSubtitle}
-                onPress={() => router.push('/plans')}
-              />
-              <HomeSectionCard
-                section="bible"
-                title="Biblia"
-                subtitle={bibleSubtitle}
-                onPress={() => router.push('/yearly')}
-              />
+              <View ref={registerTargetRef('plans')} collapsable={false} style={styles.cardSlot}>
+                <HomeSectionCard
+                  section="plans"
+                  title="Planes"
+                  subtitle={plansSubtitle}
+                  onPress={() => router.push('/plans')}
+                />
+              </View>
+              <View ref={registerTargetRef('bible')} collapsable={false} style={styles.cardSlot}>
+                <HomeSectionCard
+                  section="bible"
+                  title="Biblia"
+                  subtitle={bibleSubtitle}
+                  onPress={() => router.push('/yearly')}
+                />
+              </View>
             </View>
 
             <View style={styles.gridRow}>
-              <HomeSectionCard
-                section="prayers"
-                title="Oración"
-                subtitle={prayersSubtitle}
-                onPress={() => router.push('/prayers')}
-              />
-              <HomeSectionCard
-                section="community"
-                title="Comunidad"
-                subtitle={communitySubtitle}
-                badgeText={
-                  summary.unreadEncouragementsCount > 0
-                    ? `${summary.unreadEncouragementsCount} nuevo${summary.unreadEncouragementsCount === 1 ? '' : 's'}`
-                    : null
-                }
-                badgeTone="accent"
-                onPress={() => router.push('/community')}
-              />
+              <View ref={registerTargetRef('prayers')} collapsable={false} style={styles.cardSlot}>
+                <HomeSectionCard
+                  section="prayers"
+                  title="Oración"
+                  subtitle={prayersSubtitle}
+                  onPress={() => router.push('/prayers')}
+                />
+              </View>
+              <View ref={registerTargetRef('community')} collapsable={false} style={styles.cardSlot}>
+                <HomeSectionCard
+                  section="community"
+                  title="Comunidad"
+                  subtitle={communitySubtitle}
+                  badgeText={
+                    summary.unreadEncouragementsCount > 0
+                      ? `${summary.unreadEncouragementsCount} nuevo${summary.unreadEncouragementsCount === 1 ? '' : 's'}`
+                      : null
+                  }
+                  badgeTone="accent"
+                  onPress={() => router.push('/community')}
+                />
+              </View>
             </View>
           </View>
 
@@ -418,12 +577,20 @@ export default function HomeHubScreen() {
         ) : null}
 
         <FosiFloatingSpeechBubble
-          visible={fosiBubbleVisible}
+          visible={fosiBubbleVisible && !tourVisible}
           onDismiss={hideFosiBubble}
           onPressAction={() => {
             hideFosiBubble();
             router.push('/today');
           }}
+        />
+
+        <HomeSpotlightTour
+          visible={tourVisible}
+          measureTarget={measureTourTarget}
+          ensureTargetVisible={ensureTourTargetVisible}
+          onSkip={() => handleCloseTour('skip')}
+          onFinish={(action) => handleCloseTour(action)}
         />
       </View>
     </SafeAreaView>
@@ -510,6 +677,9 @@ function createStyles(colors: ThemeColors) {
     gridRow: {
       flexDirection: 'row',
       gap: 14,
+    },
+    cardSlot: {
+      flex: 1,
     },
     footerVerse: {
       marginTop: 6,
